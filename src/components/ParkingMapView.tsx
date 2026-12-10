@@ -10,6 +10,7 @@ import {
   ChevronRight,
   Navigation,
 } from 'lucide-react';
+import { getSpotExpiresAtIso } from '../hooks/useParkingSpots';
 import type { CreateSpotPayload, ParkingSpot, SpotFilterMode } from '../types/parking';
 import {
   calculateDistanceMeters,
@@ -427,8 +428,8 @@ export const ParkingMapView: React.FC<ParkingMapViewProps> = ({
             </div>
           ) : (
             filteredSpots.map((spot) => {
-              const remaining = getRemainingMinutes(spot.expiresAt, nowMs);
-              const updatedAgo = formatMinutesAgo(spot.lastConfirmedAt, nowMs);
+              const remaining = getRemainingMinutes(getSpotExpiresAtIso(spot), nowMs);
+              const updatedAgo = formatMinutesAgo(spot.updatedAt || spot.createdAt, nowMs);
               const dist = userLocation
                 ? calculateDistanceMeters(userLocation, { lat: spot.lat, lng: spot.lng })
                 : null;
@@ -462,7 +463,8 @@ export const ParkingMapView: React.FC<ParkingMapViewProps> = ({
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center justify-between gap-2">
                       <span className="text-sm font-semibold text-slate-900 truncate">
-                        {spot.note ||
+                        {spot.title ||
+                          spot.description ||
                           (spot.status === 'free_now'
                             ? 'Open street space'
                             : spot.status === 'always_free'
@@ -486,7 +488,7 @@ export const ParkingMapView: React.FC<ParkingMapViewProps> = ({
                         </>
                       )}
                       <span aria-hidden="true">·</span>
-                      <span className="tabular-nums">{spot.confirmCount}x</span>
+                      <span className="tabular-nums">{spot.confirmations}x</span>
                     </div>
                   </div>
 
@@ -589,6 +591,15 @@ export const ParkingMapView: React.FC<ParkingMapViewProps> = ({
             </button>
           </div>
         </div>
+
+        {/* Mobile Supabase / Query Error Notice */}
+        {serverError && (
+          <div className="pointer-events-none absolute inset-x-3 top-16 z-[1001] lg:hidden">
+            <div className="pointer-events-auto rounded-xl border border-rose-200 bg-rose-50/95 px-3.5 py-2 text-xs font-medium text-rose-800 shadow-md backdrop-blur-md">
+              {serverError}
+            </div>
+          </div>
+        )}
 
         {/* Map Hint Pill (Desktop top-left) */}
         <div className="pointer-events-none absolute top-4 left-4 z-[1001] hidden lg:block">

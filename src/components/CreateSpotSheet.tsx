@@ -27,7 +27,8 @@ export const CreateSpotSheet: React.FC<CreateSpotSheetProps> = ({
   onSubmit,
 }) => {
   const [status, setStatus] = useState<'free_now' | 'always_free'>('free_now');
-  const [note, setNote] = useState('');
+  const [title, setTitle] = useState('');
+  const [description, setDescription] = useState('');
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -35,7 +36,8 @@ export const CreateSpotSheet: React.FC<CreateSpotSheetProps> = ({
       lat: coordinates.lat,
       lng: coordinates.lng,
       status,
-      note: note.trim(),
+      title: title.trim(),
+      description: description.trim(),
     });
   };
 
@@ -68,7 +70,7 @@ export const CreateSpotSheet: React.FC<CreateSpotSheetProps> = ({
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="mt-4 space-y-4">
+        <form onSubmit={handleSubmit} className="mt-4 space-y-3.5">
           <div className="grid grid-cols-2 gap-2.5" role="radiogroup" aria-label="Parking spot type">
             <button
               type="button"
@@ -104,24 +106,39 @@ export const CreateSpotSheet: React.FC<CreateSpotSheetProps> = ({
           </div>
 
           <div>
-            <label htmlFor="spot-note" className="block text-xs font-semibold text-slate-700">
+            <label htmlFor="spot-title" className="block text-xs font-semibold text-slate-700">
+              Street or spot label (optional)
+            </label>
+            <input
+              id="spot-title"
+              type="text"
+              maxLength={80}
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+              placeholder="e.g., Karađorđeva curb space"
+              className="mt-1 w-full min-h-[42px] rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-slate-900 focus:bg-white focus:outline-none"
+            />
+          </div>
+
+          <div>
+            <label htmlFor="spot-description" className="block text-xs font-semibold text-slate-700">
               Short note (optional)
             </label>
             <input
-              id="spot-note"
+              id="spot-description"
               type="text"
-              maxLength={140}
-              value={note}
-              onChange={(e) => setNote(e.target.value)}
+              maxLength={240}
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
               placeholder="e.g., Free after 5 PM, 2 spots available"
-              className="mt-1.5 w-full min-h-[44px] rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-slate-900 focus:bg-white focus:outline-none"
+              className="mt-1 w-full min-h-[42px] rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-slate-900 focus:bg-white focus:outline-none"
             />
             <div className="mt-2 flex flex-wrap gap-1.5">
               {QUICK_NOTES.map((preset) => (
                 <button
                   key={preset}
                   type="button"
-                  onClick={() => setNote(preset)}
+                  onClick={() => setDescription(preset)}
                   className="min-h-[32px] rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-slate-600 transition-colors hover:border-slate-300 hover:text-slate-900 cursor-pointer"
                 >
                   {preset}

@@ -3,7 +3,6 @@ import { onAuthStateChanged, type User } from 'firebase/auth';
 import { LogOut, User as UserIcon } from 'lucide-react';
 import {
   auth,
-  authFetch,
   isFirebaseConfigured,
   logOut,
   signInWithGoogle,
@@ -12,11 +11,9 @@ import { useParkingSpots } from './hooks/useParkingSpots';
 import { ParkingMapView } from './components/ParkingMapView';
 import { PWAInstallButton } from './components/PWAInstallButton';
 import { OfflineIndicator } from './components/OfflineIndicator';
-import type { ContributorStats } from './types/parking';
 
 export default function App() {
   const [user, setUser] = useState<User | null>(null);
-  const [stats, setStats] = useState<ContributorStats | null>(null);
   const [authError, setAuthError] = useState<string | null>(null);
 
   const {
@@ -31,21 +28,8 @@ export default function App() {
 
   useEffect(() => {
     if (!auth) return;
-    const unsubscribe = onAuthStateChanged(auth, async (nextUser) => {
+    const unsubscribe = onAuthStateChanged(auth, (nextUser) => {
       setUser(nextUser);
-      if (!nextUser) {
-        setStats(null);
-        return;
-      }
-      try {
-        const res = await authFetch('/api/me');
-        if (res.ok) {
-          const data = (await res.json()) as ContributorStats;
-          setStats(data);
-        }
-      } catch {
-        // Non-blocking profile sync
-      }
     });
     return () => unsubscribe();
   }, []);
@@ -92,7 +76,6 @@ export default function App() {
               <div className="flex items-center gap-2">
                 <span className="hidden sm:inline text-xs font-medium text-slate-600 whitespace-nowrap">
                   {user.displayName || user.email}
-                  {stats ? ` · ${stats.spotsReported} spots` : ''}
                 </span>
                 <button
                   type="button"

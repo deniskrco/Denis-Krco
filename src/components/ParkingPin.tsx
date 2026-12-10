@@ -8,6 +8,7 @@ import {
   Infinity as InfinityIcon,
   Navigation,
 } from 'lucide-react';
+import { getSpotExpiresAtIso } from '../hooks/useParkingSpots';
 import type { ParkingSpot } from '../types/parking';
 import {
   calculateDistanceMeters,
@@ -51,9 +52,10 @@ export const ParkingPin: React.FC<ParkingPinProps> = ({
   onConfirmFree,
   onMarkTaken,
 }) => {
-  const remaining = getRemainingMinutes(spot.expiresAt, nowMs);
-  const freshness = spot.status === 'free_now' ? getFreshnessRatio(spot.expiresAt, nowMs) : 1;
-  const updatedAgo = formatMinutesAgo(spot.lastConfirmedAt, nowMs);
+  const expiresAtIso = getSpotExpiresAtIso(spot);
+  const remaining = getRemainingMinutes(expiresAtIso, nowMs);
+  const freshness = spot.status === 'free_now' ? getFreshnessRatio(expiresAtIso, nowMs) : 1;
+  const updatedAgo = formatMinutesAgo(spot.updatedAt || spot.createdAt, nowMs);
   const distanceMeters = userLocation
     ? calculateDistanceMeters(userLocation, { lat: spot.lat, lng: spot.lng })
     : null;
@@ -96,11 +98,13 @@ export const ParkingPin: React.FC<ParkingPinProps> = ({
     });
   }, [isAlwaysFree, isFreeNow, isSelected, isTaken, labelText, opacity]);
 
-  const statusHeading = isFreeNow
-    ? 'Free Parking Spot'
-    : isAlwaysFree
-      ? 'Always Free Zone'
-      : 'Recently Taken';
+  const statusHeading =
+    spot.title ||
+    (isFreeNow
+      ? 'Free Parking Spot'
+      : isAlwaysFree
+        ? 'Always Free Zone'
+        : 'Recently Taken');
 
   const directionsUrl = `https://www.openstreetmap.org/directions?to=${spot.lat}%2C${spot.lng}`;
 
@@ -112,10 +116,10 @@ export const ParkingPin: React.FC<ParkingPinProps> = ({
       zIndexOffset={isSelected ? 1000 : zIndexOffset}
       title={
         isFreeNow
-          ? `Free now (${remaining ?? 45}m left)`
+          ? `${statusHeading} (${remaining ?? 45}m left)`
           : isAlwaysFree
-            ? 'Always free parking zone'
-            : 'Recently taken'
+            ? `${statusHeading} (Always free)`
+            : `${statusHeading} (Taken)`
       }
       eventHandlers={{
         click: () => onSelect(spot),
@@ -147,13 +151,13 @@ export const ParkingPin: React.FC<ParkingPinProps> = ({
             {isTaken && (
               <Ban className="h-4 w-4 text-rose-600 shrink-0" aria-hidden="true" />
             )}
-            <h3 className="text-sm font-bold tracking-tight text-slate-900">
+            <h3 className="text-sm font-bold tracking-tight text-slate-900 truncate">
               {statusHeading}
             </h3>
           </div>
 
           <div className="mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs text-slate-500">
-            <span>Confirmed {updatedAgo}</span>
+            <span>Updated {updatedAgo}</span>
             {isFreeNow && remaining !== null && (
               <>
                 <span aria-hidden="true">·</span>
@@ -164,7 +168,7 @@ export const ParkingPin: React.FC<ParkingPinProps> = ({
             )}
             <span aria-hidden="true">·</span>
             <span className="tabular-nums">
-              {spot.confirmCount} {spot.confirmCount === 1 ? 'confirmation' : 'confirmations'}
+              {spot.confirmations} {spot.confirmations === 1 ? 'confirmation' : 'confirmations'}
             </span>
             {distanceMeters !== null && (
               <>
@@ -174,9 +178,9 @@ export const ParkingPin: React.FC<ParkingPinProps> = ({
             )}
           </div>
 
-          {spot.note ? (
+          {spot.description ? (
             <p className="mt-2.5 rounded-xl border border-slate-100 bg-slate-50 px-3 py-2 text-xs leading-relaxed text-slate-800">
-              {spot.note}
+              {spot.description}
             </p>
           ) : (
             <p className="mt-2 text-[11px] text-slate-400">
