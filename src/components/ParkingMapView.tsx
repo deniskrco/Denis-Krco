@@ -1,12 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import {
-  AdvancedMarker,
-  Map as GoogleMap,
-  type MapCameraChangedEvent,
-  type MapMouseEvent,
-  useMap,
-  useMapsLibrary,
-} from '@vis.gl/react-google-maps';
+import L from 'leaflet';
+import { MapContainer, TileLayer, ZoomControl, useMap, useMapEvents } from 'react-leaflet';
 import {
   Crosshair,
   MapPinPlus,
@@ -15,7 +9,6 @@ import {
   Ban,
   ChevronRight,
   Navigation,
-  Car,
 } from 'lucide-react';
 import type { CreateSpotPayload, ParkingSpot, SpotFilterMode } from '../types/parking';
 import {
@@ -24,9 +17,8 @@ import {
   formatMinutesAgo,
   getRemainingMinutes,
 } from '../utils/session';
-import { ParkingPin, UserLocationBeacon } from './ParkingPin';
+import { DraftSpotPin, ParkingPin, UserLocationBeacon } from './ParkingPin';
 import { CreateSpotSheet } from './CreateSpotSheet';
-import { SpotDetailSheet } from './SpotDetailSheet';
 
 interface ParkingMapViewProps {
   spots: ParkingSpot[];
@@ -38,8 +30,34 @@ interface ParkingMapViewProps {
   onMarkTaken: (spotId: string) => Promise<ParkingSpot>;
 }
 
-const DEFAULT_CENTER = { lat: 51.5074, lng: -0.1278 };
+// Default center: Šabac, Serbia
+const DEFAULT_CENTER: [number, number] = [44.7553, 19.6923];
 const DEFAULT_ZOOM = 15;
+
+interface MapControllerProps {
+  onMapReady: (map: L.Map) => void;
+  onMapTap: (coords: { lat: number; lng: number }) => void;
+}
+
+const MapController: React.FC<MapControllerProps> = ({ onMapReady, onMapTap }) => {
+  const map = useMap();
+
+  useEffect(() => {
+    onMapReady(map);
+  }, [map, onMapReady]);
+
+  useMapEvents({
+    click: (e) => {
+      const target = e.originalEvent?.target as HTMLElement | null;
+      if (target?.closest('.leaflet-popup') || target?.closest('.leaflet-control')) {
+        return;
+      }
+      onMapTap({ lat: e.latlng.lat, lng: e.latlng.lng });
+    },
+  });
+
+  return null;
+};
 
 export const ParkingMapView: React.FC<ParkingMapViewProps> = ({
   spots,
@@ -50,17 +68,12 @@ export const ParkingMapView: React.FC<ParkingMapViewProps> = ({
   onConfirmSpot,
   onMarkTaken,
 }) => {
-  const map = useMap();
-  const mapsLib = useMapsLibrary('maps');
+  const mapRef = useRef<L.Map | null>(null);
+  const markerRefs = useRef<Record<string, L.Marker | null>>({});
 
-  const [camera, setCamera] = useState({
-    center: DEFAULT_CENTER,
-    zoom: DEFAULT_ZOOM,
-  });
   const [userLocation, setUserLocation] = useState<{ lat: number; lng: number } | null>(null);
   const [isLocating, setIsLocating] = useState(false);
   const [geoWarning, setGeoWarning] = useState<string | null>(null);
-  const [showTraffic, setShowTraffic] = useState(false);
 
   const [filterMode, setFilterMode] = useState<SpotFilterMode>('all');
   const [selectedSpotId, setSelectedSpotId] = useState<string | null>(null);
@@ -77,29 +90,31 @@ export const ParkingMapView: React.FC<ParkingMapViewProps> = ({
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
   const hasCenteredOnUserRef = useRef(false);
-  const trafficLayerRef = useRef<InstanceType<
-    NonNullable<typeof mapsLib>['TrafficLayer']
-  > | null>(null);
-
-  useEffect(() => {
-    if (!map || !mapsLib) return;
-    if (!trafficLayerRef.current) {
-      trafficLayerRef.current = new mapsLib.TrafficLayer();
-    }
-    trafficLayerRef.current.setMap(showTraffic ? map : null);
-  }, [map, mapsLib, showTraffic]);
-
-  useEffect(() => {
-    return () => {
-      trafficLayerRef.current?.setMap(null);
-    };
-  }, []);
 
   const showToast = useCallback((msg: string) => {
     setToastMessage(msg);
     setTimeout(() => {
       setToastMessage((curr) => (curr === msg ? null : curr));
     }, 3200);
+  }, []);
+
+  const handleMapReady = useCallback((mapInstance: L.Map) => {
+    mapRef.current = mapInstance;
+  }, []);
+
+  const registerMarkerRef = useCallback((spotId: string, marker: L.Marker | null) => {
+    if (marker) {
+      markerRefs.current[spotId] = marker;
+    } else {
+      delete markerRefs.current[spotId];
+    }
+  }, []);
+
+  const flyToCoords = useCallback((coords: { lat: number; lng: number }, minZoom?: number) => {
+    const map = mapRef.current;
+    if (!map) return;
+    const targetZoom = minZoom ? Math.max(map.getZoom(), minZoom) : map.getZoom();
+    map.flyTo([coords.lat, coords.lng], targetZoom, { duration: 0.45 });
   }, []);
 
   const requestUserLocation = useCallback(
@@ -122,16 +137,7 @@ export const ParkingMapView: React.FC<ParkingMapViewProps> = ({
 
           if (recenter || !hasCenteredOnUserRef.current) {
             hasCenteredOnUserRef.current = true;
-            setCamera((prev) => ({
-              center: coords,
-              zoom: Math.max(prev.zoom, 16),
-            }));
-            if (map) {
-              map.panTo(coords);
-              if ((map.getZoom() ?? 15) < 16) {
-                map.setZoom(16);
-              }
-            }
+            flyToCoords(coords, 16);
           }
         },
         () => {
@@ -143,34 +149,27 @@ export const ParkingMapView: React.FC<ParkingMapViewProps> = ({
         { enableHighAccuracy: true, timeout: 8000, maximumAge: 30000 }
       );
     },
-    [map]
+    [flyToCoords]
   );
 
   useEffect(() => {
     requestUserLocation(false);
   }, [requestUserLocation]);
 
-  const handleCameraChanged = useCallback((ev: MapCameraChangedEvent) => {
-    setCamera({
-      center: ev.detail.center,
-      zoom: ev.detail.zoom,
-    });
-  }, []);
-
-  const handleMapClick = useCallback((ev: MapMouseEvent) => {
-    const latLng = ev.detail.latLng;
-    if (!latLng) return;
+  const handleMapTap = useCallback((coords: { lat: number; lng: number }) => {
+    mapRef.current?.closePopup();
     setSelectedSpotId(null);
     setActionError(null);
     setFormError(null);
     setDraftPin({
-      lat: latLng.lat,
-      lng: latLng.lng,
+      lat: coords.lat,
+      lng: coords.lng,
       sourceLabel: 'Tapped map pin',
     });
   }, []);
 
   const handleMarkHereClick = useCallback(() => {
+    mapRef.current?.closePopup();
     setSelectedSpotId(null);
     setActionError(null);
     setFormError(null);
@@ -181,11 +180,14 @@ export const ParkingMapView: React.FC<ParkingMapViewProps> = ({
         lng: userLocation.lng,
         sourceLabel: 'Current GPS location',
       });
-      if (map) {
-        map.panTo(userLocation);
-      }
+      flyToCoords(userLocation);
       return;
     }
+
+    const fallbackCenter = mapRef.current?.getCenter();
+    const centerCoords = fallbackCenter
+      ? { lat: fallbackCenter.lat, lng: fallbackCenter.lng }
+      : { lat: DEFAULT_CENTER[0], lng: DEFAULT_CENTER[1] };
 
     if (typeof navigator !== 'undefined' && navigator.geolocation) {
       setIsLocating(true);
@@ -199,15 +201,13 @@ export const ParkingMapView: React.FC<ParkingMapViewProps> = ({
             lng: coords.lng,
             sourceLabel: 'Current GPS location',
           });
-          if (map) {
-            map.panTo(coords);
-          }
+          flyToCoords(coords);
         },
         () => {
           setIsLocating(false);
           setDraftPin({
-            lat: camera.center.lat,
-            lng: camera.center.lng,
+            lat: centerCoords.lat,
+            lng: centerCoords.lng,
             sourceLabel: 'Map center',
           });
         },
@@ -215,12 +215,12 @@ export const ParkingMapView: React.FC<ParkingMapViewProps> = ({
       );
     } else {
       setDraftPin({
-        lat: camera.center.lat,
-        lng: camera.center.lng,
+        lat: centerCoords.lat,
+        lng: centerCoords.lng,
         sourceLabel: 'Map center',
       });
     }
-  }, [camera.center.lat, camera.center.lng, map, userLocation]);
+  }, [flyToCoords, userLocation]);
 
   const filteredSpots = useMemo(() => {
     const list = spots.filter((s) => {
@@ -243,23 +243,26 @@ export const ParkingMapView: React.FC<ParkingMapViewProps> = ({
     return [...filteredSpots].sort((a, b) => b.lat - a.lat);
   }, [filteredSpots]);
 
-  const selectedSpot = useMemo(
-    () => spots.find((s) => s.id === selectedSpotId) ?? null,
-    [spots, selectedSpotId]
-  );
-
   const handleSelectSpot = useCallback(
-    (spot: ParkingSpot) => {
+    (spot: ParkingSpot, openPopup = false) => {
       setDraftPin(null);
       setFormError(null);
       setActionError(null);
       setSelectedSpotId(spot.id);
-      if (map) {
-        map.panTo({ lat: spot.lat, lng: spot.lng });
+      flyToCoords({ lat: spot.lat, lng: spot.lng });
+      if (openPopup) {
+        setTimeout(() => {
+          markerRefs.current[spot.id]?.openPopup();
+        }, 120);
       }
     },
-    [map]
+    [flyToCoords]
   );
+
+  const handlePopupClose = useCallback((spotId: string) => {
+    setSelectedSpotId((curr) => (curr === spotId ? null : curr));
+    setActionError(null);
+  }, []);
 
   const handleCreateSubmit = useCallback(
     async (payload: CreateSpotPayload) => {
@@ -274,6 +277,9 @@ export const ParkingMapView: React.FC<ParkingMapViewProps> = ({
             ? 'Free spot published for 45 minutes.'
             : 'Always-free zone published.'
         );
+        setTimeout(() => {
+          markerRefs.current[created.id]?.openPopup();
+        }, 180);
       } catch (err: unknown) {
         setFormError(err instanceof Error ? err.message : 'Unable to save parking spot.');
       } finally {
@@ -432,7 +438,7 @@ export const ParkingMapView: React.FC<ParkingMapViewProps> = ({
                 <button
                   key={spot.id}
                   type="button"
-                  onClick={() => handleSelectSpot(spot)}
+                  onClick={() => handleSelectSpot(spot, true)}
                   className={`flex w-full items-center gap-3 px-4 py-3.5 text-left transition-colors cursor-pointer ${
                     isSelected ? 'bg-slate-50' : 'hover:bg-slate-50/70'
                   }`}
@@ -503,20 +509,21 @@ export const ParkingMapView: React.FC<ParkingMapViewProps> = ({
         </div>
       </aside>
 
-      {/* Interactive Google Map Canvas */}
+      {/* Interactive Leaflet + OpenStreetMap Canvas */}
       <div className="relative flex-1 min-h-0 h-full w-full">
-        <GoogleMap
-          mapId="DEMO_MAP_ID"
-          center={camera.center}
-          zoom={camera.zoom}
-          onCameraChanged={handleCameraChanged}
-          onClick={handleMapClick}
-          gestureHandling="greedy"
-          disableDefaultUI={true}
-          clickableIcons={false}
-          internalUsageAttributionIds={['gmp_mcp_codeassist_v1_aistudio']}
+        <MapContainer
+          center={DEFAULT_CENTER}
+          zoom={DEFAULT_ZOOM}
+          zoomControl={false}
           className="h-full w-full"
         >
+          <TileLayer
+            attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+            url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
+          />
+          <ZoomControl position="bottomleft" />
+          <MapController onMapReady={handleMapReady} onMapTap={handleMapTap} />
+
           {userLocation && <UserLocationBeacon position={userLocation} />}
 
           {mapOrderedSpots.map((spot, idx) => (
@@ -524,27 +531,24 @@ export const ParkingMapView: React.FC<ParkingMapViewProps> = ({
               key={spot.id}
               spot={spot}
               isSelected={selectedSpotId === spot.id}
+              userLocation={userLocation}
               nowMs={nowMs}
-              zIndex={idx + 1}
-              onSelect={handleSelectSpot}
+              zIndexOffset={idx + 1}
+              isUpdating={isUpdating}
+              actionError={actionError}
+              registerMarkerRef={registerMarkerRef}
+              onSelect={(selected) => handleSelectSpot(selected, false)}
+              onPopupClose={handlePopupClose}
+              onConfirmFree={handleConfirmFree}
+              onMarkTaken={handleMarkTaken}
             />
           ))}
 
-          {draftPin && (
-            <AdvancedMarker position={{ lat: draftPin.lat, lng: draftPin.lng }} zIndex={1200}>
-              <div className="flex flex-col items-center animate-bounce">
-                <div className="flex items-center gap-1 rounded-xl border-2 border-white bg-slate-900 px-2.5 py-1 text-white shadow-lg">
-                  <MapPinPlus className="h-3.5 w-3.5 text-emerald-400" aria-hidden="true" />
-                  <span className="text-[11px] font-bold">NEW SPOT</span>
-                </div>
-                <div className="-mt-1 h-2 w-2 rotate-45 bg-slate-900" />
-              </div>
-            </AdvancedMarker>
-          )}
-        </GoogleMap>
+          {draftPin && <DraftSpotPin position={{ lat: draftPin.lat, lng: draftPin.lng }} />}
+        </MapContainer>
 
         {/* Mobile Floating Filter Strip (top overlay, compact) */}
-        <div className="pointer-events-none absolute inset-x-3 top-3 z-20 flex items-center justify-between gap-2 lg:hidden">
+        <div className="pointer-events-none absolute inset-x-3 top-3 z-[1001] flex items-center justify-between gap-2 lg:hidden">
           <div
             className="pointer-events-auto flex items-center gap-1 rounded-xl border border-slate-200/80 bg-white/95 p-1 shadow-md backdrop-blur-md"
             role="tablist"
@@ -587,35 +591,19 @@ export const ParkingMapView: React.FC<ParkingMapViewProps> = ({
         </div>
 
         {/* Map Hint Pill (Desktop top-left) */}
-        <div className="pointer-events-none absolute top-4 left-4 z-20 hidden lg:block">
+        <div className="pointer-events-none absolute top-4 left-4 z-[1001] hidden lg:block">
           <div className="rounded-xl border border-slate-200/80 bg-white/95 px-3.5 py-2 text-xs font-medium text-slate-700 shadow-sm backdrop-blur-md">
             Tap anywhere on the map to drop a free parking pin
           </div>
         </div>
-
-        {/* Live Traffic Layer Toggle */}
-        <button
-          type="button"
-          aria-pressed={showTraffic}
-          onClick={() => setShowTraffic((prev) => !prev)}
-          aria-label={showTraffic ? 'Hide live traffic layer' : 'Show live traffic layer'}
-          className={`absolute top-3 right-3 lg:top-4 lg:right-4 z-20 inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border px-2.5 sm:px-3 py-2 text-xs font-semibold shadow-md backdrop-blur-md transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-            showTraffic
-              ? 'border-slate-900 bg-slate-900 text-white hover:bg-slate-800'
-              : 'border-slate-200/80 bg-white/95 text-slate-700 hover:bg-white hover:text-slate-900'
-          }`}
-        >
-          <Car className="h-4 w-4 shrink-0" aria-hidden="true" />
-          <span>{showTraffic ? 'Traffic On' : 'Traffic'}</span>
-        </button>
 
         {/* Recenter GPS Button */}
         <button
           type="button"
           onClick={() => requestUserLocation(true)}
           aria-label="Center map on my current location"
-          className={`absolute right-4 z-20 flex h-12 w-12 items-center justify-center rounded-2xl border border-slate-200 bg-white text-slate-800 shadow-lg transition-transform hover:bg-slate-50 active:scale-95 cursor-pointer ${
-            draftPin || selectedSpot ? 'bottom-[340px] sm:bottom-6 sm:right-[432px]' : 'bottom-24 lg:bottom-6'
+          className={`absolute right-4 z-[1001] flex h-12 w-12 items-center justify-center rounded-2xl border border-slate-200 bg-white text-slate-800 shadow-lg transition-transform hover:bg-slate-50 active:scale-95 cursor-pointer ${
+            draftPin ? 'bottom-[340px] sm:bottom-6 sm:right-[432px]' : 'bottom-24 lg:bottom-8'
           }`}
         >
           {isLocating ? (
@@ -626,8 +614,8 @@ export const ParkingMapView: React.FC<ParkingMapViewProps> = ({
         </button>
 
         {/* Mobile Bottom Thumb-Zone Primary CTA */}
-        {!draftPin && !selectedSpot && (
-          <div className="fixed inset-x-4 bottom-5 z-30 lg:hidden">
+        {!draftPin && (
+          <div className="fixed inset-x-4 bottom-5 z-[1002] lg:hidden">
             <button
               type="button"
               onClick={handleMarkHereClick}
@@ -641,7 +629,7 @@ export const ParkingMapView: React.FC<ParkingMapViewProps> = ({
 
         {/* Toast / Geo Warning */}
         {(toastMessage || geoWarning) && (
-          <div className="pointer-events-none fixed top-16 left-1/2 z-40 -translate-x-1/2">
+          <div className="pointer-events-none fixed top-16 left-1/2 z-[1150] -translate-x-1/2">
             <div className="rounded-xl bg-slate-900 px-4 py-2 text-xs font-semibold text-white shadow-lg whitespace-nowrap">
               {toastMessage || geoWarning}
             </div>
@@ -660,23 +648,6 @@ export const ParkingMapView: React.FC<ParkingMapViewProps> = ({
               setFormError(null);
             }}
             onSubmit={handleCreateSubmit}
-          />
-        )}
-
-        {/* Existing Spot Detail Bottom Sheet */}
-        {selectedSpot && !draftPin && (
-          <SpotDetailSheet
-            spot={selectedSpot}
-            userLocation={userLocation}
-            nowMs={nowMs}
-            isUpdating={isUpdating}
-            actionError={actionError}
-            onClose={() => {
-              setSelectedSpotId(null);
-              setActionError(null);
-            }}
-            onConfirmFree={handleConfirmFree}
-            onMarkTaken={handleMarkTaken}
           />
         )}
       </div>

@@ -1,15 +1,15 @@
 # CurbFree
 
-An open-source, mobile-first Progressive Web App (PWA) for crowdsourced real-time free street parking spots and free parking zones using Google Maps Platform and PostgreSQL.
+An open-source, mobile-first Progressive Web App (PWA) for crowdsourced real-time free street parking spots and free parking zones using **Leaflet + OpenStreetMap** (zero map API keys required) and PostgreSQL.
 
 ## Features
 
-- **Interactive Google Map (`@vis.gl/react-google-maps`)**: Live user GPS location beacon and custom `AdvancedMarker` pins.
+- **Interactive OpenStreetMap (`leaflet` + `react-leaflet`)**: Free OpenStreetMap tiles centered by default on Šabac, Serbia (`[44.7553, 19.6923]`), live user GPS beacon, and custom `L.divIcon` pins with interactive popups.
 - **Pin Statuses & Auto-Expiration**:
   - **Free Now (Green)**: Temporary open spaces with a live 45-minute countdown that fades and expires automatically unless re-confirmed.
   - **Always Free (Blue)**: Permanent free parking streets or zones.
   - **Taken (Slate/Red)**: Occupied spots that fade out after 5 minutes.
-- **One-Tap Reporting & Updates**: Tap anywhere on the map or click **Mark Free Spot Here** to drop a pin; tap an existing pin to **Confirm Still Free** or **Mark as Taken**.
+- **One-Tap Reporting & Updates**: Tap anywhere on the map or click **Mark Free Spot Here** to drop a pin; tap an existing pin to open its popup and click **Confirm Free** or **Mark Taken**.
 - **Anti-Spam Protection**: Frictionless anonymous session tokens (`X-Session-Id`) with server-side rate limiting, per-spot confirmation cooldowns, and 15-meter duplicate proximity detection, plus optional Google Sign-In via Firebase Auth.
 - **Real-Time Live Sync**: WebSocket server (`/ws`) broadcasts new and updated spots immediately across all connected drivers.
 - **Installable PWA**: Configured with `vite-plugin-pwa`, Web App Manifest, offline banner, and Chromium/iOS install UI.
@@ -19,13 +19,12 @@ An open-source, mobile-first Progressive Web App (PWA) for crowdsourced real-tim
 ```
 ├── server.ts                          # Express API + WebSocket server + Vite dev middleware
 ├── src/
-│   ├── App.tsx                        # Root shell, Google Maps APIProvider, auth & quota handling
-│   ├── main.tsx                       # Entry point & global Maps quota/auth failure handlers
+│   ├── App.tsx                        # Root shell, navigation header, auth & PWA prompt
+│   ├── main.tsx                       # Entry point & Leaflet CSS import
 │   ├── components/
-│   │   ├── ParkingMapView.tsx         # Interactive Google Map, desktop sidebar, mobile controls
-│   │   ├── ParkingPin.tsx             # Custom AdvancedMarker pins & GPS location beacon
+│   │   ├── ParkingMapView.tsx         # Interactive Leaflet map, desktop sidebar, mobile controls
+│   │   ├── ParkingPin.tsx             # Custom L.divIcon pins, GPS beacon, draft pin & popups
 │   │   ├── CreateSpotSheet.tsx        # Bottom sheet for creating free_now / always_free pins
-│   │   ├── SpotDetailSheet.tsx        # Bottom sheet for confirming or marking spots taken
 │   │   ├── PWAInstallButton.tsx       # Chromium & iOS home-screen install UI
 │   │   └── OfflineIndicator.tsx       # Connectivity state banner
 │   ├── db/
@@ -39,7 +38,7 @@ An open-source, mobile-first Progressive Web App (PWA) for crowdsourced real-tim
 │   │   ├── usePWAInstall.ts           # beforeinstallprompt & standalone detection
 │   │   └── useOnlineStatus.ts         # Network connectivity state
 │   ├── lib/
-│   │   ├── firebase.ts                # Client Firebase Auth helper
+│   │   ├── firebase.ts                # Client Firebase Auth helper (env-based)
 │   │   └── firebase-admin.ts          # Server Firebase ID token verification
 │   ├── middleware/
 │   │   └── auth.ts                    # Optional & required Bearer token middleware
@@ -55,7 +54,7 @@ An open-source, mobile-first Progressive Web App (PWA) for crowdsourced real-tim
 
 ## Setup
 
-1. Copy `.env.example` to `.env` and provide `VITE_GOOGLE_MAPS_API_KEY` plus PostgreSQL credentials (`SQL_HOST`, `SQL_USER`, `SQL_PASSWORD`, `SQL_DB_NAME`).
+1. Copy `.env.example` to `.env` and configure PostgreSQL credentials (`SQL_HOST`, `SQL_USER`, `SQL_PASSWORD`, `SQL_DB_NAME`) and optional `VITE_FIREBASE_*` keys for Google Sign-In. No map API keys are needed.
 2. Install dependencies: `npm install`
 3. Push the Drizzle schema to PostgreSQL: `npx drizzle-kit push --config=src/db/drizzle.config.ts`
 4. Start the development server: `npm run dev`

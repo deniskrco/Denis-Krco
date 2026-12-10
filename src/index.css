@@ -15,3 +15,54 @@
     font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
   }
 }
+
+.leaflet-container {
+  font-family: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif;
+  background-color: #f1f5f9;
+}
+
+.curbfree-div-icon {
+  background: transparent;
+  border: none;
+}
+
+.leaflet-popup-content-wrapper {
+  border-radius: 16px;
+  padding: 2px;
+  box-shadow: 0 18px 40px rgba(15, 23, 42, 0.22);
+  border: 1px solid #e2e8f0;
+}
+
+.leaflet-popup-content {
+  margin: 12px 14px;
+}
+
+.leaflet-popup-close-button {
+  top: 10px !important;
+  right: 10px !important;
+  color: #64748b !important;
+  font-size: 18px !important;
+  width: 28px !important;
+  height: 28px !important;
+  display: flex !important;
+  align-items: center;
+  justify-content: center;
+  border-radius: 9999px;
+}
+
+.leaflet-popup-close-button:hover {
+  background-color: #f1f5f9;
+  color: #0f172a !important;
+}
+
+.leaflet-bottom.leaflet-left {
+  margin-bottom: 84px;
+  margin-left: 8px;
+}
+
+@media (min-width: 1024px) {
+  .leaflet-bottom.leaflet-left {
+    margin-bottom: 16px;
+    margin-left: 12px;
+  }
+}
