@@ -1,10 +1,18 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { isSupabaseConfigured, supabase, supabaseConfigError } from '../lib/supabase';
-import type { CreateSpotPayload, ParkingSpot, SpotStatus } from '../types/parking';
+import {
+  isAlertStatus,
+  SPOT_STATUS_LABELS,
+  type CreateSpotPayload,
+  type ParkingSpot,
+  type SpotStatus,
+} from '../types/parking';
 import { calculateDistanceMeters } from '../utils/session';
 
 const TAKEN_FADE_MS = 5 * 60 * 1000;
 const FREE_SPOT_TTL_MS = 45 * 60 * 1000;
+const POLICE_TTL_MS = 60 * 60 * 1000;
+const ROADWORKS_TTL_MS = 24 * 60 * 60 * 1000;
 const DUPLICATE_RADIUS_METERS = 15;
 const CONFIRM_COOLDOWN_MS = 2 * 60 * 1000;
 const RATE_LIMIT_WINDOW_MS = 10 * 60 * 1000;
@@ -30,9 +38,21 @@ interface SupabaseSpotRow {
   updated_at: string | null;
 }
 
+const VALID_STATUSES: ReadonlySet<string> = new Set<SpotStatus>([
+  'free_now',
+  'always_free',
+  'taken',
+  'do_not_park',
+  'no_parking',
+  'roadworks',
+  'police',
+]);
+
 function normalizeStatus(row: SupabaseSpotRow): SpotStatus {
-  if (row.status === 'always_free') return 'always_free';
-  if (row.status === 'taken' || row.is_free === false) return 'taken';
+  if (row.status && VALID_STATUSES.has(row.status)) {
+    return row.status as SpotStatus;
+  }
+  if (row.is_free === false) return 'taken';
   return 'free_now';
 }
 
@@ -46,7 +66,7 @@ function mapRowToParkingSpot(row: SupabaseSpotRow): ParkingSpot {
     lng: Number(row.lng),
     title: row.title ?? '',
     description: row.description ?? '',
-    isFree: row.is_free ?? status !== 'taken',
+    isFree: row.is_free ?? (!isAlertStatus(status) && status !== 'taken'),
     status,
     confirmations: Math.max(1, Number(row.confirmations ?? 1)),
     createdAt,
@@ -54,20 +74,35 @@ function mapRowToParkingSpot(row: SupabaseSpotRow): ParkingSpot {
   };
 }
 
+export function getSpotTtlMs(status: SpotStatus): number | null {
+  if (status === 'free_now') return FREE_SPOT_TTL_MS;
+  if (status === 'police') return POLICE_TTL_MS;
+  if (status === 'roadworks') return ROADWORKS_TTL_MS;
+  return null;
+}
+
 export function getSpotExpiresAtIso(spot: ParkingSpot): string | null {
-  if (spot.status !== 'free_now') return null;
+  const ttlMs = getSpotTtlMs(spot.status);
+  if (ttlMs === null) return null;
   const baseMs = new Date(spot.updatedAt || spot.createdAt).getTime();
   if (!Number.isFinite(baseMs)) return null;
-  return new Date(baseMs + FREE_SPOT_TTL_MS).toISOString();
+  return new Date(baseMs + ttlMs).toISOString();
 }
 
 function isSpotCurrentlyVisible(spot: ParkingSpot, nowMs: number): boolean {
-  if (spot.status === 'always_free') return true;
+  if (
+    spot.status === 'always_free' ||
+    spot.status === 'do_not_park' ||
+    spot.status === 'no_parking'
+  ) {
+    return true;
+  }
   const updatedMs = new Date(spot.updatedAt || spot.createdAt).getTime();
   if (!Number.isFinite(updatedMs)) return true;
 
-  if (spot.status === 'free_now') {
-    return updatedMs + FREE_SPOT_TTL_MS > nowMs;
+  const ttlMs = getSpotTtlMs(spot.status);
+  if (ttlMs !== null) {
+    return updatedMs + ttlMs > nowMs;
   }
   if (spot.status === 'taken') {
     return nowMs - updatedMs < TAKEN_FADE_MS;
@@ -102,7 +137,7 @@ function checkSpotCooldown(spotId: string): void {
     const map: Record<string, number> = raw ? (JSON.parse(raw) as Record<string, number>) : {};
     const lastTs = map[spotId];
     if (lastTs && now - lastTs < CONFIRM_COOLDOWN_MS) {
-      throw new Error('You already confirmed this spot recently. Try again in a couple of minutes.');
+      throw new Error('You already confirmed this pin recently. Try again in a couple of minutes.');
     }
   } catch (err) {
     if (err instanceof Error && err.message.includes('already confirmed')) {
@@ -128,6 +163,12 @@ function recordSpotCooldown(spotId: string): void {
   } catch {
     // Ignore storage quota issues
   }
+}
+
+function getDefaultTitleForStatus(status: CreateSpotPayload['status']): string {
+  if (status === 'free_now') return 'Free Street Spot';
+  if (status === 'always_free') return 'Always Free Zone';
+  return SPOT_STATUS_LABELS[status];
 }
 
 export function useParkingSpots() {
@@ -240,9 +281,12 @@ export function useParkingSpots() {
       }
 
       const currentNow = Date.now();
+      const payloadIsAlert = isAlertStatus(payload.status);
       const duplicate = rawSpotsRef.current.find(
         (spot) =>
           spot.status !== 'taken' &&
+          isAlertStatus(spot.status) === payloadIsAlert &&
+          (payloadIsAlert ? spot.status === payload.status : true) &&
           isSpotCurrentlyVisible(spot, currentNow) &&
           calculateDistanceMeters(
             { lat: payload.lat, lng: payload.lng },
@@ -252,7 +296,7 @@ export function useParkingSpots() {
 
       if (duplicate) {
         throw new Error(
-          'An active parking pin already exists within 15m. Tap it to confirm instead.'
+          'A similar active pin already exists within 15m. Tap it to confirm instead.'
         );
       }
 
@@ -260,8 +304,7 @@ export function useParkingSpots() {
 
       const nowIso = new Date(currentNow).toISOString();
       const title =
-        (payload.title ?? '').trim().slice(0, 80) ||
-        (payload.status === 'always_free' ? 'Always Free Zone' : 'Free Street Spot');
+        (payload.title ?? '').trim().slice(0, 80) || getDefaultTitleForStatus(payload.status);
       const description = (payload.description ?? '').trim().slice(0, 240);
 
       const { data, error: insertError } = await client
@@ -271,7 +314,7 @@ export function useParkingSpots() {
           lng: payload.lng,
           title,
           description,
-          is_free: true,
+          is_free: !payloadIsAlert,
           status: payload.status,
           confirmations: 1,
           created_at: nowIso,
@@ -281,7 +324,7 @@ export function useParkingSpots() {
         .single();
 
       if (insertError || !data) {
-        throw new Error(insertError?.message || 'Could not save parking spot.');
+        throw new Error(insertError?.message || 'Could not save pin.');
       }
 
       const spot = mapRowToParkingSpot(data as SupabaseSpotRow);
@@ -309,17 +352,20 @@ export function useParkingSpots() {
         .single();
 
       if (fetchError || !existing) {
-        throw new Error(fetchError?.message || 'Parking spot not found.');
+        throw new Error(fetchError?.message || 'Pin not found.');
       }
 
-      const nextStatus: SpotStatus =
-        existing.status === 'always_free' ? 'always_free' : 'free_now';
+      const existingStatus =
+        existing.status && VALID_STATUSES.has(existing.status)
+          ? (existing.status as SpotStatus)
+          : 'free_now';
+      const nextStatus: SpotStatus = existingStatus === 'taken' ? 'free_now' : existingStatus;
       const nowIso = new Date().toISOString();
 
       const { data: updated, error: updateError } = await client
         .from('parking_spots')
         .update({
-          is_free: true,
+          is_free: !isAlertStatus(nextStatus),
           status: nextStatus,
           confirmations: Math.max(1, Number(existing.confirmations ?? 1)) + 1,
           updated_at: nowIso,
@@ -329,7 +375,7 @@ export function useParkingSpots() {
         .single();
 
       if (updateError || !updated) {
-        throw new Error(updateError?.message || 'Could not confirm spot.');
+        throw new Error(updateError?.message || 'Could not confirm pin.');
       }
 
       recordSpotCooldown(spotId);
@@ -363,7 +409,7 @@ export function useParkingSpots() {
         .single();
 
       if (updateError || !updated) {
-        throw new Error(updateError?.message || 'Could not mark spot as taken.');
+        throw new Error(updateError?.message || 'Could not update pin status.');
       }
 
       const spot = mapRowToParkingSpot(updated as SupabaseSpotRow);

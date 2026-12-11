@@ -10,7 +10,9 @@ create table if not exists public.parking_spots (
   title text not null default '' check (char_length(title) <= 80),
   description text not null default '' check (char_length(description) <= 240),
   is_free boolean not null default true,
-  status text not null default 'free_now' check (status in ('free_now', 'always_free', 'taken')),
+  status text not null default 'free_now' check (
+    status in ('free_now', 'always_free', 'taken', 'do_not_park', 'no_parking', 'roadworks', 'police')
+  ),
   confirmations integer not null default 1 check (confirmations >= 1),
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
@@ -36,14 +38,16 @@ create policy "Anyone can report parking spots"
   with check (
     lat between -90 and 90
     and lng between -180 and 180
-    and status in ('free_now', 'always_free')
+    and status in ('free_now', 'always_free', 'do_not_park', 'no_parking', 'roadworks', 'police')
   );
 
 create policy "Anyone can update parking spot status"
   on public.parking_spots
   for update
   using (true)
-  with check (status in ('free_now', 'always_free', 'taken'));
+  with check (
+    status in ('free_now', 'always_free', 'taken', 'do_not_park', 'no_parking', 'roadworks', 'police')
+  );
 
 -- Enable Supabase Realtime for live pin updates
 alter publication supabase_realtime add table public.parking_spots;

@@ -66,9 +66,20 @@ export function getRemainingMinutes(expiresAt: string | null, nowMs: number): nu
   return Math.ceil(diff / 60000);
 }
 
-export function getFreshnessRatio(expiresAt: string | null, nowMs: number): number {
+export function formatRemainingDuration(minutes: number): string {
+  if (minutes >= 60) {
+    const hours = Math.ceil(minutes / 60);
+    return `${hours}h`;
+  }
+  return `${minutes}m`;
+}
+
+export function getFreshnessRatio(
+  expiresAt: string | null,
+  nowMs: number,
+  totalMs = 45 * 60 * 1000
+): number {
   if (!expiresAt) return 1;
   const remaining = new Date(expiresAt).getTime() - nowMs;
-  const total = 45 * 60 * 1000;
-  return Math.max(0.25, Math.min(1, remaining / total));
+  return Math.max(0.25, Math.min(1, remaining / totalMs));
 }
