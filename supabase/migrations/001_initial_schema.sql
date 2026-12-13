@@ -13,6 +13,7 @@ create table if not exists public.parking_spots (
   status text not null default 'free_now' check (
     status in ('free_now', 'always_free', 'taken', 'do_not_park', 'no_parking', 'roadworks', 'police')
   ),
+  zone text not null default 'free' check (zone in ('free', 'red', 'yellow', 'green')),
   confirmations integer not null default 1 check (confirmations >= 1),
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()

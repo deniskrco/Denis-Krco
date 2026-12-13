@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   Ban,
   Clock,
@@ -14,15 +14,19 @@ import {
   type CreatableSpotStatus,
   type CreateSpotPayload,
 } from '../types/parking';
+import { SABAC_ZONES, type ParkingZoneId } from '../utils/sabacZones';
 
 interface CreateSpotSheetProps {
   coordinates: { lat: number; lng: number };
+  initialZone: ParkingZoneId;
   sourceLabel: string;
   isSubmitting: boolean;
   errorMessage: string | null;
   onClose: () => void;
   onSubmit: (payload: CreateSpotPayload) => Promise<void>;
 }
+
+const ZONE_OPTIONS: readonly ParkingZoneId[] = ['free', 'red', 'yellow', 'green'] as const;
 
 const PARKING_QUICK_NOTES = [
   '1 space open',
@@ -40,6 +44,7 @@ const ALERT_QUICK_NOTES = [
 
 export const CreateSpotSheet: React.FC<CreateSpotSheetProps> = ({
   coordinates,
+  initialZone,
   sourceLabel,
   isSubmitting,
   errorMessage,
@@ -47,11 +52,17 @@ export const CreateSpotSheet: React.FC<CreateSpotSheetProps> = ({
   onSubmit,
 }) => {
   const [status, setStatus] = useState<CreatableSpotStatus>('free_now');
+  const [zone, setZone] = useState<ParkingZoneId>(initialZone);
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
 
+  useEffect(() => {
+    setZone(initialZone);
+  }, [initialZone, coordinates.lat, coordinates.lng]);
+
   const alertSelected = isAlertStatus(status);
   const quickNotes = alertSelected ? ALERT_QUICK_NOTES : PARKING_QUICK_NOTES;
+  const activeZoneConfig = SABAC_ZONES[zone];
 
   const submitButtonClass =
     status === 'do_not_park'
@@ -72,6 +83,7 @@ export const CreateSpotSheet: React.FC<CreateSpotSheetProps> = ({
       lat: coordinates.lat,
       lng: coordinates.lng,
       status,
+      zone: alertSelected ? 'free' : zone,
       title: title.trim(),
       description: description.trim(),
     });
@@ -150,6 +162,50 @@ export const CreateSpotSheet: React.FC<CreateSpotSheetProps> = ({
               </button>
             </div>
           </div>
+
+          {/* Šabac Parking Zone Selector (auto-detected, manual override) */}
+          {!alertSelected && (
+            <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-bold text-slate-800">Zona naplate (Šabac)</span>
+                <span className="text-[11px] text-slate-500">
+                  {zone === initialZone ? 'Auto-detektovano' : 'Ručno izabrano'}
+                </span>
+              </div>
+
+              <div
+                className="mt-2 grid grid-cols-4 gap-1.5"
+                role="radiogroup"
+                aria-label="Zona naplate u Šapcu"
+              >
+                {ZONE_OPTIONS.map((zId) => {
+                  const cfg = SABAC_ZONES[zId];
+                  const isSelected = zone === zId;
+                  return (
+                    <button
+                      key={zId}
+                      type="button"
+                      role="radio"
+                      aria-checked={isSelected}
+                      onClick={() => setZone(zId)}
+                      className={`min-h-[34px] rounded-full border px-2 py-1 text-[11px] font-bold transition-all cursor-pointer whitespace-nowrap ${
+                        isSelected
+                          ? `${cfg.badgeClass} ring-2 ring-slate-900/15 shadow-xs`
+                          : 'border-slate-200 bg-white text-slate-600 hover:border-slate-300 hover:text-slate-900'
+                      }`}
+                    >
+                      {cfg.shortLabel}
+                    </button>
+                  );
+                })}
+              </div>
+
+              <p className="mt-2 text-[11px] text-slate-600">
+                {activeZoneConfig.maxDurationNote}
+                {activeZoneConfig.smsNumber ? ` · SMS ${activeZoneConfig.smsNumber}` : ''}
+              </p>
+            </div>
+          )}
 
           {/* Group 2: Zabrane i upozorenja */}
           <div>

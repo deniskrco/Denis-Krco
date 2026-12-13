@@ -7,6 +7,7 @@ import {
   type ParkingSpot,
   type SpotStatus,
 } from '../types/parking';
+import type { ParkingZoneId } from '../utils/sabacZones';
 import { calculateDistanceMeters } from '../utils/session';
 
 const TAKEN_FADE_MS = 5 * 60 * 1000;
@@ -23,7 +24,7 @@ const RATE_LIMIT_KEY = 'curbfree_recent_actions';
 const COOLDOWN_KEY = 'curbfree_spot_cooldowns';
 
 const SPOT_SELECT_COLUMNS =
-  'id, lat, lng, title, description, is_free, status, confirmations, created_at, updated_at';
+  'id, lat, lng, title, description, is_free, status, zone, confirmations, created_at, updated_at';
 
 interface SupabaseSpotRow {
   id: string | number;
@@ -33,9 +34,24 @@ interface SupabaseSpotRow {
   description: string | null;
   is_free: boolean | null;
   status: string | null;
+  zone?: string | null;
   confirmations: number | null;
   created_at: string;
   updated_at: string | null;
+}
+
+const VALID_ZONES: ReadonlySet<string> = new Set<ParkingZoneId>([
+  'free',
+  'red',
+  'yellow',
+  'green',
+]);
+
+function normalizeZone(rawZone: string | null | undefined): ParkingZoneId {
+  if (rawZone && VALID_ZONES.has(rawZone)) {
+    return rawZone as ParkingZoneId;
+  }
+  return 'free';
 }
 
 const VALID_STATUSES: ReadonlySet<string> = new Set<SpotStatus>([
@@ -68,6 +84,7 @@ function mapRowToParkingSpot(row: SupabaseSpotRow): ParkingSpot {
     description: row.description ?? '',
     isFree: row.is_free ?? (!isAlertStatus(status) && status !== 'taken'),
     status,
+    zone: normalizeZone(row.zone),
     confirmations: Math.max(1, Number(row.confirmations ?? 1)),
     createdAt,
     updatedAt,
@@ -316,6 +333,7 @@ export function useParkingSpots() {
           description,
           is_free: !payloadIsAlert,
           status: payload.status,
+          zone: payload.zone ?? 'free',
           confirmations: 1,
           created_at: nowIso,
           updated_at: nowIso,

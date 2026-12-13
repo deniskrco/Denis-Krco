@@ -1,6 +1,14 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import L from 'leaflet';
-import { MapContainer, TileLayer, ZoomControl, useMap, useMapEvents } from 'react-leaflet';
+import type { PathOptions } from 'leaflet';
+import {
+  GeoJSON,
+  MapContainer,
+  TileLayer,
+  ZoomControl,
+  useMap,
+  useMapEvents,
+} from 'react-leaflet';
 import {
   Crosshair,
   MapPinPlus,
@@ -13,6 +21,7 @@ import {
   OctagonAlert,
   ShieldAlert,
 } from 'lucide-react';
+import { SABAC_ZONES_GEOJSON } from '../data/sabacZonesGeoJson';
 import { getSpotExpiresAtIso } from '../hooks/useParkingSpots';
 import {
   isAlertStatus,
@@ -21,6 +30,8 @@ import {
   type ParkingSpot,
   type SpotFilterMode,
 } from '../types/parking';
+import { detectSabacParkingZone } from '../utils/detectParkingZone';
+import { SABAC_ZONES, type ParkingZoneId } from '../utils/sabacZones';
 import {
   calculateDistanceMeters,
   formatDistance,
@@ -91,6 +102,7 @@ export const ParkingMapView: React.FC<ParkingMapViewProps> = ({
   const [draftPin, setDraftPin] = useState<{
     lat: number;
     lng: number;
+    zone: ParkingZoneId;
     sourceLabel: string;
   } | null>(null);
 
@@ -175,6 +187,7 @@ export const ParkingMapView: React.FC<ParkingMapViewProps> = ({
     setDraftPin({
       lat: coords.lat,
       lng: coords.lng,
+      zone: detectSabacParkingZone(coords.lat, coords.lng),
       sourceLabel: 'Tapped map pin',
     });
   }, []);
@@ -189,6 +202,7 @@ export const ParkingMapView: React.FC<ParkingMapViewProps> = ({
       setDraftPin({
         lat: userLocation.lat,
         lng: userLocation.lng,
+        zone: detectSabacParkingZone(userLocation.lat, userLocation.lng),
         sourceLabel: 'Current GPS location',
       });
       flyToCoords(userLocation);
@@ -210,6 +224,7 @@ export const ParkingMapView: React.FC<ParkingMapViewProps> = ({
           setDraftPin({
             lat: coords.lat,
             lng: coords.lng,
+            zone: detectSabacParkingZone(coords.lat, coords.lng),
             sourceLabel: 'Current GPS location',
           });
           flyToCoords(coords);
@@ -219,6 +234,7 @@ export const ParkingMapView: React.FC<ParkingMapViewProps> = ({
           setDraftPin({
             lat: centerCoords.lat,
             lng: centerCoords.lng,
+            zone: detectSabacParkingZone(centerCoords.lat, centerCoords.lng),
             sourceLabel: 'Map center',
           });
         },
@@ -228,6 +244,7 @@ export const ParkingMapView: React.FC<ParkingMapViewProps> = ({
       setDraftPin({
         lat: centerCoords.lat,
         lng: centerCoords.lng,
+        zone: detectSabacParkingZone(centerCoords.lat, centerCoords.lng),
         sourceLabel: 'Map center',
       });
     }
@@ -564,7 +581,7 @@ export const ParkingMapView: React.FC<ParkingMapViewProps> = ({
                         </span>
                       )}
                     </div>
-                    <div className="mt-0.5 flex items-center gap-1.5 text-xs text-slate-500">
+                    <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs text-slate-500">
                       <span>{updatedAgo}</span>
                       {remaining !== null && (
                         <>
@@ -574,6 +591,16 @@ export const ParkingMapView: React.FC<ParkingMapViewProps> = ({
                           </span>
                         </>
                       )}
+                      {(spot.status === 'free_now' || spot.status === 'always_free') &&
+                        spot.zone &&
+                        spot.zone !== 'free' && (
+                          <>
+                            <span aria-hidden="true">·</span>
+                            <span className="font-semibold text-slate-700">
+                              {SABAC_ZONES[spot.zone].label}
+                            </span>
+                          </>
+                        )}
                       <span aria-hidden="true">·</span>
                       <span className="tabular-nums">{spot.confirmations}x</span>
                     </div>
@@ -609,6 +636,17 @@ export const ParkingMapView: React.FC<ParkingMapViewProps> = ({
           <TileLayer
             attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
             url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
+          />
+          <GeoJSON
+            data={SABAC_ZONES_GEOJSON}
+            interactive={false}
+            style={(feature): PathOptions => ({
+              color: (feature?.properties as { color?: string } | undefined)?.color || '#2563eb',
+              weight: 2,
+              fillColor:
+                (feature?.properties as { color?: string } | undefined)?.color || '#2563eb',
+              fillOpacity: 0.12,
+            })}
           />
           <ZoomControl position="bottomleft" />
           <MapController onMapReady={handleMapReady} onMapTap={handleMapTap} />
@@ -749,6 +787,7 @@ export const ParkingMapView: React.FC<ParkingMapViewProps> = ({
         {draftPin && (
           <CreateSpotSheet
             coordinates={{ lat: draftPin.lat, lng: draftPin.lng }}
+            initialZone={draftPin.zone}
             sourceLabel={draftPin.sourceLabel}
             isSubmitting={isSubmitting}
             errorMessage={formError}

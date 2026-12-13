@@ -1,3 +1,5 @@
+import type { ParkingZoneId } from '../utils/sabacZones';
+
 export type ParkingOnlyStatus = 'free_now' | 'always_free';
 
 export type AlertSpotStatus = 'do_not_park' | 'no_parking' | 'roadworks' | 'police';
@@ -40,6 +42,7 @@ export interface ParkingSpot {
   description: string;
   isFree: boolean;
   status: SpotStatus;
+  zone?: ParkingZoneId;
   confirmations: number;
   createdAt: string;
   updatedAt: string;
@@ -49,6 +52,7 @@ export interface CreateSpotPayload {
   lat: number;
   lng: number;
   status: CreatableSpotStatus;
+  zone?: ParkingZoneId;
   title?: string;
   description?: string;
 }

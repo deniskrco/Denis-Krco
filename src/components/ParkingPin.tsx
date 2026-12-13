@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
 import L from 'leaflet';
 import { Marker, Popup } from 'react-leaflet';
 import {
@@ -7,12 +7,14 @@ import {
   Clock,
   Construction,
   Infinity as InfinityIcon,
+  MessageSquareText,
   Navigation,
   OctagonAlert,
   ShieldAlert,
 } from 'lucide-react';
 import { getSpotExpiresAtIso, getSpotTtlMs } from '../hooks/useParkingSpots';
 import { isAlertStatus, SPOT_STATUS_LABELS, type ParkingSpot } from '../types/parking';
+import { buildParkingSmsHref, SABAC_ZONES, type ParkingZoneId } from '../utils/sabacZones';
 import {
   calculateDistanceMeters,
   formatDistance,
@@ -21,6 +23,17 @@ import {
   getFreshnessRatio,
   getRemainingMinutes,
 } from '../utils/session';
+
+const PLATE_STORAGE_KEY = 'sabac_user_plate';
+
+function readStoredPlate(): string {
+  if (typeof window === 'undefined') return '';
+  try {
+    return window.localStorage.getItem(PLATE_STORAGE_KEY) || '';
+  } catch {
+    return '';
+  }
+}
 
 interface ParkingPinProps {
   spot: ParkingSpot;
@@ -60,6 +73,8 @@ export const ParkingPin: React.FC<ParkingPinProps> = ({
   onConfirmFree,
   onMarkTaken,
 }) => {
+  const [plateNumber, setPlateNumber] = useState<string>(() => readStoredPlate());
+
   const ttlMs = getSpotTtlMs(spot.status);
   const expiresAtIso = getSpotExpiresAtIso(spot);
   const remaining = getRemainingMinutes(expiresAtIso, nowMs);
@@ -78,6 +93,21 @@ export const ParkingPin: React.FC<ParkingPinProps> = ({
   const isRoadworks = spot.status === 'roadworks';
   const isPolice = spot.status === 'police';
   const isAlert = isAlertStatus(spot.status);
+  const isParkingSpot = isFreeNow || isAlwaysFree;
+
+  const zoneId: ParkingZoneId = spot.zone || 'free';
+  const zoneConfig = SABAC_ZONES[zoneId];
+  const smsHref = buildParkingSmsHref(zoneId, plateNumber);
+
+  const handlePlateChange = (value: string) => {
+    const formatted = value.toUpperCase();
+    setPlateNumber(formatted);
+    try {
+      window.localStorage.setItem(PLATE_STORAGE_KEY, formatted);
+    } catch {
+      // Ignore storage quota errors
+    }
+  };
 
   const labelText = isFreeNow
     ? `${remaining ?? 45}m`
@@ -210,13 +240,16 @@ export const ParkingPin: React.FC<ParkingPinProps> = ({
       }
       eventHandlers={{
         click: () => onSelect(spot),
-        popupopen: () => onSelect(spot),
+        popupopen: () => {
+          setPlateNumber(readStoredPlate());
+          onSelect(spot);
+        },
         popupclose: () => onPopupClose(spot.id),
       }}
     >
       <Popup
         maxWidth={320}
-        minWidth={268}
+        minWidth={272}
         autoPan={true}
         autoPanPaddingTopLeft={[16, 76]}
         autoPanPaddingBottomRight={[16, 92]}
@@ -261,7 +294,18 @@ export const ParkingPin: React.FC<ParkingPinProps> = ({
             </p>
           )}
 
-          <div className="mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs text-slate-500">
+          {isParkingSpot && (
+            <div className="mt-1.5 flex items-center gap-2">
+              <span
+                className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[11px] font-bold ${zoneConfig.badgeClass}`}
+              >
+                {zoneConfig.label}
+              </span>
+              <span className="text-[11px] text-slate-500">{zoneConfig.maxDurationNote}</span>
+            </div>
+          )}
+
+          <div className="mt-1.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs text-slate-500">
             <span>Updated {updatedAgo}</span>
             {remaining !== null && (
               <>
@@ -291,6 +335,34 @@ export const ParkingPin: React.FC<ParkingPinProps> = ({
             <p className="mt-2 text-[11px] text-slate-400">
               No additional driver notes provided.
             </p>
+          )}
+
+          {isParkingSpot && zoneConfig.smsNumber && smsHref && (
+            <div className="mt-2.5 rounded-xl border border-slate-200 bg-slate-50/80 p-2.5 space-y-2">
+              <div className="flex items-center gap-2">
+                <label htmlFor={`plate-${spot.id}`} className="sr-only">
+                  Registarska oznaka
+                </label>
+                <input
+                  id={`plate-${spot.id}`}
+                  type="text"
+                  maxLength={16}
+                  value={plateNumber}
+                  onChange={(e) => handlePlateChange(e.target.value)}
+                  onClick={(e) => e.stopPropagation()}
+                  placeholder="Tablice (npr. ŠA123AB)"
+                  className="w-full min-h-[34px] rounded-lg border border-slate-200 bg-white px-2.5 py-1 font-mono text-xs font-semibold uppercase text-slate-900 placeholder:normal-case placeholder:font-sans placeholder:font-normal placeholder:text-slate-400 focus:border-slate-900 focus:outline-none"
+                />
+              </div>
+              <a
+                href={smsHref}
+                onClick={(e) => e.stopPropagation()}
+                className="flex min-h-[38px] w-full items-center justify-center gap-1.5 rounded-lg bg-slate-900 px-3 py-2 text-xs font-bold text-white transition-colors hover:bg-slate-800"
+              >
+                <MessageSquareText className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                Plati SMS-om ({zoneConfig.smsNumber})
+              </a>
+            </div>
           )}
 
           <div className="mt-2.5 flex items-center justify-between text-[11px] text-slate-500">
