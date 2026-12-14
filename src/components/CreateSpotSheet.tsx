@@ -3,9 +3,11 @@ import {
   Ban,
   Clock,
   Construction,
+  Home,
   Infinity as InfinityIcon,
   KeyRound,
   MapPin,
+  MessageSquare,
   Minus,
   OctagonAlert,
   Plus,
@@ -45,6 +47,13 @@ const VENUE_QUICK_NOTES = [
   'Rampa otvorena',
 ];
 
+const PRIVATE_QUICK_NOTES = [
+  'Slobodno radnim danima 8–16h',
+  'Dvorište iza kapije',
+  'Slobodno popodne i vikendom',
+  'Mesto ispred privatne kuće',
+];
+
 const ALERT_QUICK_NOTES = [
   'Privatni ulaz / kapija',
   'Ulaz u garažu',
@@ -66,7 +75,7 @@ export const CreateSpotSheet: React.FC<CreateSpotSheetProps> = ({
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
 
-  // Venue parking state
+  // Venue & private host parking state
   const [venueName, setVenueName] = useState('');
   const [capacity, setCapacity] = useState<number>(10);
   const [availableSpots, setAvailableSpots] = useState<number>(5);
@@ -78,11 +87,14 @@ export const CreateSpotSheet: React.FC<CreateSpotSheetProps> = ({
   const alertSelected = isAlertStatus(status);
   const isTakenSelected = status === 'taken';
   const isVenueSelected = status === 'venue_parking';
+  const isPrivateSelected = status === 'private_parking';
   const quickNotes = alertSelected
     ? ALERT_QUICK_NOTES
     : isVenueSelected
       ? VENUE_QUICK_NOTES
-      : PARKING_QUICK_NOTES;
+      : isPrivateSelected
+        ? PRIVATE_QUICK_NOTES
+        : PARKING_QUICK_NOTES;
 
   const handleCapacityChange = (nextRaw: number) => {
     const safeCap = Math.max(1, Math.min(200, Number.isFinite(nextRaw) ? Math.round(nextRaw) : 1));
@@ -117,9 +129,11 @@ export const CreateSpotSheet: React.FC<CreateSpotSheetProps> = ({
               ? 'bg-slate-700 hover:bg-slate-800'
               : status === 'venue_parking'
                 ? 'bg-teal-600 hover:bg-teal-700'
-                : status === 'always_free'
-                  ? 'bg-blue-600 hover:bg-blue-700'
-                  : 'bg-emerald-600 hover:bg-emerald-700';
+                : status === 'private_parking'
+                  ? 'bg-violet-600 hover:bg-violet-700'
+                  : status === 'always_free'
+                    ? 'bg-blue-600 hover:bg-blue-700'
+                    : 'bg-emerald-600 hover:bg-emerald-700';
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -159,6 +173,32 @@ export const CreateSpotSheet: React.FC<CreateSpotSheetProps> = ({
       return;
     }
 
+    if (isPrivateSelected) {
+      const trimmedAccessNote = accessNote.trim();
+      if (!trimmedAccessNote) {
+        setLocalError('Unesite kratak opis privatnog mesta (npr. vreme i prilaz).');
+        return;
+      }
+
+      const trimmedPin = venuePin.trim();
+      if (!/^\d{4}$/.test(trimmedPin)) {
+        setLocalError('Unesite 4-cifreni PIN za vlasnika (npr. 1234).');
+        return;
+      }
+
+      await onSubmit({
+        lat: coordinates.lat,
+        lng: coordinates.lng,
+        status: 'private_parking',
+        title: title.trim() || 'Privatno mesto',
+        description: trimmedAccessNote,
+        access_note: trimmedAccessNote,
+        venue_pin: trimmedPin,
+        is_private_host: true,
+      });
+      return;
+    }
+
     await onSubmit({
       lat: coordinates.lat,
       lng: coordinates.lng,
@@ -182,9 +222,11 @@ export const CreateSpotSheet: React.FC<CreateSpotSheetProps> = ({
                 ? 'Prijavi zabranu ili upozorenje'
                 : isVenueSelected
                   ? 'Dodaj parking lokala'
-                  : isTakenSelected
-                    ? 'Prijavi zauzeto mesto'
-                    : 'Mark Free Parking Spot'}
+                  : isPrivateSelected
+                    ? 'Ponudi privatno mesto'
+                    : isTakenSelected
+                      ? 'Prijavi zauzeto mesto'
+                      : 'Mark Free Parking Spot'}
             </h2>
             <p className="mt-0.5 flex items-center gap-1.5 text-xs text-slate-500">
               <MapPin className="h-3.5 w-3.5 text-slate-400 shrink-0" aria-hidden="true" />
@@ -296,8 +338,130 @@ export const CreateSpotSheet: React.FC<CreateSpotSheetProps> = ({
                   {availableSpots}/{capacity}
                 </span>
               </button>
+
+              <button
+                type="button"
+                role="radio"
+                aria-checked={isPrivateSelected}
+                onClick={() => {
+                  setLocalError(null);
+                  setStatus('private_parking');
+                }}
+                className={`col-span-2 flex min-h-[56px] items-center justify-between gap-3 rounded-xl border px-3.5 py-2.5 text-left transition-all cursor-pointer ${
+                  isPrivateSelected
+                    ? 'border-violet-600 bg-violet-50 text-violet-950 ring-2 ring-violet-600/20'
+                    : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+                }`}
+              >
+                <div>
+                  <span className="flex items-center gap-1.5 text-xs font-bold">
+                    <Home className="h-4 w-4 text-violet-600 shrink-0" aria-hidden="true" />
+                    Privatno mesto (dvorište / prilaz)
+                  </span>
+                  <span className="mt-0.5 block text-[11px] text-slate-600">
+                    Anonimne poruke na sajtu uz 4-cifreni PIN · bez broja telefona
+                  </span>
+                </div>
+                <span className="shrink-0 rounded-lg bg-violet-100 px-2 py-1 text-[11px] font-bold text-violet-800">
+                  Chat
+                </span>
+              </button>
             </div>
           </div>
+
+          {/* Private Parking Host fields */}
+          {isPrivateSelected && (
+            <div className="space-y-3.5 rounded-2xl border border-violet-200 bg-violet-50/50 p-3.5">
+              <div className="flex items-start gap-2 rounded-xl border border-violet-200/80 bg-white px-3 py-2 text-[11px] text-violet-950">
+                <MessageSquare className="h-3.5 w-3.5 text-violet-600 shrink-0 mt-0.5" aria-hidden="true" />
+                <span>
+                  Vozači vam pišu direktno na sajtu. Telefon, Viber i WhatsApp nisu potrebni.
+                </span>
+              </div>
+
+              <div>
+                <label
+                  htmlFor="private-title"
+                  className="block text-xs font-semibold text-slate-800"
+                >
+                  Naziv ili ulica (opcionalno)
+                </label>
+                <input
+                  id="private-title"
+                  type="text"
+                  maxLength={80}
+                  value={title}
+                  onChange={(e) => setTitle(e.target.value)}
+                  placeholder="npr. Dvorište · Karađorđeva 18"
+                  className="mt-1 w-full min-h-[42px] rounded-xl border border-violet-200 bg-white px-3.5 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-violet-700 focus:outline-none"
+                />
+              </div>
+
+              <div>
+                <label
+                  htmlFor="private-access-note"
+                  className="block text-xs font-semibold text-slate-800"
+                >
+                  Kratak opis parkinga <span className="text-rose-600">*</span>
+                </label>
+                <input
+                  id="private-access-note"
+                  type="text"
+                  maxLength={240}
+                  value={accessNote}
+                  onChange={(e) => {
+                    setAccessNote(e.target.value);
+                    if (localError) setLocalError(null);
+                  }}
+                  placeholder="npr. Slobodno radnim danima 8–16h, dvorište iza kapije"
+                  className="mt-1 w-full min-h-[42px] rounded-xl border border-violet-200 bg-white px-3.5 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-violet-700 focus:outline-none"
+                />
+                <div className="mt-2 flex flex-wrap gap-1.5">
+                  {quickNotes.map((preset) => (
+                    <button
+                      key={preset}
+                      type="button"
+                      onClick={() => {
+                        setAccessNote(preset);
+                        if (localError) setLocalError(null);
+                      }}
+                      className="min-h-[30px] rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-slate-600 transition-colors hover:border-violet-400 hover:text-slate-900 cursor-pointer"
+                    >
+                      {preset}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div>
+                <label
+                  htmlFor="private-owner-pin"
+                  className="flex items-center gap-1 text-xs font-semibold text-slate-800"
+                >
+                  <KeyRound className="h-3.5 w-3.5 text-violet-700 shrink-0" aria-hidden="true" />
+                  PIN za vlasnika (4 cifre) <span className="text-rose-600">*</span>
+                </label>
+                <input
+                  id="private-owner-pin"
+                  type="password"
+                  inputMode="numeric"
+                  pattern="\d{4}"
+                  maxLength={4}
+                  value={venuePin}
+                  onChange={(e) => {
+                    const digits = e.target.value.replace(/\D/g, '').slice(0, 4);
+                    setVenuePin(digits);
+                    if (localError) setLocalError(null);
+                  }}
+                  placeholder="npr. 1234"
+                  className="mt-1 w-full min-h-[42px] rounded-xl border border-violet-200 bg-white px-3.5 py-2 font-mono text-sm tracking-widest text-slate-900 placeholder:tracking-normal placeholder:font-sans placeholder:text-slate-400 focus:border-violet-700 focus:outline-none"
+                />
+                <p className="mt-1 text-[11px] text-slate-500">
+                  Samo vi pomoću ovog PIN-a čitate poruke, odgovarate i brišete objavu
+                </p>
+              </div>
+            </div>
+          )}
 
           {/* Venue-specific fields */}
           {isVenueSelected ? (
@@ -618,8 +782,8 @@ export const CreateSpotSheet: React.FC<CreateSpotSheetProps> = ({
             </div>
           </div>
 
-          {/* Standard spot / alert fields when not venue_parking */}
-          {!isVenueSelected && (
+          {/* Standard spot / alert fields when not venue_parking and not private_parking */}
+          {!isVenueSelected && !isPrivateSelected && (
             <>
               <div>
                 <label htmlFor="spot-title" className="block text-xs font-semibold text-slate-700">
@@ -694,11 +858,13 @@ export const CreateSpotSheet: React.FC<CreateSpotSheetProps> = ({
               ? 'Publishing...'
               : isVenueSelected
                 ? 'Objavi parking lokala'
-                : alertSelected
-                  ? 'Publish Warning / Restriction'
-                  : isTakenSelected
-                    ? 'Publish Taken Status'
-                    : 'Publish Free Spot'}
+                : isPrivateSelected
+                  ? 'Objavi privatno mesto'
+                  : alertSelected
+                    ? 'Publish Warning / Restriction'
+                    : isTakenSelected
+                      ? 'Publish Taken Status'
+                      : 'Publish Free Spot'}
           </button>
         </form>
       </div>

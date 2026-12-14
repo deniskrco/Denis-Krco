@@ -10,6 +10,7 @@ import {
 import {
   Car,
   Crosshair,
+  Home,
   MapPinPlus,
   Clock,
   Construction,
@@ -58,6 +59,8 @@ interface ParkingMapViewProps {
   onMarkTaken: (spotId: string) => Promise<ParkingSpot>;
   onUpdateVenueAvailability: (spotId: string, nextAvailable: number) => Promise<ParkingSpot>;
   onUpdateVenueOffer: (spotId: string, nextOffer: string | null) => Promise<ParkingSpot>;
+  onTogglePrivateAvailability: (spotId: string, nextFree: boolean) => Promise<ParkingSpot>;
+  onDeleteSpot: (spotId: string) => Promise<void>;
 }
 
 // Default center: Šabac, Serbia
@@ -99,6 +102,8 @@ export const ParkingMapView: React.FC<ParkingMapViewProps> = ({
   onMarkTaken,
   onUpdateVenueAvailability,
   onUpdateVenueOffer,
+  onTogglePrivateAvailability,
+  onDeleteSpot,
 }) => {
   const mapRef = useRef<L.Map | null>(null);
   const markerRefs = useRef<Record<string, L.Marker | null>>({});
@@ -310,6 +315,9 @@ export const ParkingMapView: React.FC<ParkingMapViewProps> = ({
       if (filterMode === 'venues') {
         return s.status === 'venue_parking';
       }
+      if (filterMode === 'private') {
+        return s.status === 'private_parking';
+      }
       if (filterMode === 'alerts') {
         return isAlertStatus(s.status);
       }
@@ -357,7 +365,10 @@ export const ParkingMapView: React.FC<ParkingMapViewProps> = ({
       setFormError(null);
       try {
         const created = await onCreateSpot(payload);
-        if (payload.status === 'venue_parking' && payload.venue_pin) {
+        if (
+          (payload.status === 'venue_parking' || payload.status === 'private_parking') &&
+          payload.venue_pin
+        ) {
           unlockVenuePin(created.id);
         }
         setDraftPin(null);
@@ -366,6 +377,7 @@ export const ParkingMapView: React.FC<ParkingMapViewProps> = ({
           free_now: 'Free spot published for 45 minutes.',
           always_free: 'Always-free spot published.',
           venue_parking: 'Parking lokala objavljen na mapi.',
+          private_parking: 'Privatno parking mesto objavljeno na mapi.',
           taken: 'Zauzeto mesto zabeleženo.',
           do_not_park: 'Privatni ulaz / Ne parkiraj pin objavljen.',
           no_parking: 'Zabranjeno parkiranje pin objavljen.',
@@ -482,16 +494,53 @@ export const ParkingMapView: React.FC<ParkingMapViewProps> = ({
     [onUpdateVenueOffer, showToast]
   );
 
+  const handleTogglePrivateAvailability = useCallback(
+    async (spotId: string, nextFree: boolean) => {
+      setIsUpdating(true);
+      setActionError(null);
+      try {
+        await onTogglePrivateAvailability(spotId, nextFree);
+        showToast(nextFree ? 'Privatno mesto označeno kao slobodno.' : 'Privatno mesto označeno kao zauzeto.');
+      } catch (err: unknown) {
+        setActionError(
+          err instanceof Error ? err.message : 'Nije uspela izmena statusa privatnog mesta.'
+        );
+      } finally {
+        setIsUpdating(false);
+      }
+    },
+    [onTogglePrivateAvailability, showToast]
+  );
+
+  const handleDeleteSpot = useCallback(
+    async (spotId: string) => {
+      setIsUpdating(true);
+      setActionError(null);
+      try {
+        await onDeleteSpot(spotId);
+        setSelectedSpotId((curr) => (curr === spotId ? null : curr));
+        showToast('Objava privatnog mesta je obrisana.');
+      } catch (err: unknown) {
+        setActionError(err instanceof Error ? err.message : 'Nije uspelo brisanje objave.');
+      } finally {
+        setIsUpdating(false);
+      }
+    },
+    [onDeleteSpot, showToast]
+  );
+
   const counts = useMemo(() => {
     let free = 0;
     let venues = 0;
+    let privateCount = 0;
     let alerts = 0;
     for (const s of spots) {
       if (s.status === 'free_now' || s.status === 'always_free') free += 1;
       else if (s.status === 'venue_parking') venues += 1;
+      else if (s.status === 'private_parking') privateCount += 1;
       else if (isAlertStatus(s.status)) alerts += 1;
     }
-    return { all: spots.length, free, venues, alerts };
+    return { all: spots.length, free, venues, privateCount, alerts };
   }, [spots]);
 
   const savedCarWalkingUrl = savedCar
@@ -513,7 +562,7 @@ export const ParkingMapView: React.FC<ParkingMapViewProps> = ({
           </div>
 
           <div
-            className="grid grid-cols-4 gap-1 rounded-xl bg-slate-100 p-1"
+            className="flex flex-wrap gap-1 rounded-xl bg-slate-100 p-1"
             role="tablist"
             aria-label="Filter parking spots and alerts"
           >
@@ -522,7 +571,7 @@ export const ParkingMapView: React.FC<ParkingMapViewProps> = ({
               role="tab"
               aria-selected={filterMode === 'all'}
               onClick={() => setFilterMode('all')}
-              className={`min-h-[36px] rounded-lg px-1.5 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer ${
+              className={`min-h-[34px] flex-1 rounded-lg px-2 py-1 text-[11px] font-semibold transition-colors whitespace-nowrap cursor-pointer ${
                 filterMode === 'all'
                   ? 'bg-white text-slate-900 shadow-xs'
                   : 'text-slate-600 hover:text-slate-900'
@@ -535,7 +584,7 @@ export const ParkingMapView: React.FC<ParkingMapViewProps> = ({
               role="tab"
               aria-selected={filterMode === 'free_now'}
               onClick={() => setFilterMode('free_now')}
-              className={`min-h-[36px] rounded-lg px-1.5 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer ${
+              className={`min-h-[34px] flex-1 rounded-lg px-2 py-1 text-[11px] font-semibold transition-colors whitespace-nowrap cursor-pointer ${
                 filterMode === 'free_now'
                   ? 'bg-white text-emerald-700 shadow-xs'
                   : 'text-slate-600 hover:text-slate-900'
@@ -548,7 +597,7 @@ export const ParkingMapView: React.FC<ParkingMapViewProps> = ({
               role="tab"
               aria-selected={filterMode === 'venues'}
               onClick={() => setFilterMode('venues')}
-              className={`min-h-[36px] rounded-lg px-1.5 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer ${
+              className={`min-h-[34px] flex-1 rounded-lg px-2 py-1 text-[11px] font-semibold transition-colors whitespace-nowrap cursor-pointer ${
                 filterMode === 'venues'
                   ? 'bg-white text-teal-700 shadow-xs'
                   : 'text-slate-600 hover:text-slate-900'
@@ -559,9 +608,22 @@ export const ParkingMapView: React.FC<ParkingMapViewProps> = ({
             <button
               type="button"
               role="tab"
+              aria-selected={filterMode === 'private'}
+              onClick={() => setFilterMode('private')}
+              className={`min-h-[34px] flex-1 rounded-lg px-2 py-1 text-[11px] font-semibold transition-colors whitespace-nowrap cursor-pointer ${
+                filterMode === 'private'
+                  ? 'bg-white text-violet-700 shadow-xs'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              Privatno ({counts.privateCount})
+            </button>
+            <button
+              type="button"
+              role="tab"
               aria-selected={filterMode === 'alerts'}
               onClick={() => setFilterMode('alerts')}
-              className={`min-h-[36px] rounded-lg px-1.5 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer ${
+              className={`min-h-[34px] flex-1 rounded-lg px-2 py-1 text-[11px] font-semibold transition-colors whitespace-nowrap cursor-pointer ${
                 filterMode === 'alerts'
                   ? 'bg-white text-red-700 shadow-xs'
                   : 'text-slate-600 hover:text-slate-900'
@@ -583,6 +645,10 @@ export const ParkingMapView: React.FC<ParkingMapViewProps> = ({
             <span className="inline-flex items-center gap-1">
               <span className="h-2.5 w-2.5 rounded-sm bg-teal-600" />
               Lokali
+            </span>
+            <span className="inline-flex items-center gap-1">
+              <span className="h-2.5 w-2.5 rounded-sm bg-violet-600" />
+              Privatno
             </span>
             <span className="inline-flex items-center gap-1">
               <span className="h-2.5 w-2.5 rounded-sm bg-red-600" />
@@ -619,10 +685,12 @@ export const ParkingMapView: React.FC<ParkingMapViewProps> = ({
                   ? 'No active alerts reported yet'
                   : filterMode === 'venues'
                     ? 'Još nema dodatih parkinga lokala'
-                    : 'No active free spots reported yet'}
+                    : filterMode === 'private'
+                      ? 'Još nema objavljenih privatnih mesta'
+                      : 'No active free spots reported yet'}
               </p>
               <p className="mt-1 text-xs leading-relaxed text-slate-500">
-                Tap anywhere on the map or click Mark Spot or Alert Here to drop a parking, venue, or alert pin.
+                Tap anywhere on the map or click Mark Spot or Alert Here to drop a parking, venue, private host, or alert pin.
               </p>
             </div>
           ) : (
@@ -637,6 +705,7 @@ export const ParkingMapView: React.FC<ParkingMapViewProps> = ({
                 : null;
               const isSelected = selectedSpotId === spot.id;
               const isVenue = spot.status === 'venue_parking';
+              const isPrivate = spot.status === 'private_parking';
               const venueCap = Math.max(1, Number(spot.capacity ?? 10));
               const venueAvail = Math.max(
                 0,
@@ -657,15 +726,19 @@ export const ParkingMapView: React.FC<ParkingMapViewProps> = ({
                       ? isVenueFull
                         ? 'bg-rose-50 text-rose-700'
                         : 'bg-teal-50 text-teal-700'
-                      : spot.status === 'do_not_park'
-                        ? 'bg-red-50 text-red-600'
-                        : spot.status === 'no_parking'
-                          ? 'bg-orange-50 text-orange-600'
-                          : spot.status === 'roadworks'
-                            ? 'bg-amber-50 text-amber-600'
-                            : spot.status === 'police'
-                              ? 'bg-indigo-50 text-indigo-600'
-                              : 'bg-slate-100 text-slate-500';
+                      : isPrivate
+                        ? spot.isFree
+                          ? 'bg-violet-50 text-violet-700'
+                          : 'bg-slate-100 text-slate-500'
+                        : spot.status === 'do_not_park'
+                          ? 'bg-red-50 text-red-600'
+                          : spot.status === 'no_parking'
+                            ? 'bg-orange-50 text-orange-600'
+                            : spot.status === 'roadworks'
+                              ? 'bg-amber-50 text-amber-600'
+                              : spot.status === 'police'
+                                ? 'bg-indigo-50 text-indigo-600'
+                                : 'bg-slate-100 text-slate-500';
 
               const timerColorClass =
                 spot.status === 'roadworks'
@@ -702,6 +775,7 @@ export const ParkingMapView: React.FC<ParkingMapViewProps> = ({
                       <InfinityIcon className="h-4 w-4" aria-hidden="true" />
                     )}
                     {isVenue && <Store className="h-4 w-4" aria-hidden="true" />}
+                    {isPrivate && <Home className="h-4 w-4" aria-hidden="true" />}
                     {spot.status === 'do_not_park' && (
                       <OctagonAlert className="h-4 w-4" aria-hidden="true" />
                     )}
@@ -737,6 +811,17 @@ export const ParkingMapView: React.FC<ParkingMapViewProps> = ({
                             }`}
                           >
                             {isVenueFull ? 'Popunjeno' : `${venueAvail}/${venueCap} slobodno`}
+                          </span>
+                        </>
+                      ) : isPrivate ? (
+                        <>
+                          <span aria-hidden="true">·</span>
+                          <span
+                            className={`font-bold ${
+                              spot.isFree ? 'text-violet-700' : 'text-rose-700'
+                            }`}
+                          >
+                            {spot.isFree ? 'Privatno · Slobodno' : 'Privatno · Zauzeto'}
                           </span>
                         </>
                       ) : (
@@ -825,6 +910,8 @@ export const ParkingMapView: React.FC<ParkingMapViewProps> = ({
               onMarkTaken={handleMarkTaken}
               onUpdateVenueAvailability={handleUpdateVenueAvailability}
               onUpdateVenueOffer={handleUpdateVenueOffer}
+              onTogglePrivateAvailability={handleTogglePrivateAvailability}
+              onDeleteSpot={handleDeleteSpot}
             />
           ))}
 
@@ -874,6 +961,17 @@ export const ParkingMapView: React.FC<ParkingMapViewProps> = ({
             <button
               type="button"
               role="tab"
+              aria-selected={filterMode === 'private'}
+              onClick={() => setFilterMode('private')}
+              className={`min-h-[36px] rounded-lg px-2 py-1 text-xs font-semibold whitespace-nowrap cursor-pointer ${
+                filterMode === 'private' ? 'bg-violet-600 text-white' : 'text-slate-700'
+              }`}
+            >
+              Privatno ({counts.privateCount})
+            </button>
+            <button
+              type="button"
+              role="tab"
               aria-selected={filterMode === 'alerts'}
               onClick={() => setFilterMode('alerts')}
               className={`min-h-[36px] rounded-lg px-2 py-1 text-xs font-semibold whitespace-nowrap cursor-pointer ${
@@ -897,7 +995,7 @@ export const ParkingMapView: React.FC<ParkingMapViewProps> = ({
         {/* Map Hint Pill (Desktop top-left) */}
         <div className="pointer-events-none absolute top-4 left-4 z-[1001] hidden lg:block">
           <div className="rounded-xl border border-slate-200/80 bg-white/95 px-3.5 py-2 text-xs font-medium text-slate-700 shadow-sm backdrop-blur-md">
-            Tap anywhere on the map to report a parking spot, venue capacity, or alert
+            Tap anywhere on the map to report a parking spot, venue capacity, private spot, or alert
           </div>
         </div>
 

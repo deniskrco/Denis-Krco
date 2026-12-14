@@ -26,6 +26,8 @@ export default function App() {
     markTaken,
     updateVenueAvailability,
     updateVenueOffer,
+    togglePrivateAvailability,
+    deleteSpot,
   } = useParkingSpots();
 
   useEffect(() => {
@@ -118,6 +120,8 @@ export default function App() {
         onMarkTaken={markTaken}
         onUpdateVenueAvailability={updateVenueAvailability}
         onUpdateVenueOffer={updateVenueOffer}
+        onTogglePrivateAvailability={togglePrivateAvailability}
+        onDeleteSpot={deleteSpot}
       />
     </div>
   );

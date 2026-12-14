@@ -7,7 +7,7 @@ import {
   type ParkingSpot,
   type SpotStatus,
 } from '../types/parking';
-import { calculateDistanceMeters } from '../utils/session';
+import { calculateDistanceMeters, lockVenuePin } from '../utils/session';
 
 const TAKEN_FADE_MS = 5 * 60 * 1000;
 const FREE_SPOT_TTL_MS = 45 * 60 * 1000;
@@ -30,6 +30,7 @@ interface VenueLocalMeta {
   access_note?: string | null;
   venue_pin?: string | null;
   daily_offer?: string | null;
+  is_private_host?: boolean;
 }
 
 interface SupabaseSpotRow {
@@ -47,6 +48,7 @@ interface SupabaseSpotRow {
   access_note?: string | null;
   venue_pin?: string | null;
   daily_offer?: string | null;
+  is_private_host?: boolean | null;
   confirmations: number | null;
   confirmations_count?: number | null;
   created_at: string;
@@ -57,6 +59,7 @@ const VALID_STATUSES: ReadonlySet<string> = new Set<SpotStatus>([
   'free_now',
   'always_free',
   'venue_parking',
+  'private_parking',
   'taken',
   'do_not_park',
   'no_parking',
@@ -82,6 +85,17 @@ function writeVenueMeta(spotId: string, meta: VenueLocalMeta): void {
     window.localStorage.setItem(VENUE_META_KEY, JSON.stringify(map));
   } catch {
     // Ignore storage quota issues
+  }
+}
+
+function removeVenueMeta(spotId: string): void {
+  if (typeof window === 'undefined') return;
+  try {
+    const map = readVenueMetaMap();
+    delete map[spotId];
+    window.localStorage.setItem(VENUE_META_KEY, JSON.stringify(map));
+  } catch {
+    // Ignore storage errors
   }
 }
 
@@ -163,6 +177,35 @@ function mapRowToParkingSpot(
       access_note: accessNote,
       venue_pin: venuePin,
       daily_offer: dailyOffer,
+      is_private_host: false,
+      confirmations: confirmationsCount,
+      confirmations_count: confirmationsCount,
+      createdAt,
+      updatedAt,
+      updated_at: updatedAt,
+    };
+  }
+
+  if (status === 'private_parking') {
+    const accessNote =
+      (row.access_note ?? meta?.access_note ?? row.description ?? '').trim() || null;
+    const rawPin = (row.venue_pin ?? meta?.venue_pin ?? '').trim();
+    const venuePin = rawPin || null;
+
+    return {
+      id,
+      lat: Number(row.lat),
+      lng: Number(row.lng),
+      title: row.title || 'Privatno mesto',
+      description: row.description ?? accessNote ?? '',
+      isFree: row.is_free ?? true,
+      status,
+      zone: row.zone ?? null,
+      venue_name: null,
+      access_note: accessNote,
+      venue_pin: venuePin,
+      daily_offer: null,
+      is_private_host: row.is_private_host ?? meta?.is_private_host ?? true,
       confirmations: confirmationsCount,
       confirmations_count: confirmationsCount,
       createdAt,
@@ -186,6 +229,7 @@ function mapRowToParkingSpot(
     access_note: row.access_note ?? null,
     venue_pin: row.venue_pin ?? null,
     daily_offer: row.daily_offer ?? null,
+    is_private_host: row.is_private_host ?? false,
     confirmations: confirmationsCount,
     confirmations_count: confirmationsCount,
     createdAt,
@@ -213,6 +257,7 @@ function isSpotCurrentlyVisible(spot: ParkingSpot, nowMs: number): boolean {
   if (
     spot.status === 'always_free' ||
     spot.status === 'venue_parking' ||
+    spot.status === 'private_parking' ||
     spot.status === 'do_not_park' ||
     spot.status === 'no_parking'
   ) {
@@ -297,6 +342,7 @@ function getDefaultTitleForStatus(status: CreateSpotPayload['status']): string {
   if (status === 'free_now') return 'Free Street Spot';
   if (status === 'always_free') return 'Always Free Spot';
   if (status === 'venue_parking') return 'Parking lokala';
+  if (status === 'private_parking') return 'Privatno mesto';
   return SPOT_STATUS_LABELS[status];
 }
 
@@ -436,6 +482,7 @@ export function useParkingSpots() {
 
       const nowIso = new Date(currentNow).toISOString();
       const isVenue = payload.status === 'venue_parking';
+      const isPrivate = payload.status === 'private_parking';
       const venueName = (payload.venue_name ?? payload.title ?? '').trim().slice(0, 80);
       const accessNote = (payload.access_note ?? payload.description ?? '').trim().slice(0, 240);
       const venuePin = (payload.venue_pin ?? '').trim().slice(0, 4) || null;
@@ -446,10 +493,13 @@ export function useParkingSpots() {
 
       const title = isVenue
         ? venueName || getDefaultTitleForStatus('venue_parking')
-        : (payload.title ?? '').trim().slice(0, 80) || getDefaultTitleForStatus(payload.status);
-      const description = isVenue
-        ? accessNote
-        : (payload.description ?? '').trim().slice(0, 240);
+        : isPrivate
+          ? (payload.title ?? '').trim().slice(0, 80) || getDefaultTitleForStatus('private_parking')
+          : (payload.title ?? '').trim().slice(0, 80) || getDefaultTitleForStatus(payload.status);
+      const description =
+        isVenue || isPrivate
+          ? accessNote
+          : (payload.description ?? '').trim().slice(0, 240);
 
       const coreInsertPayload = {
         lat: payload.lat,
@@ -476,10 +526,18 @@ export function useParkingSpots() {
             daily_offer: dailyOffer,
             confirmations_count: 1,
           }
-        : {
-            ...coreInsertPayload,
-            confirmations_count: 1,
-          };
+        : isPrivate
+          ? {
+              ...coreInsertPayload,
+              access_note: accessNote || null,
+              venue_pin: venuePin,
+              is_private_host: true,
+              confirmations_count: 1,
+            }
+          : {
+              ...coreInsertPayload,
+              confirmations_count: 1,
+            };
 
       let { data, error: insertError } = await client
         .from('parking_spots')
@@ -502,7 +560,7 @@ export function useParkingSpots() {
         throw new Error(insertError?.message || 'Could not save pin.');
       }
 
-      const venueMeta: VenueLocalMeta | undefined = isVenue
+      const localMeta: VenueLocalMeta | undefined = isVenue
         ? {
             venue_name: venueName || title,
             capacity,
@@ -511,13 +569,19 @@ export function useParkingSpots() {
             venue_pin: venuePin,
             daily_offer: dailyOffer,
           }
-        : undefined;
+        : isPrivate
+          ? {
+              access_note: accessNote || null,
+              venue_pin: venuePin,
+              is_private_host: true,
+            }
+          : undefined;
 
-      if (venueMeta) {
-        writeVenueMeta(String((data as SupabaseSpotRow).id), venueMeta);
+      if (localMeta) {
+        writeVenueMeta(String((data as SupabaseSpotRow).id), localMeta);
       }
 
-      const spot = mapRowToParkingSpot(data as SupabaseSpotRow, venueMeta);
+      const spot = mapRowToParkingSpot(data as SupabaseSpotRow, localMeta);
       upsertSpot(spot);
       setNowMs(Date.now());
       return spot;
@@ -569,7 +633,9 @@ export function useParkingSpots() {
       const nextIsFree =
         nextStatus === 'venue_parking'
           ? (existingRow.available_spots ?? currentLocal?.available_spots ?? 1) > 0
-          : !isAlertStatus(nextStatus);
+          : nextStatus === 'private_parking'
+            ? (existingRow.is_free ?? currentLocal?.isFree ?? true)
+            : !isAlertStatus(nextStatus);
 
       let { data: updated, error: updateError } = await client
         .from('parking_spots')
@@ -821,6 +887,58 @@ export function useParkingSpots() {
     [upsertSpot]
   );
 
+  const togglePrivateAvailability = useCallback(
+    async (spotId: string, nextFree: boolean): Promise<ParkingSpot> => {
+      const client = supabase;
+      if (!isSupabaseConfigured || !client) {
+        throw new Error(supabaseConfigError || 'Supabase is not configured.');
+      }
+
+      const nowIso = new Date().toISOString();
+      const { data: updated, error: updateError } = await client
+        .from('parking_spots')
+        .update({
+          is_free: nextFree,
+          status: 'private_parking',
+          updated_at: nowIso,
+        })
+        .eq('id', spotId)
+        .select('*')
+        .single();
+
+      if (updateError || !updated) {
+        throw new Error(updateError?.message || 'Nije uspela izmena statusa privatnog mesta.');
+      }
+
+      const spot = mapRowToParkingSpot(updated as SupabaseSpotRow);
+      upsertSpot(spot);
+      setNowMs(Date.now());
+      return spot;
+    },
+    [upsertSpot]
+  );
+
+  const deleteSpot = useCallback(async (spotId: string): Promise<void> => {
+    const client = supabase;
+    if (!isSupabaseConfigured || !client) {
+      throw new Error(supabaseConfigError || 'Supabase is not configured.');
+    }
+
+    const { error: deleteError } = await client
+      .from('parking_spots')
+      .delete()
+      .eq('id', spotId);
+
+    if (deleteError) {
+      throw new Error(deleteError.message || 'Nije uspelo brisanje objave.');
+    }
+
+    lockVenuePin(spotId);
+    removeVenueMeta(spotId);
+    setRawSpots((prev) => prev.filter((s) => s.id !== spotId));
+    setNowMs(Date.now());
+  }, []);
+
   const spots = useMemo(
     () => rawSpots.filter((s) => isSpotCurrentlyVisible(s, nowMs)),
     [rawSpots, nowMs]
@@ -838,5 +956,7 @@ export function useParkingSpots() {
     markTaken,
     updateVenueAvailability,
     updateVenueOffer,
+    togglePrivateAvailability,
+    deleteSpot,
   };
 }

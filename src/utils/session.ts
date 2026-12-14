@@ -188,3 +188,31 @@ export function lockVenuePin(spotId: string): void {
     // Ignore storage issues
   }
 }
+
+export const MY_MESSAGES_STORAGE_KEY = 'parkingsabac_my_messages';
+
+export function readMyMessageIds(): string[] {
+  if (typeof window === 'undefined') return [];
+  try {
+    const raw = window.localStorage.getItem(MY_MESSAGES_STORAGE_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw) as unknown;
+    return Array.isArray(parsed) ? parsed.map((id) => String(id)) : [];
+  } catch {
+    return [];
+  }
+}
+
+export function addMyMessageId(messageId: string): string[] {
+  const existing = readMyMessageIds();
+  if (existing.includes(messageId)) return existing;
+  const next = [messageId, ...existing].slice(0, 100);
+  if (typeof window !== 'undefined') {
+    try {
+      window.localStorage.setItem(MY_MESSAGES_STORAGE_KEY, JSON.stringify(next));
+    } catch {
+      // Ignore storage quota issues
+    }
+  }
+  return next;
+}

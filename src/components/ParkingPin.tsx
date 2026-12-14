@@ -6,16 +6,20 @@ import {
   CheckCircle2,
   Clock,
   Construction,
+  Home,
   Infinity as InfinityIcon,
   KeyRound,
   Lock,
+  MessageSquare,
   Minus,
   Navigation,
   OctagonAlert,
   Plus,
+  Send,
   ShieldAlert,
   Store,
   Tag,
+  Trash2,
   Unlock,
 } from 'lucide-react';
 import {
@@ -23,11 +27,13 @@ import {
   getSpotExpiresAtIso,
   getSpotTtlMs,
 } from '../hooks/useParkingSpots';
+import { useSpotMessages } from '../hooks/useSpotMessages';
 import { isAlertStatus, SPOT_STATUS_LABELS, type ParkingSpot } from '../types/parking';
 import {
   calculateDistanceMeters,
   formatDistance,
   formatRemainingDuration,
+  formatSerbianElapsed,
   formatSerbianUpdatedAgo,
   getFreshnessRatio,
   getRemainingMinutes,
@@ -51,11 +57,14 @@ interface ParkingPinProps {
   onMarkTaken: (spotId: string) => Promise<void>;
   onUpdateVenueAvailability: (spotId: string, nextAvailable: number) => Promise<void>;
   onUpdateVenueOffer: (spotId: string, nextOffer: string | null) => Promise<void>;
+  onTogglePrivateAvailability: (spotId: string, nextFree: boolean) => Promise<void>;
+  onDeleteSpot: (spotId: string) => Promise<void>;
 }
 
 const CHECK_SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>`;
 const INFINITY_SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 12c-2-2.67-4-4-6-4a4 4 0 1 0 0 8c2 0 4-1.33 6-4Zm0 0c2 2.67 4 4 6 4a4 4 0 0 0 0-8c-2 0-4 1.33-6 4Z"/></svg>`;
 const STORE_SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m2 7 4.41-4.41A2 2 0 0 1 7.83 2h8.34a2 2 0 0 1 1.42.59L22 7"/><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><path d="M15 22v-4a2 2 0 0 0-2-2h-2a2 2 0 0 0-2 2v4"/><path d="M2 7h20"/><path d="M22 7v3a2 2 0 0 1-2 2a2.7 2.7 0 0 1-1.59-.63.7.7 0 0 0-.82 0A2.7 2.7 0 0 1 16 12a2.7 2.7 0 0 1-1.59-.63.7.7 0 0 0-.82 0A2.7 2.7 0 0 1 12 12a2.7 2.7 0 0 1-1.59-.63.7.7 0 0 0-.82 0A2.7 2.7 0 0 1 8 12a2.7 2.7 0 0 1-1.59-.63.7.7 0 0 0-.82 0A2.7 2.7 0 0 1 4 12a2 2 0 0 1-2-2V7"/></svg>`;
+const HOME_SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"/><path d="M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>`;
 const X_SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>`;
 const OCTAGON_ALERT_SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16h.01"/><path d="M12 8v4"/><path d="M15.312 2a2 2 0 0 1 1.414.586l4.688 4.688A2 2 0 0 1 22 8.688v6.624a2 2 0 0 1-.586 1.414l-4.688 4.688a2 2 0 0 1-1.414.586H8.688a2 2 0 0 1-1.414-.586l-4.688-4.688A2 2 0 0 1 2 15.312V8.688a2 2 0 0 1 .586-1.414l4.688-4.688A2 2 0 0 1 8.688 2z"/></svg>`;
 const BAN_SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m4.9 4.9 14.2 14.2"/></svg>`;
@@ -79,6 +88,8 @@ export const ParkingPin: React.FC<ParkingPinProps> = ({
   onMarkTaken,
   onUpdateVenueAvailability,
   onUpdateVenueOffer,
+  onTogglePrivateAvailability,
+  onDeleteSpot,
 }) => {
   const [pinInput, setPinInput] = useState('');
   const [pinError, setPinError] = useState<string | null>(null);
@@ -86,9 +97,37 @@ export const ParkingPin: React.FC<ParkingPinProps> = ({
   const [offerDraft, setOfferDraft] = useState<string>(spot.daily_offer ?? '');
   const [isOfferSavedMsg, setIsOfferSavedMsg] = useState(false);
 
+  // Private parking messaging & owner controls state
+  const [senderNickname, setSenderNickname] = useState('');
+  const [messageText, setMessageText] = useState('');
+  const [sentNotice, setSentNotice] = useState<string | null>(null);
+  const [replyDrafts, setReplyDrafts] = useState<Record<string, string>>({});
+  const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
+
   useEffect(() => {
     setOfferDraft(spot.daily_offer ?? '');
   }, [spot.daily_offer]);
+
+  const isFreeNow = spot.status === 'free_now';
+  const isAlwaysFree = spot.status === 'always_free';
+  const isVenue = spot.status === 'venue_parking';
+  const isPrivate = spot.status === 'private_parking';
+  const isTaken = spot.status === 'taken';
+  const isDoNotPark = spot.status === 'do_not_park';
+  const isNoParking = spot.status === 'no_parking';
+  const isRoadworks = spot.status === 'roadworks';
+  const isPolice = spot.status === 'police';
+  const isAlert = isAlertStatus(spot.status);
+
+  const {
+    allMessages,
+    myMessages,
+    isLoading: isLoadingMessages,
+    isSending: isSendingMessage,
+    messageError,
+    sendMessage,
+    replyToMessage,
+  } = useSpotMessages(spot.id, isPrivate && isSelected);
 
   const ttlMs = getSpotTtlMs(spot.status);
   const expiresAtIso = getSpotExpiresAtIso(spot);
@@ -103,16 +142,6 @@ export const ParkingPin: React.FC<ParkingPinProps> = ({
     ? calculateDistanceMeters(userLocation, { lat: spot.lat, lng: spot.lng })
     : null;
 
-  const isFreeNow = spot.status === 'free_now';
-  const isAlwaysFree = spot.status === 'always_free';
-  const isVenue = spot.status === 'venue_parking';
-  const isTaken = spot.status === 'taken';
-  const isDoNotPark = spot.status === 'do_not_park';
-  const isNoParking = spot.status === 'no_parking';
-  const isRoadworks = spot.status === 'roadworks';
-  const isPolice = spot.status === 'police';
-  const isAlert = isAlertStatus(spot.status);
-
   const venueCapacity = Math.max(1, Number(spot.capacity ?? 10));
   const venueAvailable = Math.max(
     0,
@@ -120,8 +149,9 @@ export const ParkingPin: React.FC<ParkingPinProps> = ({
   );
   const isVenueFull = isVenue && venueAvailable === 0;
   const venueFillPercent = Math.round((venueAvailable / venueCapacity) * 100);
-  const hasVenuePin = Boolean(isVenue && spot.venue_pin && spot.venue_pin.trim());
-  const canEditVenue = isVenue && (!hasVenuePin || isPinUnlocked);
+  const hasPin = Boolean((isVenue || isPrivate) && spot.venue_pin && spot.venue_pin.trim());
+  const canEditVenue = isVenue && (!hasPin || isPinUnlocked);
+  const isPrivateOwnerUnlocked = isPrivate && (!hasPin || isPinUnlocked);
   const hasDailyOffer = Boolean(isVenue && spot.daily_offer && spot.daily_offer.trim());
 
   const confirmationsCount = Math.max(
@@ -139,15 +169,19 @@ export const ParkingPin: React.FC<ParkingPinProps> = ({
         ? isVenueFull
           ? 'Popunjeno'
           : `${venueAvailable}/${venueCapacity} slobodno`
-        : isDoNotPark
-          ? 'STOP'
-          : isNoParking
-            ? 'ZABRANA'
-            : isRoadworks
-              ? `RADOVI · ${formatRemainingDuration(remaining ?? 1440)}`
-              : isPolice
-                ? `POL · ${remaining ?? 60}m`
-                : 'TAKEN';
+        : isPrivate
+          ? spot.isFree
+            ? 'Privatno'
+            : 'Privatno · Zauzeto'
+          : isDoNotPark
+            ? 'STOP'
+            : isNoParking
+              ? 'ZABRANA'
+              : isRoadworks
+                ? `RADOVI · ${formatRemainingDuration(remaining ?? 1440)}`
+                : isPolice
+                  ? `POL · ${remaining ?? 60}m`
+                  : 'TAKEN';
 
   const opacity = isTaken
     ? 0.58
@@ -170,6 +204,10 @@ export const ParkingPin: React.FC<ParkingPinProps> = ({
     } else if (isVenue) {
       bgHex = isVenueFull ? '#dc2626' : '#0d9488';
       iconSvg = STORE_SVG;
+    } else if (isPrivate) {
+      bgHex = spot.isFree ? '#7c3aed' : '#475569';
+      borderHex = spot.isFree ? '#ffffff' : '#fecdd3';
+      iconSvg = HOME_SVG;
     } else if (isDoNotPark) {
       bgHex = '#dc2626';
       iconSvg = OCTAGON_ALERT_SVG;
@@ -228,6 +266,7 @@ export const ParkingPin: React.FC<ParkingPinProps> = ({
     isFreeNow,
     isNoParking,
     isPolice,
+    isPrivate,
     isRoadworks,
     isSelected,
     isTaken,
@@ -235,6 +274,7 @@ export const ParkingPin: React.FC<ParkingPinProps> = ({
     isVenueFull,
     labelText,
     opacity,
+    spot.isFree,
   ]);
 
   const defaultHeading = isFreeNow
@@ -243,13 +283,16 @@ export const ParkingPin: React.FC<ParkingPinProps> = ({
       ? 'Always Free Spot'
       : isVenue
         ? 'Parking lokala'
-        : SPOT_STATUS_LABELS[spot.status];
+        : isPrivate
+          ? 'Privatno mesto'
+          : SPOT_STATUS_LABELS[spot.status];
 
   const statusHeading = isVenue
     ? spot.venue_name || spot.title || defaultHeading
     : spot.title || defaultHeading;
   const showStatusSubline = isAlert && spot.title && spot.title !== SPOT_STATUS_LABELS[spot.status];
-  const venueAccessNote = isVenue ? spot.access_note || spot.description : spot.description;
+  const noteText =
+    isVenue || isPrivate ? spot.access_note || spot.description : spot.description;
 
   const directionsUrl = `https://www.openstreetmap.org/directions?to=${spot.lat}%2C${spot.lng}`;
 
@@ -283,12 +326,13 @@ export const ParkingPin: React.FC<ParkingPinProps> = ({
     }
   };
 
-  const handleLockVenue = (e: React.MouseEvent) => {
+  const handleLockPin = (e: React.MouseEvent) => {
     e.stopPropagation();
     lockVenuePin(spot.id);
     setIsPinUnlocked(false);
     setPinInput('');
     setPinError(null);
+    setConfirmDeleteOpen(false);
   };
 
   const handleSaveOffer = async (e: React.FormEvent) => {
@@ -297,6 +341,28 @@ export const ParkingPin: React.FC<ParkingPinProps> = ({
     await onUpdateVenueOffer(spot.id, offerDraft.trim() || null);
     setIsOfferSavedMsg(true);
     setTimeout(() => setIsOfferSavedMsg(false), 2000);
+  };
+
+  const handleSendMessageSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setSentNotice(null);
+    try {
+      await sendMessage(senderNickname, messageText);
+      setMessageText('');
+      setSentNotice('Poruka je poslata vlasniku na sajtu.');
+    } catch {
+      // messageError handled in useSpotMessages
+    }
+  };
+
+  const handleReplySubmit = async (e: React.FormEvent, msgId: string) => {
+    e.preventDefault();
+    e.stopPropagation();
+    const text = replyDrafts[msgId] ?? '';
+    if (!text.trim()) return;
+    await replyToMessage(msgId, text);
+    setReplyDrafts((prev) => ({ ...prev, [msgId]: '' }));
   };
 
   return (
@@ -308,15 +374,19 @@ export const ParkingPin: React.FC<ParkingPinProps> = ({
       title={
         isVenue
           ? `${statusHeading} (${isVenueFull ? 'Popunjeno' : `${venueAvailable}/${venueCapacity} slobodno`})`
-          : remaining !== null
-            ? `${statusHeading} (${formatRemainingDuration(remaining)} left)`
-            : statusHeading
+          : isPrivate
+            ? `${statusHeading} (${spot.isFree ? 'Slobodno' : 'Zauzeto'})`
+            : remaining !== null
+              ? `${statusHeading} (${formatRemainingDuration(remaining)} left)`
+              : statusHeading
       }
       eventHandlers={{
         click: () => onSelect(spot),
         popupopen: () => {
           setIsPinUnlocked(isVenuePinUnlocked(spot.id));
           setPinError(null);
+          setSentNotice(null);
+          setConfirmDeleteOpen(false);
           setOfferDraft(spot.daily_offer ?? '');
           onSelect(spot);
         },
@@ -324,15 +394,15 @@ export const ParkingPin: React.FC<ParkingPinProps> = ({
       }}
     >
       <Popup
-        maxWidth={330}
-        minWidth={280}
+        maxWidth={340}
+        minWidth={286}
         autoPan={true}
         autoPanPaddingTopLeft={[16, 76]}
         autoPanPaddingBottomRight={[16, 92]}
         closeButton={true}
       >
         <div
-          className="text-slate-900 select-text"
+          className="max-h-[68vh] overflow-y-auto pr-0.5 text-slate-900 select-text"
           onClick={(e) => e.stopPropagation()}
           onMouseDown={(e) => e.stopPropagation()}
           onTouchStart={(e) => e.stopPropagation()}
@@ -348,6 +418,12 @@ export const ParkingPin: React.FC<ParkingPinProps> = ({
               {isVenue && (
                 <Store
                   className={`h-4 w-4 shrink-0 ${isVenueFull ? 'text-rose-600' : 'text-teal-600'}`}
+                  aria-hidden="true"
+                />
+              )}
+              {isPrivate && (
+                <Home
+                  className={`h-4 w-4 shrink-0 ${spot.isFree ? 'text-violet-600' : 'text-slate-500'}`}
                   aria-hidden="true"
                 />
               )}
@@ -371,11 +447,11 @@ export const ParkingPin: React.FC<ParkingPinProps> = ({
               </h3>
             </div>
 
-            {hasVenuePin && isPinUnlocked && (
+            {hasPin && isPinUnlocked && (
               <button
                 type="button"
-                onClick={handleLockVenue}
-                title="Zaključaj izmene za osoblje"
+                onClick={handleLockPin}
+                title="Zaključaj PIN režim"
                 className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-slate-50 px-1.5 py-0.5 text-[10px] font-semibold text-slate-600 hover:bg-slate-100 cursor-pointer shrink-0"
               >
                 <Lock className="h-3 w-3" aria-hidden="true" />
@@ -388,6 +464,24 @@ export const ParkingPin: React.FC<ParkingPinProps> = ({
             <p className="mt-0.5 text-[11px] font-semibold text-slate-600">
               {SPOT_STATUS_LABELS[spot.status]}
             </p>
+          )}
+
+          {isPrivate && (
+            <div className="mt-2 flex items-center justify-between gap-2 rounded-xl border border-violet-200 bg-violet-50/70 px-3 py-2">
+              <span className="inline-flex items-center gap-1 text-xs font-bold text-violet-900">
+                <Home className="h-3.5 w-3.5 text-violet-600" aria-hidden="true" />
+                Privatno
+              </span>
+              <span
+                className={`rounded-lg px-2 py-0.5 text-[11px] font-bold ${
+                  spot.isFree
+                    ? 'bg-emerald-100 text-emerald-800'
+                    : 'bg-rose-100 text-rose-800'
+                }`}
+              >
+                {spot.isFree ? 'Slobodno' : 'Zauzeto'}
+              </span>
+            </div>
           )}
 
           {isVenue && (
@@ -439,10 +533,14 @@ export const ParkingPin: React.FC<ParkingPinProps> = ({
                 </span>
               </>
             )}
-            <span aria-hidden="true">·</span>
-            <span className="tabular-nums">
-              {confirmationsCount} {confirmationsCount === 1 ? 'potvrda' : 'potvrde'}
-            </span>
+            {!isPrivate && (
+              <>
+                <span aria-hidden="true">·</span>
+                <span className="tabular-nums">
+                  {confirmationsCount} {confirmationsCount === 1 ? 'potvrda' : 'potvrde'}
+                </span>
+              </>
+            )}
             {distanceMeters !== null && (
               <>
                 <span aria-hidden="true">·</span>
@@ -451,13 +549,15 @@ export const ParkingPin: React.FC<ParkingPinProps> = ({
             )}
           </div>
 
-          {venueAccessNote ? (
+          {noteText ? (
             <p className="mt-2 rounded-xl border border-slate-100 bg-slate-50 px-3 py-2 text-xs leading-relaxed text-slate-800">
-              {venueAccessNote}
+              {noteText}
             </p>
           ) : (
             <p className="mt-1.5 text-[11px] text-slate-400">
-              {isVenue ? 'Nema dodatne napomene za prilaz.' : 'Nema dodatnih napomena vozača.'}
+              {isVenue || isPrivate
+                ? 'Nema dodatne napomene za prilaz.'
+                : 'Nema dodatnih napomena vozača.'}
             </p>
           )}
 
@@ -487,8 +587,279 @@ export const ParkingPin: React.FC<ParkingPinProps> = ({
             </div>
           )}
 
-          {/* Venue controls (Unlocked / no PIN) */}
-          {canEditVenue ? (
+          {/* PRIVATE PARKING VIEW (On-site messaging + PIN-protected Owner view) */}
+          {isPrivate ? (
+            <div className="mt-3 space-y-3">
+              {isPrivateOwnerUnlocked ? (
+                /* OWNER VIEW */
+                <div className="space-y-3">
+                  <div className="grid grid-cols-2 gap-2">
+                    <button
+                      type="button"
+                      disabled={isUpdating}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        void onTogglePrivateAvailability(spot.id, !spot.isFree);
+                      }}
+                      className={`flex min-h-[38px] items-center justify-center gap-1.5 rounded-xl px-2.5 py-2 text-xs font-bold transition-colors cursor-pointer ${
+                        spot.isFree
+                          ? 'border border-amber-200 bg-amber-50 text-amber-900 hover:bg-amber-100'
+                          : 'bg-emerald-600 text-white hover:bg-emerald-700'
+                      }`}
+                    >
+                      {spot.isFree ? 'Označi zauzeto' : 'Označi slobodno'}
+                    </button>
+
+                    {!confirmDeleteOpen ? (
+                      <button
+                        type="button"
+                        disabled={isUpdating}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setConfirmDeleteOpen(true);
+                        }}
+                        className="flex min-h-[38px] items-center justify-center gap-1.5 rounded-xl border border-rose-200 bg-rose-50 px-2.5 py-2 text-xs font-bold text-rose-700 hover:bg-rose-100 cursor-pointer"
+                      >
+                        <Trash2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                        Obriši objavu
+                      </button>
+                    ) : (
+                      <div className="flex items-center gap-1">
+                        <button
+                          type="button"
+                          disabled={isUpdating}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            void onDeleteSpot(spot.id);
+                          }}
+                          className="flex-1 min-h-[38px] rounded-xl bg-rose-600 px-2 py-1.5 text-[11px] font-bold text-white hover:bg-rose-700 cursor-pointer"
+                        >
+                          Potvrdi
+                        </button>
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setConfirmDeleteOpen(false);
+                          }}
+                          className="min-h-[38px] rounded-xl border border-slate-200 bg-white px-2 py-1.5 text-[11px] font-semibold text-slate-600 cursor-pointer"
+                        >
+                          Otkaži
+                        </button>
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="rounded-xl border border-violet-200 bg-violet-50/50 p-2.5 space-y-2">
+                    <div className="flex items-center justify-between text-xs font-bold text-violet-950">
+                      <span className="inline-flex items-center gap-1.5">
+                        <MessageSquare className="h-3.5 w-3.5 text-violet-600" aria-hidden="true" />
+                        Primljene poruke ({allMessages.length})
+                      </span>
+                    </div>
+
+                    {messageError && (
+                      <p className="text-[11px] font-medium text-rose-700">{messageError}</p>
+                    )}
+
+                    {isLoadingMessages ? (
+                      <p className="text-[11px] text-slate-500">Učitavanje poruka...</p>
+                    ) : allMessages.length === 0 ? (
+                      <p className="text-[11px] text-slate-500">
+                        Još nema poruka vozača za ovo mesto.
+                      </p>
+                    ) : (
+                      <div className="space-y-2 max-h-48 overflow-y-auto pr-0.5">
+                        {allMessages.map((msg) => (
+                          <div
+                            key={msg.id}
+                            className="rounded-xl border border-slate-200 bg-white p-2.5 space-y-1.5"
+                          >
+                            <div className="flex items-center justify-between gap-2 text-[11px]">
+                              <span className="font-bold text-slate-900 truncate">
+                                {msg.sender_nickname}
+                              </span>
+                              <span className="text-slate-400 shrink-0">
+                                {formatSerbianElapsed(new Date(msg.created_at).getTime(), nowMs)}
+                              </span>
+                            </div>
+                            <p className="text-xs text-slate-800 leading-snug">{msg.message_text}</p>
+
+                            {msg.owner_reply && (
+                              <div className="rounded-lg border border-violet-200 bg-violet-50 px-2.5 py-1.5 text-[11px] text-violet-950">
+                                <span className="font-bold">Vaš odgovor: </span>
+                                {msg.owner_reply}
+                              </div>
+                            )}
+
+                            <form
+                              onSubmit={(e) => void handleReplySubmit(e, msg.id)}
+                              onClick={(e) => e.stopPropagation()}
+                              className="flex items-center gap-1.5 pt-1"
+                            >
+                              <input
+                                type="text"
+                                maxLength={500}
+                                value={replyDrafts[msg.id] ?? ''}
+                                onChange={(e) =>
+                                  setReplyDrafts((prev) => ({
+                                    ...prev,
+                                    [msg.id]: e.target.value,
+                                  }))
+                                }
+                                placeholder={
+                                  msg.owner_reply ? 'Izmeni odgovor...' : 'Napišite odgovor...'
+                                }
+                                className="w-full min-h-[32px] rounded-lg border border-slate-200 bg-slate-50 px-2 py-1 text-xs text-slate-900 placeholder:text-slate-400 focus:border-violet-600 focus:bg-white focus:outline-none"
+                              />
+                              <button
+                                type="submit"
+                                disabled={isSendingMessage || !(replyDrafts[msg.id] ?? '').trim()}
+                                className="min-h-[32px] shrink-0 rounded-lg bg-violet-600 px-2.5 py-1 text-[11px] font-bold text-white hover:bg-violet-700 disabled:opacity-45 cursor-pointer"
+                              >
+                                Odgovori
+                              </button>
+                            </form>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                </div>
+              ) : (
+                /* DRIVER / VISITOR VIEW */
+                <div className="space-y-3">
+                  <form
+                    onSubmit={(e) => void handleSendMessageSubmit(e)}
+                    onClick={(e) => e.stopPropagation()}
+                    className="rounded-xl border border-violet-200 bg-violet-50/50 p-2.5 space-y-2"
+                  >
+                    <div className="flex items-center gap-1.5 text-xs font-bold text-violet-950">
+                      <MessageSquare className="h-3.5 w-3.5 text-violet-600" aria-hidden="true" />
+                      <span>Pošalji poruku vlasniku na sajtu</span>
+                    </div>
+
+                    <input
+                      type="text"
+                      maxLength={80}
+                      value={senderNickname}
+                      onChange={(e) => setSenderNickname(e.target.value)}
+                      placeholder="Nadimak / Vozilo (npr. Marko - sivi Golf)"
+                      aria-label="Nadimak ili vozilo"
+                      className="w-full min-h-[36px] rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs text-slate-900 placeholder:text-slate-400 focus:border-violet-600 focus:outline-none"
+                    />
+
+                    <input
+                      type="text"
+                      maxLength={500}
+                      value={messageText}
+                      onChange={(e) => setMessageText(e.target.value)}
+                      placeholder="Poruka (npr. Da li je slobodno danas 13–15h?)"
+                      aria-label="Poruka vlasniku"
+                      className="w-full min-h-[36px] rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs text-slate-900 placeholder:text-slate-400 focus:border-violet-600 focus:outline-none"
+                    />
+
+                    {messageError && (
+                      <p className="text-[11px] font-medium text-rose-700">{messageError}</p>
+                    )}
+                    {sentNotice && (
+                      <p className="text-[11px] font-semibold text-emerald-700">{sentNotice}</p>
+                    )}
+
+                    <button
+                      type="submit"
+                      disabled={
+                        isSendingMessage || !senderNickname.trim() || !messageText.trim()
+                      }
+                      className="flex min-h-[38px] w-full items-center justify-center gap-1.5 rounded-xl bg-violet-600 px-3 py-2 text-xs font-bold text-white shadow-xs transition-colors hover:bg-violet-700 disabled:opacity-45 cursor-pointer"
+                    >
+                      <Send className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                      {isSendingMessage ? 'Slanje...' : 'Pošalji poruku'}
+                    </button>
+                  </form>
+
+                  {/* Driver's own sent messages & owner replies */}
+                  {myMessages.length > 0 && (
+                    <div className="space-y-1.5 rounded-xl border border-slate-200 bg-slate-50 p-2.5">
+                      <p className="text-[11px] font-bold text-slate-700">
+                        Vaše poruke i odgovori vlasnika
+                      </p>
+                      <div className="space-y-2 max-h-36 overflow-y-auto">
+                        {myMessages.map((msg) => (
+                          <div
+                            key={msg.id}
+                            className="rounded-lg border border-slate-200 bg-white p-2 space-y-1"
+                          >
+                            <div className="flex items-center justify-between gap-2 text-[10px] text-slate-500">
+                              <span className="font-semibold text-slate-700">
+                                {msg.sender_nickname}
+                              </span>
+                              <span>
+                                {formatSerbianElapsed(new Date(msg.created_at).getTime(), nowMs)}
+                              </span>
+                            </div>
+                            <p className="text-xs text-slate-800">{msg.message_text}</p>
+                            {msg.owner_reply ? (
+                              <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-2 py-1.5 text-[11px] text-emerald-950">
+                                <span className="font-bold">Odgovor vlasnika: </span>
+                                {msg.owner_reply}
+                              </div>
+                            ) : (
+                              <p className="text-[10px] italic text-slate-400">
+                                Čeka odgovor vlasnika...
+                              </p>
+                            )}
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  {hasPin && (
+                    <form
+                      onSubmit={handleUnlockSubmit}
+                      onClick={(e) => e.stopPropagation()}
+                      className="rounded-xl border border-slate-200 bg-slate-50 p-2.5 space-y-1.5"
+                    >
+                      <div className="flex items-center gap-1.5 text-[11px] font-semibold text-slate-700">
+                        <KeyRound className="h-3.5 w-3.5 text-violet-700 shrink-0" aria-hidden="true" />
+                        <span>Vlasnik mesta · Unesite 4-cifreni PIN</span>
+                      </div>
+                      <div className="flex items-center gap-1.5">
+                        <input
+                          type="password"
+                          inputMode="numeric"
+                          maxLength={4}
+                          value={pinInput}
+                          onChange={(e) => {
+                            setPinInput(e.target.value.replace(/\D/g, '').slice(0, 4));
+                            if (pinError) setPinError(null);
+                          }}
+                          placeholder="PIN (4 cifre)"
+                          aria-label="4-cifreni PIN vlasnika"
+                          className="w-full min-h-[36px] rounded-lg border border-slate-200 bg-white px-2.5 py-1 font-mono text-xs tracking-widest text-slate-900 placeholder:tracking-normal placeholder:font-sans placeholder:text-slate-400 focus:border-violet-600 focus:outline-none"
+                        />
+                        <button
+                          type="submit"
+                          disabled={pinInput.length !== 4}
+                          className="inline-flex min-h-[36px] shrink-0 items-center gap-1 rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-bold text-white hover:bg-slate-800 disabled:opacity-45 cursor-pointer"
+                        >
+                          <Unlock className="h-3 w-3" aria-hidden="true" />
+                          Otključaj
+                        </button>
+                      </div>
+                      {pinError && (
+                        <p role="alert" className="text-[11px] font-medium text-rose-700">
+                          {pinError}
+                        </p>
+                      )}
+                    </form>
+                  )}
+                </div>
+              )}
+            </div>
+          ) : canEditVenue ? (
+            /* Venue controls (Unlocked / no PIN) */
             <div className="mt-3 space-y-2.5">
               <div className="grid grid-cols-2 gap-2">
                 <button
@@ -628,7 +999,7 @@ export const ParkingPin: React.FC<ParkingPinProps> = ({
                 </button>
               </div>
 
-              {isVenue && hasVenuePin && (
+              {isVenue && hasPin && (
                 <form
                   onSubmit={handleUnlockSubmit}
                   onClick={(e) => e.stopPropagation()}

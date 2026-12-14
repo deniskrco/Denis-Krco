@@ -1,4 +1,8 @@
-export type ParkingOnlyStatus = 'free_now' | 'always_free' | 'venue_parking';
+export type ParkingOnlyStatus =
+  | 'free_now'
+  | 'always_free'
+  | 'venue_parking'
+  | 'private_parking';
 
 export type AlertSpotStatus = 'do_not_park' | 'no_parking' | 'roadworks' | 'police';
 
@@ -26,12 +30,23 @@ export const SPOT_STATUS_LABELS: Record<SpotStatus, string> = {
   free_now: 'Free Now',
   always_free: 'Always Free',
   venue_parking: 'Parking lokala',
+  private_parking: 'Privatno mesto',
   taken: 'Recently Taken',
   do_not_park: 'Ne parkiraj / Privatni ulaz',
   no_parking: 'Zabranjeno parkiranje',
   roadworks: 'Radovi',
   police: 'Policija',
 };
+
+export interface SpotMessage {
+  id: string;
+  spot_id: string;
+  sender_nickname: string;
+  message_text: string;
+  owner_reply?: string | null;
+  replied_at?: string | null;
+  created_at: string;
+}
 
 export interface ParkingSpot {
   id: string;
@@ -48,6 +63,7 @@ export interface ParkingSpot {
   access_note?: string | null;
   venue_pin?: string | null;
   daily_offer?: string | null;
+  is_private_host?: boolean;
   confirmations: number;
   confirmations_count?: number;
   createdAt: string;
@@ -68,9 +84,10 @@ export interface CreateSpotPayload {
   access_note?: string | null;
   venue_pin?: string | null;
   daily_offer?: string | null;
+  is_private_host?: boolean;
 }
 
-export type SpotFilterMode = 'all' | 'free_now' | 'venues' | 'alerts';
+export type SpotFilterMode = 'all' | 'free_now' | 'venues' | 'private' | 'alerts';
 
 export interface ContributorStats {
   email: string;
