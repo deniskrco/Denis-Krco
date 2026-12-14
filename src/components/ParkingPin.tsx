@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import L from 'leaflet';
 import { Marker, Popup } from 'react-leaflet';
 import {
+  Accessibility,
   Ban,
   CheckCircle2,
   Clock,
@@ -28,13 +29,14 @@ import {
   getSpotTtlMs,
 } from '../hooks/useParkingSpots';
 import { useSpotMessages } from '../hooks/useSpotMessages';
+import { useLanguage } from '../i18n/LanguageContext';
 import { isAlertStatus, SPOT_STATUS_LABELS, type ParkingSpot } from '../types/parking';
 import {
   calculateDistanceMeters,
   formatDistance,
+  formatElapsedTime,
   formatRemainingDuration,
-  formatSerbianElapsed,
-  formatSerbianUpdatedAgo,
+  formatUpdatedAgo,
   getFreshnessRatio,
   getRemainingMinutes,
   isVenuePinUnlocked,
@@ -70,6 +72,7 @@ const OCTAGON_ALERT_SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="13" he
 const BAN_SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m4.9 4.9 14.2 14.2"/></svg>`;
 const CONSTRUCTION_SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="6" width="20" height="8" rx="1"/><path d="M17 14v7"/><path d="M7 14v7"/><path d="M17 3v3"/><path d="M7 3v3"/><path d="M10 14 2.3 6.3"/><path d="m14 6 7.7 7.7"/><path d="m8 6 8 8"/></svg>`;
 const SHIELD_ALERT_SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="M12 8v4"/><path d="M12 16h.01"/></svg>`;
+const ACCESSIBLE_SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="16" cy="4" r="1"/><path d="m18 19 1-7-6 1"/><path d="m5 8 3-3 5.5 3-2.36 3.5"/><path d="M4.24 14.5a5 5 0 0 0 6.88 6"/><path d="M13.76 17.5a5 5 0 0 0-6.88-6"/></svg>`;
 const NEW_PIN_SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#34d399" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0"/><path d="M12 7v6"/><path d="M9 10h6"/></svg>`;
 const CAR_SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#fbbf24" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 17h2c.6 0 1-.4 1-1v-3c0-.9-.7-1.7-1.5-1.9C18.7 10.6 16 10 16 10s-1.3-1.4-2.2-2.3c-.5-.4-1.1-.7-1.8-.7H5c-.6 0-1.1.4-1.4.9l-1.4 2.9A3.7 3.7 0 0 0 2 12v4c0 .6.4 1 1 1h2"/><circle cx="7" cy="17" r="2"/><path d="M9 17h6"/><circle cx="17" cy="17" r="2"/></svg>`;
 
@@ -91,6 +94,7 @@ export const ParkingPin: React.FC<ParkingPinProps> = ({
   onTogglePrivateAvailability,
   onDeleteSpot,
 }) => {
+  const { t } = useLanguage();
   const [pinInput, setPinInput] = useState('');
   const [pinError, setPinError] = useState<string | null>(null);
   const [isPinUnlocked, setIsPinUnlocked] = useState<boolean>(() => isVenuePinUnlocked(spot.id));
@@ -110,6 +114,7 @@ export const ParkingPin: React.FC<ParkingPinProps> = ({
 
   const isFreeNow = spot.status === 'free_now';
   const isAlwaysFree = spot.status === 'always_free';
+  const isDisabledSpot = spot.status === 'disabled_spot';
   const isVenue = spot.status === 'venue_parking';
   const isPrivate = spot.status === 'private_parking';
   const isTaken = spot.status === 'taken';
@@ -134,9 +139,10 @@ export const ParkingPin: React.FC<ParkingPinProps> = ({
   const remaining = getRemainingMinutes(expiresAtIso, nowMs);
   const freshness =
     ttlMs !== null ? getFreshnessRatio(expiresAtIso, nowMs, ttlMs) : 1;
-  const updatedAgoLabel = formatSerbianUpdatedAgo(
+  const updatedAgoLabel = formatUpdatedAgo(
     spot.updated_at || spot.updatedAt || spot.createdAt,
-    nowMs
+    nowMs,
+    t.time
   );
   const distanceMeters = userLocation
     ? calculateDistanceMeters(userLocation, { lat: spot.lat, lng: spot.lng })
@@ -164,24 +170,26 @@ export const ParkingPin: React.FC<ParkingPinProps> = ({
   const labelText = isFreeNow
     ? `${remaining ?? 45}m`
     : isAlwaysFree
-      ? 'FREE'
-      : isVenue
-        ? isVenueFull
-          ? 'Popunjeno'
-          : `${venueAvailable}/${venueCapacity} slobodno`
-        : isPrivate
-          ? spot.isFree
-            ? 'Privatno'
-            : 'Privatno · Zauzeto'
-          : isDoNotPark
-            ? 'STOP'
-            : isNoParking
-              ? 'ZABRANA'
-              : isRoadworks
-                ? `RADOVI · ${formatRemainingDuration(remaining ?? 1440)}`
-                : isPolice
-                  ? `POL · ${remaining ?? 60}m`
-                  : 'TAKEN';
+      ? t.pinLabels.free
+      : isDisabledSpot
+        ? t.pinLabels.accessible
+        : isVenue
+          ? isVenueFull
+            ? t.pinLabels.full
+            : t.pinLabels.freeCount(venueAvailable, venueCapacity)
+          : isPrivate
+            ? spot.isFree
+              ? t.pinLabels.privateFree
+              : t.pinLabels.privateTaken
+            : isDoNotPark
+              ? t.pinLabels.stop
+              : isNoParking
+                ? t.pinLabels.noParkingShort
+                : isRoadworks
+                  ? `${t.pinLabels.roadworksShort} · ${formatRemainingDuration(remaining ?? 1440)}`
+                  : isPolice
+                    ? `${t.pinLabels.policeShort} · ${remaining ?? 60}m`
+                    : t.pinLabels.taken;
 
   const opacity = isTaken
     ? 0.58
@@ -201,6 +209,9 @@ export const ParkingPin: React.FC<ParkingPinProps> = ({
     } else if (isAlwaysFree) {
       bgHex = '#2563eb';
       iconSvg = INFINITY_SVG;
+    } else if (isDisabledSpot) {
+      bgHex = '#0284c7';
+      iconSvg = ACCESSIBLE_SVG;
     } else if (isVenue) {
       bgHex = isVenueFull ? '#dc2626' : '#0d9488';
       iconSvg = STORE_SVG;
@@ -234,7 +245,7 @@ export const ParkingPin: React.FC<ParkingPinProps> = ({
       : '0 4px 10px rgba(15, 23, 42, 0.24)';
 
     const offerBadgeHtml = hasDailyOffer
-      ? `<span title="Aktivna dnevna ponuda" style="display:inline-flex;align-items:center;justify-content:center;background:#fbbf24;color:#451a03;border-radius:9999px;padding:1px 5px;font-size:9px;font-weight:800;line-height:1.1;">★</span>`
+      ? `<span title="${t.pin.dailyOfferTitle}" style="display:inline-flex;align-items:center;justify-content:center;background:#fbbf24;color:#451a03;border-radius:9999px;padding:1px 5px;font-size:9px;font-weight:800;line-height:1.1;">★</span>`
       : '';
 
     const html = `
@@ -262,6 +273,7 @@ export const ParkingPin: React.FC<ParkingPinProps> = ({
   }, [
     hasDailyOffer,
     isAlwaysFree,
+    isDisabledSpot,
     isDoNotPark,
     isFreeNow,
     isNoParking,
@@ -275,22 +287,29 @@ export const ParkingPin: React.FC<ParkingPinProps> = ({
     labelText,
     opacity,
     spot.isFree,
+    t.pin.dailyOfferTitle,
   ]);
 
   const defaultHeading = isFreeNow
-    ? 'Free Parking Spot'
+    ? t.pin.defaultHeading.freeNow
     : isAlwaysFree
-      ? 'Always Free Spot'
-      : isVenue
-        ? 'Parking lokala'
-        : isPrivate
-          ? 'Privatno mesto'
-          : SPOT_STATUS_LABELS[spot.status];
+      ? t.pin.defaultHeading.alwaysFree
+      : isDisabledSpot
+        ? t.pin.defaultHeading.disabledSpot
+        : isVenue
+          ? t.pin.defaultHeading.venue
+          : isPrivate
+            ? t.pin.defaultHeading.private
+            : t.statusLabels[spot.status];
 
   const statusHeading = isVenue
     ? spot.venue_name || spot.title || defaultHeading
     : spot.title || defaultHeading;
-  const showStatusSubline = isAlert && spot.title && spot.title !== SPOT_STATUS_LABELS[spot.status];
+  const showStatusSubline =
+    isAlert &&
+    Boolean(spot.title) &&
+    spot.title !== SPOT_STATUS_LABELS[spot.status] &&
+    spot.title !== t.statusLabels[spot.status];
   const noteText =
     isVenue || isPrivate ? spot.access_note || spot.description : spot.description;
 
@@ -322,7 +341,7 @@ export const ParkingPin: React.FC<ParkingPinProps> = ({
       setPinInput('');
       setPinError(null);
     } else {
-      setPinError('Pogrešan PIN. Pokušajte ponovo.');
+      setPinError(t.pin.wrongPinError);
     }
   };
 
@@ -350,7 +369,7 @@ export const ParkingPin: React.FC<ParkingPinProps> = ({
     try {
       await sendMessage(senderNickname, messageText);
       setMessageText('');
-      setSentNotice('Poruka je poslata vlasniku na sajtu.');
+      setSentNotice(t.pin.messageSentSuccess);
     } catch {
       // messageError handled in useSpotMessages
     }
@@ -373,11 +392,17 @@ export const ParkingPin: React.FC<ParkingPinProps> = ({
       zIndexOffset={isSelected ? 1000 : zIndexOffset}
       title={
         isVenue
-          ? `${statusHeading} (${isVenueFull ? 'Popunjeno' : `${venueAvailable}/${venueCapacity} slobodno`})`
+          ? `${statusHeading} (${
+              isVenueFull
+                ? t.pinLabels.full
+                : t.pinLabels.freeCount(venueAvailable, venueCapacity)
+            })`
           : isPrivate
-            ? `${statusHeading} (${spot.isFree ? 'Slobodno' : 'Zauzeto'})`
+            ? `${statusHeading} (${
+                spot.isFree ? t.pin.privateStatusFree : t.pin.privateStatusTaken
+              })`
             : remaining !== null
-              ? `${statusHeading} (${formatRemainingDuration(remaining)} left)`
+              ? `${statusHeading} (${t.time.remaining(formatRemainingDuration(remaining))})`
               : statusHeading
       }
       eventHandlers={{
@@ -415,6 +440,9 @@ export const ParkingPin: React.FC<ParkingPinProps> = ({
               {isAlwaysFree && (
                 <InfinityIcon className="h-4 w-4 text-blue-600 shrink-0" aria-hidden="true" />
               )}
+              {isDisabledSpot && (
+                <Accessibility className="h-4 w-4 text-sky-600 shrink-0" aria-hidden="true" />
+              )}
               {isVenue && (
                 <Store
                   className={`h-4 w-4 shrink-0 ${isVenueFull ? 'text-rose-600' : 'text-teal-600'}`}
@@ -451,18 +479,18 @@ export const ParkingPin: React.FC<ParkingPinProps> = ({
               <button
                 type="button"
                 onClick={handleLockPin}
-                title="Zaključaj PIN režim"
+                title={t.pin.lockTitle}
                 className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-slate-50 px-1.5 py-0.5 text-[10px] font-semibold text-slate-600 hover:bg-slate-100 cursor-pointer shrink-0"
               >
                 <Lock className="h-3 w-3" aria-hidden="true" />
-                Zaključaj
+                {t.pin.lockBtn}
               </button>
             )}
           </div>
 
           {showStatusSubline && (
             <p className="mt-0.5 text-[11px] font-semibold text-slate-600">
-              {SPOT_STATUS_LABELS[spot.status]}
+              {t.statusLabels[spot.status]}
             </p>
           )}
 
@@ -470,7 +498,7 @@ export const ParkingPin: React.FC<ParkingPinProps> = ({
             <div className="mt-2 flex items-center justify-between gap-2 rounded-xl border border-violet-200 bg-violet-50/70 px-3 py-2">
               <span className="inline-flex items-center gap-1 text-xs font-bold text-violet-900">
                 <Home className="h-3.5 w-3.5 text-violet-600" aria-hidden="true" />
-                Privatno
+                {t.pin.privateBadge}
               </span>
               <span
                 className={`rounded-lg px-2 py-0.5 text-[11px] font-bold ${
@@ -479,7 +507,7 @@ export const ParkingPin: React.FC<ParkingPinProps> = ({
                     : 'bg-rose-100 text-rose-800'
                 }`}
               >
-                {spot.isFree ? 'Slobodno' : 'Zauzeto'}
+                {spot.isFree ? t.pin.privateStatusFree : t.pin.privateStatusTaken}
               </span>
             </div>
           )}
@@ -487,7 +515,7 @@ export const ParkingPin: React.FC<ParkingPinProps> = ({
           {isVenue && (
             <div className="mt-2 rounded-xl border border-slate-200 bg-slate-50 p-2.5">
               <div className="flex items-center justify-between gap-2">
-                <span className="text-xs font-semibold text-slate-700">Parking lokala</span>
+                <span className="text-xs font-semibold text-slate-700">{t.pin.venueLabel}</span>
                 <span
                   className={`rounded-lg px-2 py-0.5 font-mono text-xs font-bold tabular-nums ${
                     isVenueFull
@@ -496,8 +524,8 @@ export const ParkingPin: React.FC<ParkingPinProps> = ({
                   }`}
                 >
                   {isVenueFull
-                    ? `Popunjeno (0/${venueCapacity})`
-                    : `${venueAvailable}/${venueCapacity} slobodno`}
+                    ? t.pin.venueFullBadge(venueCapacity)
+                    : t.pin.venueAvailBadge(venueAvailable, venueCapacity)}
                 </span>
               </div>
               <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-slate-200">
@@ -516,7 +544,7 @@ export const ParkingPin: React.FC<ParkingPinProps> = ({
               <Tag className="h-3.5 w-3.5 text-amber-600 shrink-0 mt-0.5" aria-hidden="true" />
               <div className="min-w-0">
                 <span className="block text-[10px] font-bold uppercase tracking-wider text-amber-700">
-                  Dnevna ponuda
+                  {t.pin.dailyOfferTitle}
                 </span>
                 <span className="font-semibold leading-snug break-words">{spot.daily_offer}</span>
               </div>
@@ -529,7 +557,7 @@ export const ParkingPin: React.FC<ParkingPinProps> = ({
               <>
                 <span aria-hidden="true">·</span>
                 <span className={`font-mono font-semibold tabular-nums ${remainingTextClass}`}>
-                  {formatRemainingDuration(remaining)} preostalo
+                  {t.time.remaining(formatRemainingDuration(remaining))}
                 </span>
               </>
             )}
@@ -537,7 +565,10 @@ export const ParkingPin: React.FC<ParkingPinProps> = ({
               <>
                 <span aria-hidden="true">·</span>
                 <span className="tabular-nums">
-                  {confirmationsCount} {confirmationsCount === 1 ? 'potvrda' : 'potvrde'}
+                  {confirmationsCount}{' '}
+                  {confirmationsCount === 1
+                    ? t.pin.confirmationSingular
+                    : t.pin.confirmationPlural}
                 </span>
               </>
             )}
@@ -555,9 +586,7 @@ export const ParkingPin: React.FC<ParkingPinProps> = ({
             </p>
           ) : (
             <p className="mt-1.5 text-[11px] text-slate-400">
-              {isVenue || isPrivate
-                ? 'Nema dodatne napomene za prilaz.'
-                : 'Nema dodatnih napomena vozača.'}
+              {isVenue || isPrivate ? t.pin.noAccessNotes : t.pin.noDriverNotes}
             </p>
           )}
 
@@ -573,7 +602,7 @@ export const ParkingPin: React.FC<ParkingPinProps> = ({
                 className="inline-flex items-center gap-1 font-semibold text-blue-600 hover:text-blue-700"
               >
                 <Navigation className="h-3 w-3" aria-hidden="true" />
-                Navigacija
+                {t.pin.directions}
               </a>
             )}
           </div>
@@ -607,7 +636,7 @@ export const ParkingPin: React.FC<ParkingPinProps> = ({
                           : 'bg-emerald-600 text-white hover:bg-emerald-700'
                       }`}
                     >
-                      {spot.isFree ? 'Označi zauzeto' : 'Označi slobodno'}
+                      {spot.isFree ? t.pin.ownerToggleTaken : t.pin.ownerToggleFree}
                     </button>
 
                     {!confirmDeleteOpen ? (
@@ -621,7 +650,7 @@ export const ParkingPin: React.FC<ParkingPinProps> = ({
                         className="flex min-h-[38px] items-center justify-center gap-1.5 rounded-xl border border-rose-200 bg-rose-50 px-2.5 py-2 text-xs font-bold text-rose-700 hover:bg-rose-100 cursor-pointer"
                       >
                         <Trash2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                        Obriši objavu
+                        {t.pin.ownerDeleteBtn}
                       </button>
                     ) : (
                       <div className="flex items-center gap-1">
@@ -634,7 +663,7 @@ export const ParkingPin: React.FC<ParkingPinProps> = ({
                           }}
                           className="flex-1 min-h-[38px] rounded-xl bg-rose-600 px-2 py-1.5 text-[11px] font-bold text-white hover:bg-rose-700 cursor-pointer"
                         >
-                          Potvrdi
+                          {t.pin.ownerConfirmDelete}
                         </button>
                         <button
                           type="button"
@@ -644,7 +673,7 @@ export const ParkingPin: React.FC<ParkingPinProps> = ({
                           }}
                           className="min-h-[38px] rounded-xl border border-slate-200 bg-white px-2 py-1.5 text-[11px] font-semibold text-slate-600 cursor-pointer"
                         >
-                          Otkaži
+                          {t.pin.ownerCancelDelete}
                         </button>
                       </div>
                     )}
@@ -654,7 +683,7 @@ export const ParkingPin: React.FC<ParkingPinProps> = ({
                     <div className="flex items-center justify-between text-xs font-bold text-violet-950">
                       <span className="inline-flex items-center gap-1.5">
                         <MessageSquare className="h-3.5 w-3.5 text-violet-600" aria-hidden="true" />
-                        Primljene poruke ({allMessages.length})
+                        {t.pin.ownerInboxTitle(allMessages.length)}
                       </span>
                     </div>
 
@@ -663,11 +692,9 @@ export const ParkingPin: React.FC<ParkingPinProps> = ({
                     )}
 
                     {isLoadingMessages ? (
-                      <p className="text-[11px] text-slate-500">Učitavanje poruka...</p>
+                      <p className="text-[11px] text-slate-500">{t.pin.loadingMessages}</p>
                     ) : allMessages.length === 0 ? (
-                      <p className="text-[11px] text-slate-500">
-                        Još nema poruka vozača za ovo mesto.
-                      </p>
+                      <p className="text-[11px] text-slate-500">{t.pin.noMessagesYet}</p>
                     ) : (
                       <div className="space-y-2 max-h-48 overflow-y-auto pr-0.5">
                         {allMessages.map((msg) => (
@@ -680,14 +707,18 @@ export const ParkingPin: React.FC<ParkingPinProps> = ({
                                 {msg.sender_nickname}
                               </span>
                               <span className="text-slate-400 shrink-0">
-                                {formatSerbianElapsed(new Date(msg.created_at).getTime(), nowMs)}
+                                {formatElapsedTime(
+                                  new Date(msg.created_at).getTime(),
+                                  nowMs,
+                                  t.time
+                                )}
                               </span>
                             </div>
                             <p className="text-xs text-slate-800 leading-snug">{msg.message_text}</p>
 
                             {msg.owner_reply && (
                               <div className="rounded-lg border border-violet-200 bg-violet-50 px-2.5 py-1.5 text-[11px] text-violet-950">
-                                <span className="font-bold">Vaš odgovor: </span>
+                                <span className="font-bold">{t.pin.yourReplyPrefix} </span>
                                 {msg.owner_reply}
                               </div>
                             )}
@@ -708,7 +739,9 @@ export const ParkingPin: React.FC<ParkingPinProps> = ({
                                   }))
                                 }
                                 placeholder={
-                                  msg.owner_reply ? 'Izmeni odgovor...' : 'Napišite odgovor...'
+                                  msg.owner_reply
+                                    ? t.pin.replyEditPlaceholder
+                                    : t.pin.replyPlaceholder
                                 }
                                 className="w-full min-h-[32px] rounded-lg border border-slate-200 bg-slate-50 px-2 py-1 text-xs text-slate-900 placeholder:text-slate-400 focus:border-violet-600 focus:bg-white focus:outline-none"
                               />
@@ -717,7 +750,7 @@ export const ParkingPin: React.FC<ParkingPinProps> = ({
                                 disabled={isSendingMessage || !(replyDrafts[msg.id] ?? '').trim()}
                                 className="min-h-[32px] shrink-0 rounded-lg bg-violet-600 px-2.5 py-1 text-[11px] font-bold text-white hover:bg-violet-700 disabled:opacity-45 cursor-pointer"
                               >
-                                Odgovori
+                                {t.pin.replyBtn}
                               </button>
                             </form>
                           </div>
@@ -736,7 +769,7 @@ export const ParkingPin: React.FC<ParkingPinProps> = ({
                   >
                     <div className="flex items-center gap-1.5 text-xs font-bold text-violet-950">
                       <MessageSquare className="h-3.5 w-3.5 text-violet-600" aria-hidden="true" />
-                      <span>Pošalji poruku vlasniku na sajtu</span>
+                      <span>{t.pin.driverFormTitle}</span>
                     </div>
 
                     <input
@@ -744,8 +777,8 @@ export const ParkingPin: React.FC<ParkingPinProps> = ({
                       maxLength={80}
                       value={senderNickname}
                       onChange={(e) => setSenderNickname(e.target.value)}
-                      placeholder="Nadimak / Vozilo (npr. Marko - sivi Golf)"
-                      aria-label="Nadimak ili vozilo"
+                      placeholder={t.pin.nicknamePlaceholder}
+                      aria-label={t.pin.nicknameAria}
                       className="w-full min-h-[36px] rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs text-slate-900 placeholder:text-slate-400 focus:border-violet-600 focus:outline-none"
                     />
 
@@ -754,8 +787,8 @@ export const ParkingPin: React.FC<ParkingPinProps> = ({
                       maxLength={500}
                       value={messageText}
                       onChange={(e) => setMessageText(e.target.value)}
-                      placeholder="Poruka (npr. Da li je slobodno danas 13–15h?)"
-                      aria-label="Poruka vlasniku"
+                      placeholder={t.pin.messagePlaceholder}
+                      aria-label={t.pin.messageAria}
                       className="w-full min-h-[36px] rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs text-slate-900 placeholder:text-slate-400 focus:border-violet-600 focus:outline-none"
                     />
 
@@ -774,7 +807,7 @@ export const ParkingPin: React.FC<ParkingPinProps> = ({
                       className="flex min-h-[38px] w-full items-center justify-center gap-1.5 rounded-xl bg-violet-600 px-3 py-2 text-xs font-bold text-white shadow-xs transition-colors hover:bg-violet-700 disabled:opacity-45 cursor-pointer"
                     >
                       <Send className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                      {isSendingMessage ? 'Slanje...' : 'Pošalji poruku'}
+                      {isSendingMessage ? t.pin.sendingBtn : t.pin.sendBtn}
                     </button>
                   </form>
 
@@ -782,7 +815,7 @@ export const ParkingPin: React.FC<ParkingPinProps> = ({
                   {myMessages.length > 0 && (
                     <div className="space-y-1.5 rounded-xl border border-slate-200 bg-slate-50 p-2.5">
                       <p className="text-[11px] font-bold text-slate-700">
-                        Vaše poruke i odgovori vlasnika
+                        {t.pin.myMessagesTitle}
                       </p>
                       <div className="space-y-2 max-h-36 overflow-y-auto">
                         {myMessages.map((msg) => (
@@ -795,18 +828,22 @@ export const ParkingPin: React.FC<ParkingPinProps> = ({
                                 {msg.sender_nickname}
                               </span>
                               <span>
-                                {formatSerbianElapsed(new Date(msg.created_at).getTime(), nowMs)}
+                                {formatElapsedTime(
+                                  new Date(msg.created_at).getTime(),
+                                  nowMs,
+                                  t.time
+                                )}
                               </span>
                             </div>
                             <p className="text-xs text-slate-800">{msg.message_text}</p>
                             {msg.owner_reply ? (
                               <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-2 py-1.5 text-[11px] text-emerald-950">
-                                <span className="font-bold">Odgovor vlasnika: </span>
+                                <span className="font-bold">{t.pin.ownerReplyPrefix} </span>
                                 {msg.owner_reply}
                               </div>
                             ) : (
                               <p className="text-[10px] italic text-slate-400">
-                                Čeka odgovor vlasnika...
+                                {t.pin.waitingForReply}
                               </p>
                             )}
                           </div>
@@ -823,7 +860,7 @@ export const ParkingPin: React.FC<ParkingPinProps> = ({
                     >
                       <div className="flex items-center gap-1.5 text-[11px] font-semibold text-slate-700">
                         <KeyRound className="h-3.5 w-3.5 text-violet-700 shrink-0" aria-hidden="true" />
-                        <span>Vlasnik mesta · Unesite 4-cifreni PIN</span>
+                        <span>{t.pin.privatePinPrompt}</span>
                       </div>
                       <div className="flex items-center gap-1.5">
                         <input
@@ -835,8 +872,8 @@ export const ParkingPin: React.FC<ParkingPinProps> = ({
                             setPinInput(e.target.value.replace(/\D/g, '').slice(0, 4));
                             if (pinError) setPinError(null);
                           }}
-                          placeholder="PIN (4 cifre)"
-                          aria-label="4-cifreni PIN vlasnika"
+                          placeholder={t.pin.pinPlaceholder}
+                          aria-label={t.pin.privatePinAria}
                           className="w-full min-h-[36px] rounded-lg border border-slate-200 bg-white px-2.5 py-1 font-mono text-xs tracking-widest text-slate-900 placeholder:tracking-normal placeholder:font-sans placeholder:text-slate-400 focus:border-violet-600 focus:outline-none"
                         />
                         <button
@@ -845,7 +882,7 @@ export const ParkingPin: React.FC<ParkingPinProps> = ({
                           className="inline-flex min-h-[36px] shrink-0 items-center gap-1 rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-bold text-white hover:bg-slate-800 disabled:opacity-45 cursor-pointer"
                         >
                           <Unlock className="h-3 w-3" aria-hidden="true" />
-                          Otključaj
+                          {t.pin.unlockBtn}
                         </button>
                       </div>
                       {pinError && (
@@ -872,7 +909,7 @@ export const ParkingPin: React.FC<ParkingPinProps> = ({
                   className="flex min-h-[40px] items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white px-2.5 py-2 text-xs font-bold text-slate-800 transition-colors hover:bg-slate-50 active:scale-[0.98] disabled:opacity-45 cursor-pointer whitespace-nowrap"
                 >
                   <Minus className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                  -1 slobodno
+                  {t.pin.minusOneFree}
                 </button>
 
                 <button
@@ -885,7 +922,7 @@ export const ParkingPin: React.FC<ParkingPinProps> = ({
                   className="flex min-h-[40px] items-center justify-center gap-1.5 rounded-xl bg-teal-600 px-2.5 py-2 text-xs font-bold text-white shadow-xs transition-colors hover:bg-teal-700 active:scale-[0.98] disabled:opacity-45 cursor-pointer whitespace-nowrap"
                 >
                   <Plus className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                  +1 slobodno
+                  {t.pin.plusOneFree}
                 </button>
 
                 <button
@@ -897,7 +934,7 @@ export const ParkingPin: React.FC<ParkingPinProps> = ({
                   }}
                   className="flex min-h-[38px] items-center justify-center gap-1.5 rounded-xl border border-rose-200 bg-rose-50 px-2.5 py-2 text-xs font-bold text-rose-800 transition-colors hover:bg-rose-100 active:scale-[0.98] disabled:opacity-45 cursor-pointer whitespace-nowrap"
                 >
-                  Popunjeno (0)
+                  {t.pin.fullZero}
                 </button>
 
                 <button
@@ -909,7 +946,7 @@ export const ParkingPin: React.FC<ParkingPinProps> = ({
                   }}
                   className="flex min-h-[38px] items-center justify-center gap-1.5 rounded-xl border border-teal-200 bg-teal-50 px-2.5 py-2 text-xs font-bold text-teal-900 transition-colors hover:bg-teal-100 active:scale-[0.98] disabled:opacity-45 cursor-pointer whitespace-nowrap"
                 >
-                  Sva slobodna
+                  {t.pin.allFreeBtn}
                 </button>
               </div>
 
@@ -924,10 +961,10 @@ export const ParkingPin: React.FC<ParkingPinProps> = ({
                 >
                   <span className="inline-flex items-center gap-1">
                     <Tag className="h-3 w-3 text-amber-600" aria-hidden="true" />
-                    Izmeni dnevnu ponudu
+                    {t.pin.editOfferLabel}
                   </span>
                   {isOfferSavedMsg && (
-                    <span className="text-[10px] font-bold text-teal-700">Sačuvano</span>
+                    <span className="text-[10px] font-bold text-teal-700">{t.pin.offerSaved}</span>
                   )}
                 </label>
                 <div className="flex items-center gap-1.5">
@@ -937,7 +974,7 @@ export const ParkingPin: React.FC<ParkingPinProps> = ({
                     maxLength={140}
                     value={offerDraft}
                     onChange={(e) => setOfferDraft(e.target.value)}
-                    placeholder="npr. Besplatna kafa uz ručak"
+                    placeholder={t.pin.offerInputPlaceholder}
                     className="w-full min-h-[34px] rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs text-slate-900 placeholder:text-slate-400 focus:border-teal-600 focus:outline-none"
                   />
                   <button
@@ -945,7 +982,7 @@ export const ParkingPin: React.FC<ParkingPinProps> = ({
                     disabled={isUpdating}
                     className="min-h-[34px] shrink-0 rounded-lg bg-slate-900 px-2.5 py-1 text-[11px] font-bold text-white hover:bg-slate-800 disabled:opacity-50 cursor-pointer"
                   >
-                    Sačuvaj
+                    {t.pin.saveOfferBtn}
                   </button>
                 </div>
               </form>
@@ -955,7 +992,7 @@ export const ParkingPin: React.FC<ParkingPinProps> = ({
             <div className="mt-3 space-y-2.5">
               {cooldownMins > 0 && (
                 <p className="rounded-lg bg-slate-100 px-2.5 py-1.5 text-[11px] font-medium text-slate-600">
-                  Nedavno ste proverili ovu lokaciju (pauza {cooldownMins} min).
+                  {t.pin.cooldownNotice(cooldownMins)}
                 </p>
               )}
 
@@ -974,7 +1011,7 @@ export const ParkingPin: React.FC<ParkingPinProps> = ({
                   }`}
                 >
                   <CheckCircle2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                  Potvrdi tačnost
+                  {t.pin.confirmAccurateBtn}
                 </button>
 
                 <button
@@ -988,14 +1025,14 @@ export const ParkingPin: React.FC<ParkingPinProps> = ({
                 >
                   <Ban className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                   {isAlert
-                    ? 'Ukloni / Rešeno'
+                    ? t.pin.resolveAlertBtn
                     : isVenue
                       ? isVenueFull
-                        ? 'Popunjeno'
-                        : 'Prijavi zauzeto'
+                        ? t.pin.fullDisabledBtn
+                        : t.pin.reportTakenBtn
                       : isTaken
-                        ? 'Zauzeto'
-                        : 'Prijavi zauzeto'}
+                        ? t.pin.takenDisabledBtn
+                        : t.pin.reportTakenBtn}
                 </button>
               </div>
 
@@ -1007,7 +1044,7 @@ export const ParkingPin: React.FC<ParkingPinProps> = ({
                 >
                   <div className="flex items-center gap-1.5 text-[11px] font-semibold text-slate-700">
                     <KeyRound className="h-3.5 w-3.5 text-teal-700 shrink-0" aria-hidden="true" />
-                    <span>Osoblje lokala · Unesite 4-cifreni PIN za izmenu</span>
+                    <span>{t.pin.venuePinPrompt}</span>
                   </div>
                   <div className="flex items-center gap-1.5">
                     <input
@@ -1019,8 +1056,8 @@ export const ParkingPin: React.FC<ParkingPinProps> = ({
                         setPinInput(e.target.value.replace(/\D/g, '').slice(0, 4));
                         if (pinError) setPinError(null);
                       }}
-                      placeholder="PIN (4 cifre)"
-                      aria-label="4-cifreni PIN lokala"
+                      placeholder={t.pin.pinPlaceholder}
+                      aria-label={t.pin.venuePinAria}
                       className="w-full min-h-[36px] rounded-lg border border-slate-200 bg-white px-2.5 py-1 font-mono text-xs tracking-widest text-slate-900 placeholder:tracking-normal placeholder:font-sans placeholder:text-slate-400 focus:border-teal-600 focus:outline-none"
                     />
                     <button
@@ -1029,7 +1066,7 @@ export const ParkingPin: React.FC<ParkingPinProps> = ({
                       className="inline-flex min-h-[36px] shrink-0 items-center gap-1 rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-bold text-white hover:bg-slate-800 disabled:opacity-45 cursor-pointer"
                     >
                       <Unlock className="h-3 w-3" aria-hidden="true" />
-                      Otključaj
+                      {t.pin.unlockBtn}
                     </button>
                   </div>
                   {pinError && (
@@ -1052,6 +1089,7 @@ interface UserLocationBeaconProps {
 }
 
 export const UserLocationBeacon: React.FC<UserLocationBeaconProps> = ({ position }) => {
+  const { t } = useLanguage();
   const icon = useMemo(
     () =>
       L.divIcon({
@@ -1074,7 +1112,7 @@ export const UserLocationBeacon: React.FC<UserLocationBeaconProps> = ({ position
       icon={icon}
       interactive={false}
       zIndexOffset={500}
-      title="Your current location"
+      title={t.pin.userLocationTitle}
     />
   );
 };
@@ -1085,6 +1123,7 @@ interface SavedCarPinProps {
 }
 
 export const SavedCarPin: React.FC<SavedCarPinProps> = ({ position, onSelect }) => {
+  const { t } = useLanguage();
   const icon = useMemo(
     () =>
       L.divIcon({
@@ -1094,7 +1133,7 @@ export const SavedCarPin: React.FC<SavedCarPinProps> = ({ position, onSelect }) 
             <div style="display:flex;flex-direction:column;align-items:center;cursor:pointer;user-select:none;">
               <div style="display:flex;align-items:center;gap:5px;border-radius:12px;border:2px solid #fbbf24;background:#0f172a;padding:5px 9px;color:#ffffff;box-shadow:0 6px 16px rgba(15,23,42,0.36);white-space:nowrap;">
                 ${CAR_SVG}
-                <span style="font-size:11px;font-weight:800;line-height:1;letter-spacing:0.01em;">MOJ AUTO</span>
+                <span style="font-size:11px;font-weight:800;line-height:1;letter-spacing:0.01em;">${t.pin.myCarMarkerBadge}</span>
               </div>
               <div style="width:8px;height:8px;background:#0f172a;border-right:2px solid #fbbf24;border-bottom:2px solid #fbbf24;transform:rotate(45deg);margin-top:-5px;"></div>
             </div>
@@ -1103,7 +1142,7 @@ export const SavedCarPin: React.FC<SavedCarPinProps> = ({ position, onSelect }) 
         iconSize: [0, 0],
         iconAnchor: [0, 0],
       }),
-    []
+    [t.pin.myCarMarkerBadge]
   );
 
   return (
@@ -1111,7 +1150,7 @@ export const SavedCarPin: React.FC<SavedCarPinProps> = ({ position, onSelect }) 
       position={[position.lat, position.lng]}
       icon={icon}
       zIndexOffset={1100}
-      title="Moj parkirani auto"
+      title={t.pin.myCarMarkerTitle}
       eventHandlers={{
         click: () => onSelect(),
       }}
@@ -1124,6 +1163,7 @@ interface DraftSpotPinProps {
 }
 
 export const DraftSpotPin: React.FC<DraftSpotPinProps> = ({ position }) => {
+  const { t } = useLanguage();
   const icon = useMemo(
     () =>
       L.divIcon({
@@ -1133,7 +1173,7 @@ export const DraftSpotPin: React.FC<DraftSpotPinProps> = ({ position }) => {
             <div class="animate-bounce" style="display:flex;flex-direction:column;align-items:center;">
               <div style="display:flex;align-items:center;gap:4px;border-radius:11px;border:2px solid #ffffff;background:#0f172a;padding:4px 9px;color:#ffffff;box-shadow:0 6px 16px rgba(15,23,42,0.35);white-space:nowrap;">
                 ${NEW_PIN_SVG}
-                <span style="font-size:11px;font-weight:700;line-height:1;">NEW PIN</span>
+                <span style="font-size:11px;font-weight:700;line-height:1;">${t.pin.newPinBadge}</span>
               </div>
               <div style="width:8px;height:8px;background:#0f172a;transform:rotate(45deg);margin-top:-4px;"></div>
             </div>
@@ -1142,7 +1182,7 @@ export const DraftSpotPin: React.FC<DraftSpotPinProps> = ({ position }) => {
         iconSize: [0, 0],
         iconAnchor: [0, 0],
       }),
-    []
+    [t.pin.newPinBadge]
   );
 
   return (

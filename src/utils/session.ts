@@ -78,6 +78,41 @@ export function formatSerbianUpdatedAgo(isoDate: string | null | undefined, nowM
   return `Ažurirano ${formatSerbianElapsed(parsed, nowMs)}`;
 }
 
+export interface TimeDictionaryLike {
+  justNow: string;
+  minutesAgo: (mins: number) => string;
+  hoursAgo: (hrs: number) => string;
+  daysAgo: (days: number) => string;
+  updatedLabel: (elapsed: string) => string;
+}
+
+export function formatElapsedTime(
+  timestampMs: number,
+  nowMs: number,
+  timeDict: TimeDictionaryLike
+): string {
+  if (!Number.isFinite(timestampMs)) return timeDict.justNow;
+  const diffMs = Math.max(0, nowMs - timestampMs);
+  const mins = Math.floor(diffMs / 60000);
+  if (mins < 1) return timeDict.justNow;
+  if (mins < 60) return timeDict.minutesAgo(mins);
+  const hrs = Math.floor(mins / 60);
+  if (hrs < 24) return timeDict.hoursAgo(hrs);
+  const days = Math.floor(hrs / 24);
+  return timeDict.daysAgo(days);
+}
+
+export function formatUpdatedAgo(
+  isoDate: string | null | undefined,
+  nowMs: number,
+  timeDict: TimeDictionaryLike
+): string {
+  if (!isoDate) return timeDict.updatedLabel(timeDict.justNow);
+  const parsed = new Date(isoDate).getTime();
+  if (!Number.isFinite(parsed)) return timeDict.updatedLabel(timeDict.justNow);
+  return timeDict.updatedLabel(formatElapsedTime(parsed, nowMs, timeDict));
+}
+
 export function getRemainingMinutes(expiresAt: string | null, nowMs: number): number | null {
   if (!expiresAt) return null;
   const diff = new Date(expiresAt).getTime() - nowMs;

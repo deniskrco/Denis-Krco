@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { onAuthStateChanged, type User } from 'firebase/auth';
 import { LogOut, User as UserIcon } from 'lucide-react';
+import { useLanguage } from './i18n/LanguageContext';
 import {
   auth,
   isFirebaseConfigured,
@@ -13,6 +14,7 @@ import { PWAInstallButton } from './components/PWAInstallButton';
 import { OfflineIndicator } from './components/OfflineIndicator';
 
 export default function App() {
+  const { lang, setLang, t } = useLanguage();
   const [user, setUser] = useState<User | null>(null);
   const [authError, setAuthError] = useState<string | null>(null);
 
@@ -43,7 +45,7 @@ export default function App() {
     try {
       await signInWithGoogle();
     } catch (err: unknown) {
-      setAuthError(err instanceof Error ? err.message : 'Sign-in cancelled.');
+      setAuthError(err instanceof Error ? err.message : t.header.signInCancelled);
     }
   };
 
@@ -57,22 +59,53 @@ export default function App() {
           href="/"
           className="text-lg font-extrabold tracking-tight text-slate-900 whitespace-nowrap shrink-0"
         >
-          CurbFree
+          {t.header.brand}
         </a>
 
         <nav className="hidden md:flex items-center gap-6 text-xs font-medium text-slate-600">
-          <span className="whitespace-nowrap shrink-0">Tap map to drop pin</span>
+          <span className="whitespace-nowrap shrink-0">{t.header.tapToDrop}</span>
           <span aria-hidden="true" className="text-slate-300">
             ·
           </span>
-          <span className="whitespace-nowrap shrink-0">Green spots expire in 45 min</span>
+          <span className="whitespace-nowrap shrink-0">{t.header.expires45}</span>
           <span aria-hidden="true" className="text-slate-300">
             ·
           </span>
-          <span className="whitespace-nowrap shrink-0">Live driver updates</span>
+          <span className="whitespace-nowrap shrink-0">{t.header.liveUpdates}</span>
         </nav>
 
-        <div className="flex items-center gap-2.5 shrink-0">
+        <div className="flex items-center gap-2 shrink-0">
+          <div
+            role="group"
+            aria-label={t.header.langToggleAria}
+            className="inline-flex items-center rounded-lg border border-slate-200 bg-slate-100 p-0.5 shrink-0"
+          >
+            <button
+              type="button"
+              onClick={() => setLang('sr')}
+              aria-pressed={lang === 'sr'}
+              className={`min-h-[34px] min-w-[36px] rounded-md px-2 py-1 text-xs font-bold transition-colors cursor-pointer ${
+                lang === 'sr'
+                  ? 'bg-slate-900 text-white shadow-xs'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              SR
+            </button>
+            <button
+              type="button"
+              onClick={() => setLang('en')}
+              aria-pressed={lang === 'en'}
+              className={`min-h-[34px] min-w-[36px] rounded-md px-2 py-1 text-xs font-bold transition-colors cursor-pointer ${
+                lang === 'en'
+                  ? 'bg-slate-900 text-white shadow-xs'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              EN
+            </button>
+          </div>
+
           <PWAInstallButton />
 
           {isFirebaseConfigured &&
@@ -84,21 +117,21 @@ export default function App() {
                 <button
                   type="button"
                   onClick={() => void logOut()}
-                  aria-label="Sign out"
-                  className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 whitespace-nowrap shrink-0 cursor-pointer"
+                  aria-label={t.header.signOut}
+                  className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 whitespace-nowrap shrink-0 cursor-pointer"
                 >
                   <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span className="hidden sm:inline">Sign out</span>
+                  <span className="hidden sm:inline">{t.header.signOut}</span>
                 </button>
               </div>
             ) : (
               <button
                 type="button"
                 onClick={() => void handleSignIn()}
-                className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50 whitespace-nowrap shrink-0 cursor-pointer"
+                className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50 whitespace-nowrap shrink-0 cursor-pointer"
               >
                 <UserIcon className="h-3.5 w-3.5" aria-hidden="true" />
-                Sign in
+                {t.header.signIn}
               </button>
             ))}
         </div>

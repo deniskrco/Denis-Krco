@@ -16,6 +16,7 @@ import {
   Tag,
   X,
 } from 'lucide-react';
+import { useLanguage } from '../i18n/LanguageContext';
 import {
   isAlertStatus,
   type CreateSpotPayload,
@@ -33,34 +34,6 @@ interface CreateSpotSheetProps {
   onSubmit: (payload: CreateSpotPayload) => Promise<void>;
 }
 
-const PARKING_QUICK_NOTES = [
-  '1 space open',
-  '2+ spaces open',
-  'Free after 5 PM',
-  'No permit required',
-];
-
-const VENUE_QUICK_NOTES = [
-  'Besplatno za goste',
-  'Ulaz iz dvorišta',
-  'Parking iza lokala',
-  'Rampa otvorena',
-];
-
-const PRIVATE_QUICK_NOTES = [
-  'Slobodno radnim danima 8–16h',
-  'Dvorište iza kapije',
-  'Slobodno popodne i vikendom',
-  'Mesto ispred privatne kuće',
-];
-
-const ALERT_QUICK_NOTES = [
-  'Privatni ulaz / kapija',
-  'Ulaz u garažu',
-  'Pauk zona',
-  'Zatvorena traka',
-];
-
 const CAPACITY_PRESETS = [5, 10, 20, 40] as const;
 
 export const CreateSpotSheet: React.FC<CreateSpotSheetProps> = ({
@@ -71,6 +44,7 @@ export const CreateSpotSheet: React.FC<CreateSpotSheetProps> = ({
   onClose,
   onSubmit,
 }) => {
+  const { t } = useLanguage();
   const [status, setStatus] = useState<SpotStatus>('free_now');
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
@@ -89,12 +63,12 @@ export const CreateSpotSheet: React.FC<CreateSpotSheetProps> = ({
   const isVenueSelected = status === 'venue_parking';
   const isPrivateSelected = status === 'private_parking';
   const quickNotes = alertSelected
-    ? ALERT_QUICK_NOTES
+    ? t.createSheet.quickNotes.alert
     : isVenueSelected
-      ? VENUE_QUICK_NOTES
+      ? t.createSheet.quickNotes.venue
       : isPrivateSelected
-        ? PRIVATE_QUICK_NOTES
-        : PARKING_QUICK_NOTES;
+        ? t.createSheet.quickNotes.private
+        : t.createSheet.quickNotes.parking;
 
   const handleCapacityChange = (nextRaw: number) => {
     const safeCap = Math.max(1, Math.min(200, Number.isFinite(nextRaw) ? Math.round(nextRaw) : 1));
@@ -142,13 +116,13 @@ export const CreateSpotSheet: React.FC<CreateSpotSheetProps> = ({
     if (isVenueSelected) {
       const trimmedVenue = venueName.trim();
       if (!trimmedVenue) {
-        setLocalError('Unesite naziv lokala (npr. restoran, kafić ili firma).');
+        setLocalError(t.createSheet.validation.venueNameRequired);
         return;
       }
 
       const trimmedPin = venuePin.trim();
       if (trimmedPin.length > 0 && !/^\d{4}$/.test(trimmedPin)) {
-        setLocalError('PIN za lokal mora imati tačno 4 cifre (npr. 1234).');
+        setLocalError(t.createSheet.validation.venuePinInvalid);
         return;
       }
 
@@ -176,13 +150,13 @@ export const CreateSpotSheet: React.FC<CreateSpotSheetProps> = ({
     if (isPrivateSelected) {
       const trimmedAccessNote = accessNote.trim();
       if (!trimmedAccessNote) {
-        setLocalError('Unesite kratak opis privatnog mesta (npr. vreme i prilaz).');
+        setLocalError(t.createSheet.validation.privateDescRequired);
         return;
       }
 
       const trimmedPin = venuePin.trim();
       if (!/^\d{4}$/.test(trimmedPin)) {
-        setLocalError('Unesite 4-cifreni PIN za vlasnika (npr. 1234).');
+        setLocalError(t.createSheet.validation.privatePinRequired);
         return;
       }
 
@@ -190,7 +164,7 @@ export const CreateSpotSheet: React.FC<CreateSpotSheetProps> = ({
         lat: coordinates.lat,
         lng: coordinates.lng,
         status: 'private_parking',
-        title: title.trim() || 'Privatno mesto',
+        title: title.trim(),
         description: trimmedAccessNote,
         access_note: trimmedAccessNote,
         venue_pin: trimmedPin,
@@ -219,14 +193,14 @@ export const CreateSpotSheet: React.FC<CreateSpotSheetProps> = ({
           <div>
             <h2 className="text-lg font-bold tracking-tight text-slate-900">
               {alertSelected
-                ? 'Prijavi zabranu ili upozorenje'
+                ? t.createSheet.titleAlert
                 : isVenueSelected
-                  ? 'Dodaj parking lokala'
+                  ? t.createSheet.titleVenue
                   : isPrivateSelected
-                    ? 'Ponudi privatno mesto'
+                    ? t.createSheet.titlePrivate
                     : isTakenSelected
-                      ? 'Prijavi zauzeto mesto'
-                      : 'Mark Free Parking Spot'}
+                      ? t.createSheet.titleTaken
+                      : t.createSheet.titleFree}
             </h2>
             <p className="mt-0.5 flex items-center gap-1.5 text-xs text-slate-500">
               <MapPin className="h-3.5 w-3.5 text-slate-400 shrink-0" aria-hidden="true" />
@@ -240,7 +214,7 @@ export const CreateSpotSheet: React.FC<CreateSpotSheetProps> = ({
           <button
             type="button"
             onClick={onClose}
-            aria-label="Cancel adding pin"
+            aria-label={t.createSheet.closeAria}
             className="flex h-10 w-10 items-center justify-center rounded-full text-slate-500 transition-colors hover:bg-slate-100 cursor-pointer shrink-0"
           >
             <X className="h-5 w-5" />
@@ -252,13 +226,13 @@ export const CreateSpotSheet: React.FC<CreateSpotSheetProps> = ({
 
           {isTakenSelected && (
             <div className="flex items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-100 px-3 py-2 text-xs text-slate-800">
-              <span className="font-semibold">Glasom izabran status: Zauzeto</span>
+              <span className="font-semibold">{t.createSheet.voiceTakenNotice}</span>
               <button
                 type="button"
                 onClick={() => setStatus('free_now')}
                 className="font-semibold text-emerald-700 hover:underline cursor-pointer"
               >
-                Vrati na slobodno
+                {t.createSheet.voiceBackToFree}
               </button>
             </div>
           )}
@@ -266,9 +240,13 @@ export const CreateSpotSheet: React.FC<CreateSpotSheetProps> = ({
           {/* Group 1: Parking */}
           <div>
             <p className="mb-1.5 text-[11px] font-bold uppercase tracking-wider text-slate-500">
-              Parking
+              {t.createSheet.groupParking}
             </p>
-            <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label="Parking options">
+            <div
+              className="grid grid-cols-2 gap-2"
+              role="radiogroup"
+              aria-label={t.createSheet.groupParking}
+            >
               <button
                 type="button"
                 role="radio"
@@ -285,9 +263,11 @@ export const CreateSpotSheet: React.FC<CreateSpotSheetProps> = ({
               >
                 <span className="flex items-center gap-1.5 text-xs font-bold">
                   <Clock className="h-4 w-4 text-emerald-600 shrink-0" aria-hidden="true" />
-                  Free Now
+                  {t.createSheet.options.freeNowTitle}
                 </span>
-                <span className="mt-0.5 text-[11px] text-slate-600">Auto-expires in 45 min</span>
+                <span className="mt-0.5 text-[11px] text-slate-600">
+                  {t.createSheet.options.freeNowDesc}
+                </span>
               </button>
 
               <button
@@ -306,9 +286,11 @@ export const CreateSpotSheet: React.FC<CreateSpotSheetProps> = ({
               >
                 <span className="flex items-center gap-1.5 text-xs font-bold">
                   <InfinityIcon className="h-4 w-4 text-blue-600 shrink-0" aria-hidden="true" />
-                  Always Free
+                  {t.createSheet.options.alwaysFreeTitle}
                 </span>
-                <span className="mt-0.5 text-[11px] text-slate-600">Stalno slobodno mesto</span>
+                <span className="mt-0.5 text-[11px] text-slate-600">
+                  {t.createSheet.options.alwaysFreeDesc}
+                </span>
               </button>
 
               <button
@@ -328,10 +310,10 @@ export const CreateSpotSheet: React.FC<CreateSpotSheetProps> = ({
                 <div>
                   <span className="flex items-center gap-1.5 text-xs font-bold">
                     <Store className="h-4 w-4 text-teal-600 shrink-0" aria-hidden="true" />
-                    Parking lokala (restoran, kafić, firma)
+                    {t.createSheet.options.venueTitle}
                   </span>
                   <span className="mt-0.5 block text-[11px] text-slate-600">
-                    Podesite ukupan kapacitet i koliko mesta je trenutno slobodno
+                    {t.createSheet.options.venueDesc}
                   </span>
                 </div>
                 <span className="shrink-0 rounded-lg bg-teal-100 px-2 py-1 font-mono text-[11px] font-bold text-teal-800">
@@ -356,14 +338,14 @@ export const CreateSpotSheet: React.FC<CreateSpotSheetProps> = ({
                 <div>
                   <span className="flex items-center gap-1.5 text-xs font-bold">
                     <Home className="h-4 w-4 text-violet-600 shrink-0" aria-hidden="true" />
-                    Privatno mesto (dvorište / prilaz)
+                    {t.createSheet.options.privateTitle}
                   </span>
                   <span className="mt-0.5 block text-[11px] text-slate-600">
-                    Anonimne poruke na sajtu uz 4-cifreni PIN · bez broja telefona
+                    {t.createSheet.options.privateDesc}
                   </span>
                 </div>
                 <span className="shrink-0 rounded-lg bg-violet-100 px-2 py-1 text-[11px] font-bold text-violet-800">
-                  Chat
+                  {t.createSheet.options.privateBadge}
                 </span>
               </button>
             </div>
@@ -374,9 +356,7 @@ export const CreateSpotSheet: React.FC<CreateSpotSheetProps> = ({
             <div className="space-y-3.5 rounded-2xl border border-violet-200 bg-violet-50/50 p-3.5">
               <div className="flex items-start gap-2 rounded-xl border border-violet-200/80 bg-white px-3 py-2 text-[11px] text-violet-950">
                 <MessageSquare className="h-3.5 w-3.5 text-violet-600 shrink-0 mt-0.5" aria-hidden="true" />
-                <span>
-                  Vozači vam pišu direktno na sajtu. Telefon, Viber i WhatsApp nisu potrebni.
-                </span>
+                <span>{t.createSheet.privateInfoBanner}</span>
               </div>
 
               <div>
@@ -384,7 +364,7 @@ export const CreateSpotSheet: React.FC<CreateSpotSheetProps> = ({
                   htmlFor="private-title"
                   className="block text-xs font-semibold text-slate-800"
                 >
-                  Naziv ili ulica (opcionalno)
+                  {t.createSheet.privateTitleLabel}
                 </label>
                 <input
                   id="private-title"
@@ -392,7 +372,7 @@ export const CreateSpotSheet: React.FC<CreateSpotSheetProps> = ({
                   maxLength={80}
                   value={title}
                   onChange={(e) => setTitle(e.target.value)}
-                  placeholder="npr. Dvorište · Karađorđeva 18"
+                  placeholder={t.createSheet.privateTitlePlaceholder}
                   className="mt-1 w-full min-h-[42px] rounded-xl border border-violet-200 bg-white px-3.5 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-violet-700 focus:outline-none"
                 />
               </div>
@@ -402,7 +382,7 @@ export const CreateSpotSheet: React.FC<CreateSpotSheetProps> = ({
                   htmlFor="private-access-note"
                   className="block text-xs font-semibold text-slate-800"
                 >
-                  Kratak opis parkinga <span className="text-rose-600">*</span>
+                  {t.createSheet.privateDescLabel} <span className="text-rose-600">*</span>
                 </label>
                 <input
                   id="private-access-note"
@@ -413,7 +393,7 @@ export const CreateSpotSheet: React.FC<CreateSpotSheetProps> = ({
                     setAccessNote(e.target.value);
                     if (localError) setLocalError(null);
                   }}
-                  placeholder="npr. Slobodno radnim danima 8–16h, dvorište iza kapije"
+                  placeholder={t.createSheet.privateDescPlaceholder}
                   className="mt-1 w-full min-h-[42px] rounded-xl border border-violet-200 bg-white px-3.5 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-violet-700 focus:outline-none"
                 />
                 <div className="mt-2 flex flex-wrap gap-1.5">
@@ -439,7 +419,7 @@ export const CreateSpotSheet: React.FC<CreateSpotSheetProps> = ({
                   className="flex items-center gap-1 text-xs font-semibold text-slate-800"
                 >
                   <KeyRound className="h-3.5 w-3.5 text-violet-700 shrink-0" aria-hidden="true" />
-                  PIN za vlasnika (4 cifre) <span className="text-rose-600">*</span>
+                  {t.createSheet.privatePinLabel} <span className="text-rose-600">*</span>
                 </label>
                 <input
                   id="private-owner-pin"
@@ -453,12 +433,10 @@ export const CreateSpotSheet: React.FC<CreateSpotSheetProps> = ({
                     setVenuePin(digits);
                     if (localError) setLocalError(null);
                   }}
-                  placeholder="npr. 1234"
+                  placeholder={t.createSheet.privatePinPlaceholder}
                   className="mt-1 w-full min-h-[42px] rounded-xl border border-violet-200 bg-white px-3.5 py-2 font-mono text-sm tracking-widest text-slate-900 placeholder:tracking-normal placeholder:font-sans placeholder:text-slate-400 focus:border-violet-700 focus:outline-none"
                 />
-                <p className="mt-1 text-[11px] text-slate-500">
-                  Samo vi pomoću ovog PIN-a čitate poruke, odgovarate i brišete objavu
-                </p>
+                <p className="mt-1 text-[11px] text-slate-500">{t.createSheet.privatePinHint}</p>
               </div>
             </div>
           )}
@@ -468,7 +446,7 @@ export const CreateSpotSheet: React.FC<CreateSpotSheetProps> = ({
             <div className="space-y-3.5 rounded-2xl border border-teal-200 bg-teal-50/50 p-3.5">
               <div>
                 <label htmlFor="venue-name" className="block text-xs font-semibold text-slate-800">
-                  Naziv lokala <span className="text-rose-600">*</span>
+                  {t.createSheet.venueNameLabel} <span className="text-rose-600">*</span>
                 </label>
                 <input
                   id="venue-name"
@@ -479,7 +457,7 @@ export const CreateSpotSheet: React.FC<CreateSpotSheetProps> = ({
                     setVenueName(e.target.value);
                     if (localError) setLocalError(null);
                   }}
-                  placeholder="npr. Restoran Mali Hlad / Kafić Centar"
+                  placeholder={t.createSheet.venueNamePlaceholder}
                   className="mt-1 w-full min-h-[42px] rounded-xl border border-teal-200 bg-white px-3.5 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-teal-700 focus:outline-none"
                 />
               </div>
@@ -490,7 +468,7 @@ export const CreateSpotSheet: React.FC<CreateSpotSheetProps> = ({
                     htmlFor="venue-capacity"
                     className="block text-xs font-semibold text-slate-800"
                   >
-                    Ukupno mesta
+                    {t.createSheet.venueCapacityLabel}
                   </label>
                   <div className="mt-1 flex items-center gap-1.5">
                     <button
@@ -528,14 +506,14 @@ export const CreateSpotSheet: React.FC<CreateSpotSheetProps> = ({
                     htmlFor="venue-available"
                     className="block text-xs font-semibold text-slate-800"
                   >
-                    Trenutno slobodno
+                    {t.createSheet.venueAvailableLabel}
                   </label>
                   <div className="mt-1 flex items-center gap-1.5">
                     <button
                       type="button"
                       onClick={() => handleAvailableChange(availableSpots - 1)}
                       disabled={availableSpots <= 0}
-                      aria-label="Smanji broj slobodnih mesta"
+                      aria-label="-1"
                       className="flex h-[42px] w-10 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 disabled:opacity-40 cursor-pointer"
                     >
                       <Minus className="h-4 w-4" />
@@ -553,7 +531,7 @@ export const CreateSpotSheet: React.FC<CreateSpotSheetProps> = ({
                       type="button"
                       onClick={() => handleAvailableChange(availableSpots + 1)}
                       disabled={availableSpots >= capacity}
-                      aria-label="Povećaj broj slobodnih mesta"
+                      aria-label="+1"
                       className="flex h-[42px] w-10 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 disabled:opacity-40 cursor-pointer"
                     >
                       <Plus className="h-4 w-4" />
@@ -564,13 +542,15 @@ export const CreateSpotSheet: React.FC<CreateSpotSheetProps> = ({
 
               <div>
                 <div className="flex items-center justify-between text-[11px] font-medium text-slate-600">
-                  <span>Brzo podešavanje kapaciteta:</span>
+                  <span>{t.createSheet.venueQuickLabel}</span>
                   <span
                     className={`font-mono font-bold ${
                       availableSpots === 0 ? 'text-rose-700' : 'text-teal-800'
                     }`}
                   >
-                    {availableSpots === 0 ? 'Popunjeno (0)' : `${availableSpots}/${capacity} slobodno`}
+                    {availableSpots === 0
+                      ? t.createSheet.venueAvailableFull
+                      : t.createSheet.venueAvailableSummary(availableSpots, capacity)}
                   </span>
                 </div>
 
@@ -586,7 +566,7 @@ export const CreateSpotSheet: React.FC<CreateSpotSheetProps> = ({
                           : 'border-slate-200 bg-white text-slate-700 hover:border-teal-400'
                       }`}
                     >
-                      {preset} mesta
+                      {preset} {t.createSheet.venueQuickPresetUnit}
                     </button>
                   ))}
                 </div>
@@ -597,7 +577,7 @@ export const CreateSpotSheet: React.FC<CreateSpotSheetProps> = ({
                   max={capacity}
                   value={availableSpots}
                   onChange={(e) => handleAvailableChange(Number(e.target.value))}
-                  aria-label="Trenutno slobodnih mesta"
+                  aria-label={t.createSheet.venueAvailableLabel}
                   className="mt-2.5 w-full accent-teal-600 cursor-pointer"
                 />
               </div>
@@ -607,7 +587,7 @@ export const CreateSpotSheet: React.FC<CreateSpotSheetProps> = ({
                   htmlFor="venue-access-note"
                   className="block text-xs font-semibold text-slate-800"
                 >
-                  Napomena za prilaz (opcionalno)
+                  {t.createSheet.venueAccessLabel}
                 </label>
                 <input
                   id="venue-access-note"
@@ -615,7 +595,7 @@ export const CreateSpotSheet: React.FC<CreateSpotSheetProps> = ({
                   maxLength={240}
                   value={accessNote}
                   onChange={(e) => setAccessNote(e.target.value)}
-                  placeholder="npr. Ulaz iz dvorišta, besplatno za goste"
+                  placeholder={t.createSheet.venueAccessPlaceholder}
                   className="mt-1 w-full min-h-[42px] rounded-xl border border-teal-200 bg-white px-3.5 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-teal-700 focus:outline-none"
                 />
                 <div className="mt-2 flex flex-wrap gap-1.5">
@@ -639,7 +619,7 @@ export const CreateSpotSheet: React.FC<CreateSpotSheetProps> = ({
                     className="flex items-center gap-1 text-xs font-semibold text-slate-800"
                   >
                     <KeyRound className="h-3.5 w-3.5 text-teal-700 shrink-0" aria-hidden="true" />
-                    PIN za lokal (4 cifre)
+                    {t.createSheet.venuePinLabel}
                   </label>
                   <input
                     id="venue-pin"
@@ -653,12 +633,10 @@ export const CreateSpotSheet: React.FC<CreateSpotSheetProps> = ({
                       setVenuePin(digits);
                       if (localError) setLocalError(null);
                     }}
-                    placeholder="npr. 1234"
+                    placeholder={t.createSheet.venuePinPlaceholder}
                     className="mt-1 w-full min-h-[42px] rounded-xl border border-teal-200 bg-white px-3.5 py-2 font-mono text-sm tracking-widest text-slate-900 placeholder:tracking-normal placeholder:font-sans placeholder:text-slate-400 focus:border-teal-700 focus:outline-none"
                   />
-                  <p className="mt-1 text-[11px] text-slate-500">
-                    Štiti izmene broja mesta i ponude
-                  </p>
+                  <p className="mt-1 text-[11px] text-slate-500">{t.createSheet.venuePinHint}</p>
                 </div>
 
                 <div>
@@ -667,7 +645,7 @@ export const CreateSpotSheet: React.FC<CreateSpotSheetProps> = ({
                     className="flex items-center gap-1 text-xs font-semibold text-slate-800"
                   >
                     <Tag className="h-3.5 w-3.5 text-amber-600 shrink-0" aria-hidden="true" />
-                    Dnevna ponuda / pogodnost
+                    {t.createSheet.venueOfferLabel}
                   </label>
                   <input
                     id="venue-daily-offer"
@@ -675,12 +653,10 @@ export const CreateSpotSheet: React.FC<CreateSpotSheetProps> = ({
                     maxLength={140}
                     value={dailyOffer}
                     onChange={(e) => setDailyOffer(e.target.value)}
-                    placeholder="npr. Besplatna kafa uz ručak"
+                    placeholder={t.createSheet.venueOfferPlaceholder}
                     className="mt-1 w-full min-h-[42px] rounded-xl border border-teal-200 bg-white px-3.5 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-teal-700 focus:outline-none"
                   />
-                  <p className="mt-1 text-[11px] text-slate-500">
-                    Opcionalno · Prikazuje se vozačima
-                  </p>
+                  <p className="mt-1 text-[11px] text-slate-500">{t.createSheet.venueOfferHint}</p>
                 </div>
               </div>
             </div>
@@ -689,12 +665,12 @@ export const CreateSpotSheet: React.FC<CreateSpotSheetProps> = ({
           {/* Group 2: Zabrane i upozorenja */}
           <div>
             <p className="mb-1.5 text-[11px] font-bold uppercase tracking-wider text-slate-500">
-              Zabrane i upozorenja
+              {t.createSheet.groupAlerts}
             </p>
             <div
               className="grid grid-cols-2 gap-2"
               role="radiogroup"
-              aria-label="Zabrane i upozorenja"
+              aria-label={t.createSheet.groupAlerts}
             >
               <button
                 type="button"
@@ -712,9 +688,11 @@ export const CreateSpotSheet: React.FC<CreateSpotSheetProps> = ({
               >
                 <span className="flex items-center gap-1.5 text-xs font-bold leading-snug">
                   <OctagonAlert className="h-4 w-4 text-red-600 shrink-0" aria-hidden="true" />
-                  <span>Ne parkiraj / Privatni ulaz</span>
+                  <span>{t.createSheet.options.doNotParkTitle}</span>
                 </span>
-                <span className="mt-0.5 text-[11px] text-slate-600">Stalno · Kapija / ulaz</span>
+                <span className="mt-0.5 text-[11px] text-slate-600">
+                  {t.createSheet.options.doNotParkDesc}
+                </span>
               </button>
 
               <button
@@ -733,9 +711,11 @@ export const CreateSpotSheet: React.FC<CreateSpotSheetProps> = ({
               >
                 <span className="flex items-center gap-1.5 text-xs font-bold leading-snug">
                   <Ban className="h-4 w-4 text-orange-500 shrink-0" aria-hidden="true" />
-                  <span>Zabranjeno parkiranje</span>
+                  <span>{t.createSheet.options.noParkingTitle}</span>
                 </span>
-                <span className="mt-0.5 text-[11px] text-slate-600">Stalno</span>
+                <span className="mt-0.5 text-[11px] text-slate-600">
+                  {t.createSheet.options.noParkingDesc}
+                </span>
               </button>
 
               <button
@@ -754,9 +734,11 @@ export const CreateSpotSheet: React.FC<CreateSpotSheetProps> = ({
               >
                 <span className="flex items-center gap-1.5 text-xs font-bold">
                   <Construction className="h-4 w-4 text-amber-500 shrink-0" aria-hidden="true" />
-                  <span>Radovi</span>
+                  <span>{t.createSheet.options.roadworksTitle}</span>
                 </span>
-                <span className="mt-0.5 text-[11px] text-slate-600">Ističe za 24h</span>
+                <span className="mt-0.5 text-[11px] text-slate-600">
+                  {t.createSheet.options.roadworksDesc}
+                </span>
               </button>
 
               <button
@@ -775,9 +757,11 @@ export const CreateSpotSheet: React.FC<CreateSpotSheetProps> = ({
               >
                 <span className="flex items-center gap-1.5 text-xs font-bold">
                   <ShieldAlert className="h-4 w-4 text-indigo-600 shrink-0" aria-hidden="true" />
-                  <span>Policija</span>
+                  <span>{t.createSheet.options.policeTitle}</span>
                 </span>
-                <span className="mt-0.5 text-[11px] text-slate-600">Ističe za 60 min</span>
+                <span className="mt-0.5 text-[11px] text-slate-600">
+                  {t.createSheet.options.policeDesc}
+                </span>
               </button>
             </div>
           </div>
@@ -787,7 +771,9 @@ export const CreateSpotSheet: React.FC<CreateSpotSheetProps> = ({
             <>
               <div>
                 <label htmlFor="spot-title" className="block text-xs font-semibold text-slate-700">
-                  {alertSelected ? 'Lokacija / ulica (opcionalno)' : 'Street or spot label (optional)'}
+                  {alertSelected
+                    ? t.createSheet.standardTitleLabelAlert
+                    : t.createSheet.standardTitleLabelSpot}
                 </label>
                 <input
                   id="spot-title"
@@ -797,8 +783,8 @@ export const CreateSpotSheet: React.FC<CreateSpotSheetProps> = ({
                   onChange={(e) => setTitle(e.target.value)}
                   placeholder={
                     alertSelected
-                      ? 'npr. Ulaz kod broja 14, Karađorđeva'
-                      : 'e.g., Karađorđeva curb space'
+                      ? t.createSheet.standardTitlePlaceholderAlert
+                      : t.createSheet.standardTitlePlaceholderSpot
                   }
                   className="mt-1 w-full min-h-[42px] rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-slate-900 focus:bg-white focus:outline-none"
                 />
@@ -809,7 +795,9 @@ export const CreateSpotSheet: React.FC<CreateSpotSheetProps> = ({
                   htmlFor="spot-description"
                   className="block text-xs font-semibold text-slate-700"
                 >
-                  {alertSelected ? 'Napomena / opis (opcionalno)' : 'Short note (optional)'}
+                  {alertSelected
+                    ? t.createSheet.standardDescLabelAlert
+                    : t.createSheet.standardDescLabelSpot}
                 </label>
                 <input
                   id="spot-description"
@@ -819,8 +807,8 @@ export const CreateSpotSheet: React.FC<CreateSpotSheetProps> = ({
                   onChange={(e) => setDescription(e.target.value)}
                   placeholder={
                     alertSelected
-                      ? 'npr. Privatni prilaz, blokira se ulaz u dvorište'
-                      : 'e.g., Free after 5 PM, 2 spots available'
+                      ? t.createSheet.standardDescPlaceholderAlert
+                      : t.createSheet.standardDescPlaceholderSpot
                   }
                   className="mt-1 w-full min-h-[42px] rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-slate-900 focus:bg-white focus:outline-none"
                 />
@@ -855,16 +843,16 @@ export const CreateSpotSheet: React.FC<CreateSpotSheetProps> = ({
             className={`w-full min-h-[48px] rounded-xl px-5 py-3 text-sm font-bold text-white shadow-sm transition-all active:scale-[0.99] disabled:opacity-60 cursor-pointer ${submitButtonClass}`}
           >
             {isSubmitting
-              ? 'Publishing...'
+              ? t.createSheet.submit.submitting
               : isVenueSelected
-                ? 'Objavi parking lokala'
+                ? t.createSheet.submit.venue
                 : isPrivateSelected
-                  ? 'Objavi privatno mesto'
+                  ? t.createSheet.submit.private
                   : alertSelected
-                    ? 'Publish Warning / Restriction'
+                    ? t.createSheet.submit.alert
                     : isTakenSelected
-                      ? 'Publish Taken Status'
-                      : 'Publish Free Spot'}
+                      ? t.createSheet.submit.taken
+                      : t.createSheet.submit.free}
           </button>
         </form>
       </div>

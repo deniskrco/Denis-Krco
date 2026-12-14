@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useLanguage } from '../i18n/LanguageContext';
 import { isSupabaseConfigured, supabase } from '../lib/supabase';
 import type { SpotMessage } from '../types/parking';
 import { addMyMessageId, readMyMessageIds } from '../utils/session';
@@ -70,6 +71,10 @@ function generateLocalId(): string {
 }
 
 export function useSpotMessages(spotId: string, enabled: boolean) {
+  const { t } = useLanguage();
+  const tRef = useRef(t);
+  tRef.current = t;
+
   const [messages, setMessages] = useState<SpotMessage[]>([]);
   const [myMessageIds, setMyMessageIds] = useState<string[]>(() => readMyMessageIds());
   const [isLoading, setIsLoading] = useState(false);
@@ -120,7 +125,7 @@ export function useSpotMessages(spotId: string, enabled: boolean) {
           setMessages(localForSpot);
           return;
         }
-        throw new Error(error.message || 'Nije uspelo učitavanje poruka.');
+        throw new Error(error.message || tRef.current.hooks.msgLoadFailed);
       }
 
       const remoteMapped = ((data ?? []) as SupabaseMessageRow[]).map(mapRow);
@@ -133,7 +138,7 @@ export function useSpotMessages(spotId: string, enabled: boolean) {
       );
       setMessages(merged);
     } catch (err: unknown) {
-      setMessageError(err instanceof Error ? err.message : 'Greška pri učitavanju poruka.');
+      setMessageError(err instanceof Error ? err.message : tRef.current.hooks.msgLoadFailed);
     } finally {
       setIsLoading(false);
     }
@@ -183,7 +188,7 @@ export function useSpotMessages(spotId: string, enabled: boolean) {
       const cleanNick = senderNickname.trim().slice(0, 80);
       const cleanText = messageText.trim().slice(0, 500);
       if (!cleanNick || !cleanText) {
-        throw new Error('Unesite nadimak/vozilo i poruku.');
+        throw new Error(tRef.current.hooks.msgValidation);
       }
 
       setIsSending(true);
@@ -208,7 +213,7 @@ export function useSpotMessages(spotId: string, enabled: boolean) {
 
           if (error) {
             if (!isMissingMessagesTableError(error)) {
-              throw new Error(error.message || 'Slanje poruke nije uspelo.');
+              throw new Error(error.message || tRef.current.hooks.msgSendFailed);
             }
           } else if (data) {
             savedMsg = mapRow(data as SupabaseMessageRow);
@@ -233,7 +238,7 @@ export function useSpotMessages(spotId: string, enabled: boolean) {
         upsertMessage(savedMsg);
         return savedMsg;
       } catch (err: unknown) {
-        const msg = err instanceof Error ? err.message : 'Slanje poruke nije uspelo.';
+        const msg = err instanceof Error ? err.message : tRef.current.hooks.msgSendFailed;
         setMessageError(msg);
         throw err;
       } finally {
@@ -247,7 +252,7 @@ export function useSpotMessages(spotId: string, enabled: boolean) {
     async (messageId: string, ownerReply: string): Promise<SpotMessage> => {
       const cleanReply = ownerReply.trim().slice(0, 500);
       if (!cleanReply) {
-        throw new Error('Unesite tekst odgovora.');
+        throw new Error(tRef.current.hooks.replyValidation);
       }
 
       setIsSending(true);
@@ -271,7 +276,7 @@ export function useSpotMessages(spotId: string, enabled: boolean) {
 
           if (error) {
             if (!isMissingMessagesTableError(error)) {
-              throw new Error(error.message || 'Slanje odgovora nije uspelo.');
+              throw new Error(error.message || tRef.current.hooks.replyFailed);
             }
           } else if (data) {
             updatedMsg = mapRow(data as SupabaseMessageRow);
@@ -283,7 +288,7 @@ export function useSpotMessages(spotId: string, enabled: boolean) {
           const idx = localAll.findIndex((m) => m.id === messageId);
           const existing = idx !== -1 ? localAll[idx] : messages.find((m) => m.id === messageId);
           if (!existing) {
-            throw new Error('Poruka nije pronađena.');
+            throw new Error(tRef.current.hooks.replyNotFound);
           }
           updatedMsg = {
             ...existing,
@@ -301,7 +306,7 @@ export function useSpotMessages(spotId: string, enabled: boolean) {
         upsertMessage(updatedMsg);
         return updatedMsg;
       } catch (err: unknown) {
-        const msg = err instanceof Error ? err.message : 'Slanje odgovora nije uspelo.';
+        const msg = err instanceof Error ? err.message : tRef.current.hooks.replyFailed;
         setMessageError(msg);
         throw err;
       } finally {

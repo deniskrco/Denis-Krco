@@ -1,6 +1,7 @@
 export type ParkingOnlyStatus =
   | 'free_now'
   | 'always_free'
+  | 'disabled_spot'
   | 'venue_parking'
   | 'private_parking';
 
@@ -27,14 +28,15 @@ export function isAlertStatus(status: SpotStatus): status is AlertSpotStatus {
 }
 
 export const SPOT_STATUS_LABELS: Record<SpotStatus, string> = {
-  free_now: 'Free Now',
-  always_free: 'Always Free',
+  free_now: 'Slobodno sada',
+  always_free: 'Uvek slobodno',
+  disabled_spot: 'Parking za invalide',
   venue_parking: 'Parking lokala',
   private_parking: 'Privatno mesto',
-  taken: 'Recently Taken',
+  taken: 'Nedavno zauzeto',
   do_not_park: 'Ne parkiraj / Privatni ulaz',
   no_parking: 'Zabranjeno parkiranje',
-  roadworks: 'Radovi',
+  roadworks: 'Radovi na putu',
   police: 'Policija',
 };
 

@@ -1,5 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Mic, MicOff } from 'lucide-react';
+import { useLanguage } from '../i18n/LanguageContext';
+import type { SpotStatus } from '../types/parking';
 import { parseSerbianVoiceStatus, type VoiceParseResult } from '../utils/parseVoiceStatus';
 
 interface SpeechRecognitionAlternativeLike {
@@ -56,15 +58,19 @@ interface VoiceReportButtonProps {
 }
 
 export const VoiceReportButton: React.FC<VoiceReportButtonProps> = ({ onVoiceParsed }) => {
+  const { lang, t } = useLanguage();
   const [isSupported] = useState(() => getSpeechRecognitionConstructor() !== null);
   const [isListening, setIsListening] = useState(false);
   const [lastTranscript, setLastTranscript] = useState<string | null>(null);
-  const [matchedLabel, setMatchedLabel] = useState<string | null>(null);
+  const [matchedStatus, setMatchedStatus] = useState<SpotStatus | null>(null);
   const [voiceError, setVoiceError] = useState<string | null>(null);
 
   const recognitionRef = useRef<SpeechRecognitionInstance | null>(null);
   const onVoiceParsedRef = useRef(onVoiceParsed);
   onVoiceParsedRef.current = onVoiceParsed;
+
+  const tRef = useRef(t);
+  tRef.current = t;
 
   useEffect(() => {
     return () => {
@@ -89,7 +95,7 @@ export const VoiceReportButton: React.FC<VoiceReportButtonProps> = ({ onVoicePar
 
     setVoiceError(null);
     const recognition = new RecognitionCtor();
-    recognition.lang = 'sr-RS';
+    recognition.lang = lang === 'en' ? 'en-US' : 'sr-RS';
     recognition.interimResults = false;
     recognition.maxAlternatives = 1;
 
@@ -100,12 +106,12 @@ export const VoiceReportButton: React.FC<VoiceReportButtonProps> = ({ onVoicePar
     recognition.onresult = (event) => {
       const transcript = event.results?.[0]?.[0]?.transcript?.trim() ?? '';
       if (!transcript) {
-        setVoiceError('Nije prepoznat govor, pokušaj ponovo.');
+        setVoiceError(tRef.current.voice.notRecognized);
         return;
       }
       const parsed = parseSerbianVoiceStatus(transcript);
       setLastTranscript(parsed.cleanedNote);
-      setMatchedLabel(parsed.confidenceLabel);
+      setMatchedStatus(parsed.status);
       onVoiceParsedRef.current(parsed);
     };
 
@@ -113,11 +119,11 @@ export const VoiceReportButton: React.FC<VoiceReportButtonProps> = ({ onVoicePar
       setIsListening(false);
       if (event.error === 'aborted') return;
       if (event.error === 'not-allowed' || event.error === 'service-not-allowed') {
-        setVoiceError('Dozvola za mikrofon je odbijena.');
+        setVoiceError(tRef.current.voice.micDenied);
       } else if (event.error === 'no-speech') {
-        setVoiceError('Nije prepoznat govor, pokušaj ponovo.');
+        setVoiceError(tRef.current.voice.notRecognized);
       } else {
-        setVoiceError('Greška pri glasovnom prepoznavanju.');
+        setVoiceError(tRef.current.voice.genericError);
       }
     };
 
@@ -133,7 +139,7 @@ export const VoiceReportButton: React.FC<VoiceReportButtonProps> = ({ onVoicePar
       recognition.start();
     } catch {
       setIsListening(false);
-      setVoiceError('Mikrofon nije dostupan.');
+      setVoiceError(tRef.current.voice.micUnavailable);
     }
   };
 
@@ -152,21 +158,22 @@ export const VoiceReportButton: React.FC<VoiceReportButtonProps> = ({ onVoicePar
         {isListening ? (
           <>
             <MicOff className="h-4 w-4 text-red-600 shrink-0" aria-hidden="true" />
-            <span>Slušam... reci status</span>
+            <span>{t.voice.listeningBtn}</span>
           </>
         ) : (
           <>
             <Mic className="h-4 w-4 text-emerald-600 shrink-0" aria-hidden="true" />
-            <span>Glasovni unos</span>
+            <span>{t.voice.startBtn}</span>
           </>
         )}
       </button>
 
       {lastTranscript && (
         <p className="text-[11px] leading-snug text-slate-600">
-          Čuto: <span className="font-semibold text-slate-900">&ldquo;{lastTranscript}&rdquo;</span>
-          {matchedLabel ? (
-            <span className="text-slate-500"> · {matchedLabel}</span>
+          {t.voice.heardLabel}{' '}
+          <span className="font-semibold text-slate-900">&ldquo;{lastTranscript}&rdquo;</span>
+          {matchedStatus ? (
+            <span className="text-slate-500"> · {t.statusLabels[matchedStatus]}</span>
           ) : null}
         </p>
       )}

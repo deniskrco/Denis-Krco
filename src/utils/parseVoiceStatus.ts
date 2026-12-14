@@ -18,7 +18,11 @@ export function parseSerbianVoiceStatus(transcript: string): VoiceParseResult {
     };
   }
 
-  if (['radov', 'raskopan', 'asfalt', 'put'].some((kw) => normalized.includes(kw))) {
+  if (
+    ['radov', 'raskopan', 'asfalt', 'put', 'roadwork', 'construction'].some((kw) =>
+      normalized.includes(kw)
+    )
+  ) {
     return {
       status: 'roadworks',
       confidenceLabel: 'Radovi na putu',
@@ -26,7 +30,11 @@ export function parseSerbianVoiceStatus(transcript: string): VoiceParseResult {
     };
   }
 
-  if (['ne parkir', 'ulaz', 'garaz', 'garaž'].some((kw) => normalized.includes(kw))) {
+  if (
+    ['ne parkir', 'ulaz', 'garaz', 'garaž', 'do not park', 'driveway', 'no parking'].some((kw) =>
+      normalized.includes(kw)
+    )
+  ) {
     return {
       status: 'do_not_park',
       confidenceLabel: 'Ne parkiraj / Ulaz',
@@ -34,7 +42,11 @@ export function parseSerbianVoiceStatus(transcript: string): VoiceParseResult {
     };
   }
 
-  if (['zauzet', 'pauk', 'nema mest'].some((kw) => normalized.includes(kw))) {
+  if (
+    ['zauzet', 'pauk', 'nema mest', 'taken', 'occupied', 'full'].some((kw) =>
+      normalized.includes(kw)
+    )
+  ) {
     return {
       status: 'taken',
       confidenceLabel: 'Zauzeto',
@@ -42,7 +54,7 @@ export function parseSerbianVoiceStatus(transcript: string): VoiceParseResult {
     };
   }
 
-  if (['uvek slobod', 'besplat'].some((kw) => normalized.includes(kw))) {
+  if (['uvek slobod', 'besplat', 'always free', 'permanent'].some((kw) => normalized.includes(kw))) {
     return {
       status: 'always_free',
       confidenceLabel: 'Uvek slobodno',

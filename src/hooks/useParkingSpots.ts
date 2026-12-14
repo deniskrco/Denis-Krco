@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useLanguage } from '../i18n/LanguageContext';
+import type { TranslationDictionary } from '../i18n/translations';
 import { isSupabaseConfigured, supabase, supabaseConfigError } from '../lib/supabase';
 import {
   isAlertStatus,
-  SPOT_STATUS_LABELS,
   type CreateSpotPayload,
   type ParkingSpot,
   type SpotStatus,
@@ -58,6 +59,7 @@ interface SupabaseSpotRow {
 const VALID_STATUSES: ReadonlySet<string> = new Set<SpotStatus>([
   'free_now',
   'always_free',
+  'disabled_spot',
   'venue_parking',
   'private_parking',
   'taken',
@@ -154,7 +156,7 @@ function mapRowToParkingSpot(
       row.is_free
     );
     const venueName =
-      (row.venue_name ?? meta?.venue_name ?? row.title ?? '').trim() || 'Parking lokala';
+      (row.venue_name ?? meta?.venue_name ?? row.title ?? '').trim() || null;
     const accessNote = (row.access_note ?? meta?.access_note ?? row.description ?? '').trim() || null;
     const rawPin = (row.venue_pin ?? meta?.venue_pin ?? '').trim();
     const venuePin = rawPin || null;
@@ -166,7 +168,7 @@ function mapRowToParkingSpot(
       id,
       lat: Number(row.lat),
       lng: Number(row.lng),
-      title: row.title ?? venueName,
+      title: row.title ?? venueName ?? '',
       description: row.description ?? accessNote ?? '',
       isFree: available_spots > 0,
       status,
@@ -196,7 +198,7 @@ function mapRowToParkingSpot(
       id,
       lat: Number(row.lat),
       lng: Number(row.lng),
-      title: row.title || 'Privatno mesto',
+      title: row.title ?? '',
       description: row.description ?? accessNote ?? '',
       isFree: row.is_free ?? true,
       status,
@@ -256,6 +258,7 @@ export function getSpotExpiresAtIso(spot: ParkingSpot): string | null {
 function isSpotCurrentlyVisible(spot: ParkingSpot, nowMs: number): boolean {
   if (
     spot.status === 'always_free' ||
+    spot.status === 'disabled_spot' ||
     spot.status === 'venue_parking' ||
     spot.status === 'private_parking' ||
     spot.status === 'do_not_park' ||
@@ -276,22 +279,25 @@ function isSpotCurrentlyVisible(spot: ParkingSpot, nowMs: number): boolean {
   return false;
 }
 
-function enforceLocalRateLimit(): void {
+function enforceLocalRateLimit(rateLimitErrorMsg: string): void {
   if (typeof window === 'undefined') return;
+  let rateLimited = false;
   try {
     const now = Date.now();
     const raw = window.localStorage.getItem(RATE_LIMIT_KEY);
     const timestamps: number[] = raw ? (JSON.parse(raw) as number[]) : [];
     const recent = timestamps.filter((ts) => now - ts < RATE_LIMIT_WINDOW_MS);
     if (recent.length >= MAX_ACTIONS_PER_WINDOW) {
-      throw new Error('Polako — previše izmena u poslednjih 10 minuta.');
+      rateLimited = true;
+    } else {
+      recent.push(now);
+      window.localStorage.setItem(RATE_LIMIT_KEY, JSON.stringify(recent));
     }
-    recent.push(now);
-    window.localStorage.setItem(RATE_LIMIT_KEY, JSON.stringify(recent));
-  } catch (err) {
-    if (err instanceof Error && err.message.includes('Polako')) {
-      throw err;
-    }
+  } catch {
+    // Ignore storage errors
+  }
+  if (rateLimited) {
+    throw new Error(rateLimitErrorMsg);
   }
 }
 
@@ -309,13 +315,14 @@ export function getSpotCooldownRemainingMs(spotId: string, nowMs = Date.now()): 
   }
 }
 
-function checkSpotCooldown(spotId: string): void {
+function checkSpotCooldown(
+  spotId: string,
+  formatCooldownError: (mins: number) => string
+): void {
   const remainingMs = getSpotCooldownRemainingMs(spotId);
   if (remainingMs > 0) {
     const minsLeft = Math.max(1, Math.ceil(remainingMs / 60000));
-    throw new Error(
-      `Već ste poslali proveru za ovu lokaciju. Pokušajte ponovo za ${minsLeft} min.`
-    );
+    throw new Error(formatCooldownError(minsLeft));
   }
 }
 
@@ -338,15 +345,23 @@ function recordSpotCooldown(spotId: string): void {
   }
 }
 
-function getDefaultTitleForStatus(status: CreateSpotPayload['status']): string {
-  if (status === 'free_now') return 'Free Street Spot';
-  if (status === 'always_free') return 'Always Free Spot';
-  if (status === 'venue_parking') return 'Parking lokala';
-  if (status === 'private_parking') return 'Privatno mesto';
-  return SPOT_STATUS_LABELS[status];
+function getDefaultTitleForStatus(
+  status: CreateSpotPayload['status'],
+  dict: TranslationDictionary
+): string {
+  if (status === 'free_now') return dict.pin.defaultHeading.freeNow;
+  if (status === 'always_free') return dict.pin.defaultHeading.alwaysFree;
+  if (status === 'disabled_spot') return dict.pin.defaultHeading.disabledSpot;
+  if (status === 'venue_parking') return dict.pin.defaultHeading.venue;
+  if (status === 'private_parking') return dict.pin.defaultHeading.private;
+  return dict.statusLabels[status];
 }
 
 export function useParkingSpots() {
+  const { t } = useLanguage();
+  const tRef = useRef(t);
+  tRef.current = t;
+
   const [rawSpots, setRawSpots] = useState<ParkingSpot[]>([]);
   const [isLoading, setIsLoading] = useState(isSupabaseConfigured);
   const [error, setError] = useState<string | null>(supabaseConfigError);
@@ -384,14 +399,14 @@ export function useParkingSpots() {
         .limit(500);
 
       if (queryError) {
-        throw new Error(queryError.message || 'Failed to load parking spots from Supabase.');
+        throw new Error(queryError.message || tRef.current.hooks.loadFailed);
       }
 
       const mapped = ((data ?? []) as SupabaseSpotRow[]).map((row) => mapRowToParkingSpot(row));
       setRawSpots(mapped);
       setError(null);
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : 'Unable to reach Supabase.');
+      setError(err instanceof Error ? err.message : tRef.current.hooks.loadFailed);
     } finally {
       setIsLoading(false);
     }
@@ -451,8 +466,9 @@ export function useParkingSpots() {
   const createSpot = useCallback(
     async (payload: CreateSpotPayload): Promise<ParkingSpot> => {
       const client = supabase;
+      const dict = tRef.current;
       if (!isSupabaseConfigured || !client) {
-        throw new Error(supabaseConfigError || 'Supabase is not configured.');
+        throw new Error(supabaseConfigError || dict.hooks.supabaseMissing);
       }
 
       const currentNow = Date.now();
@@ -473,12 +489,10 @@ export function useParkingSpots() {
             );
 
       if (duplicate) {
-        throw new Error(
-          'A similar active pin already exists within 15m. Tap it to confirm instead.'
-        );
+        throw new Error(dict.hooks.duplicateError);
       }
 
-      enforceLocalRateLimit();
+      enforceLocalRateLimit(dict.hooks.rateLimitError);
 
       const nowIso = new Date(currentNow).toISOString();
       const isVenue = payload.status === 'venue_parking';
@@ -492,10 +506,11 @@ export function useParkingSpots() {
         : { capacity: undefined, available_spots: undefined };
 
       const title = isVenue
-        ? venueName || getDefaultTitleForStatus('venue_parking')
+        ? venueName || getDefaultTitleForStatus('venue_parking', dict)
         : isPrivate
-          ? (payload.title ?? '').trim().slice(0, 80) || getDefaultTitleForStatus('private_parking')
-          : (payload.title ?? '').trim().slice(0, 80) || getDefaultTitleForStatus(payload.status);
+          ? (payload.title ?? '').trim().slice(0, 80)
+          : (payload.title ?? '').trim().slice(0, 80) ||
+            getDefaultTitleForStatus(payload.status, dict);
       const description =
         isVenue || isPrivate
           ? accessNote
@@ -557,7 +572,7 @@ export function useParkingSpots() {
       }
 
       if (insertError || !data) {
-        throw new Error(insertError?.message || 'Could not save pin.');
+        throw new Error(insertError?.message || dict.hooks.saveFailed);
       }
 
       const localMeta: VenueLocalMeta | undefined = isVenue
@@ -592,12 +607,13 @@ export function useParkingSpots() {
   const confirmSpot = useCallback(
     async (spotId: string): Promise<ParkingSpot> => {
       const client = supabase;
+      const dict = tRef.current;
       if (!isSupabaseConfigured || !client) {
-        throw new Error(supabaseConfigError || 'Supabase is not configured.');
+        throw new Error(supabaseConfigError || dict.hooks.supabaseMissing);
       }
 
-      checkSpotCooldown(spotId);
-      enforceLocalRateLimit();
+      checkSpotCooldown(spotId, dict.hooks.cooldownError);
+      enforceLocalRateLimit(dict.hooks.rateLimitError);
 
       const { data: existing, error: fetchError } = await client
         .from('parking_spots')
@@ -606,7 +622,7 @@ export function useParkingSpots() {
         .single();
 
       if (fetchError || !existing) {
-        throw new Error(fetchError?.message || 'Pin not found.');
+        throw new Error(fetchError?.message || dict.hooks.pinNotFound);
       }
 
       const existingRow = existing as SupabaseSpotRow;
@@ -667,7 +683,7 @@ export function useParkingSpots() {
       }
 
       if (updateError || !updated) {
-        throw new Error(updateError?.message || 'Could not confirm pin.');
+        throw new Error(updateError?.message || dict.hooks.confirmFailed);
       }
 
       recordSpotCooldown(spotId);
@@ -684,12 +700,13 @@ export function useParkingSpots() {
   const markTaken = useCallback(
     async (spotId: string): Promise<ParkingSpot> => {
       const client = supabase;
+      const dict = tRef.current;
       if (!isSupabaseConfigured || !client) {
-        throw new Error(supabaseConfigError || 'Supabase is not configured.');
+        throw new Error(supabaseConfigError || dict.hooks.supabaseMissing);
       }
 
-      checkSpotCooldown(spotId);
-      enforceLocalRateLimit();
+      checkSpotCooldown(spotId, dict.hooks.cooldownError);
+      enforceLocalRateLimit(dict.hooks.rateLimitError);
 
       const localSpot = rawSpotsRef.current.find((s) => s.id === spotId);
       const nowIso = new Date().toISOString();
@@ -732,7 +749,7 @@ export function useParkingSpots() {
         }
 
         if (updateError || !updated) {
-          throw new Error(updateError?.message || 'Nije uspelo ažuriranje zauzetosti lokala.');
+          throw new Error(updateError?.message || dict.hooks.venueTakenFailed);
         }
 
         recordSpotCooldown(spotId);
@@ -758,7 +775,7 @@ export function useParkingSpots() {
         .single();
 
       if (updateError || !updated) {
-        throw new Error(updateError?.message || 'Could not update pin status.');
+        throw new Error(updateError?.message || dict.hooks.updateFailed);
       }
 
       recordSpotCooldown(spotId);
@@ -773,8 +790,9 @@ export function useParkingSpots() {
   const updateVenueAvailability = useCallback(
     async (spotId: string, nextAvailable: number): Promise<ParkingSpot> => {
       const client = supabase;
+      const dict = tRef.current;
       if (!isSupabaseConfigured || !client) {
-        throw new Error(supabaseConfigError || 'Supabase is not configured.');
+        throw new Error(supabaseConfigError || dict.hooks.supabaseMissing);
       }
 
       const localSpot = rawSpotsRef.current.find((s) => s.id === spotId);
@@ -783,7 +801,7 @@ export function useParkingSpots() {
       const nowIso = new Date().toISOString();
 
       const venueMeta: VenueLocalMeta = {
-        venue_name: localSpot?.venue_name ?? localSpot?.title ?? 'Parking lokala',
+        venue_name: localSpot?.venue_name ?? (localSpot?.title || null),
         capacity,
         available_spots: clampedAvailable,
         access_note: localSpot?.access_note ?? (localSpot?.description || null),
@@ -819,7 +837,7 @@ export function useParkingSpots() {
       }
 
       if (updateError || !updated) {
-        throw new Error(updateError?.message || 'Nije uspelo ažuriranje broja mesta.');
+        throw new Error(updateError?.message || dict.hooks.venueCountFailed);
       }
 
       writeVenueMeta(spotId, venueMeta);
@@ -834,8 +852,9 @@ export function useParkingSpots() {
   const updateVenueOffer = useCallback(
     async (spotId: string, nextOffer: string | null): Promise<ParkingSpot> => {
       const client = supabase;
+      const dict = tRef.current;
       if (!isSupabaseConfigured || !client) {
-        throw new Error(supabaseConfigError || 'Supabase is not configured.');
+        throw new Error(supabaseConfigError || dict.hooks.supabaseMissing);
       }
 
       const localSpot = rawSpotsRef.current.find((s) => s.id === spotId);
@@ -843,7 +862,7 @@ export function useParkingSpots() {
       const nowIso = new Date().toISOString();
 
       const venueMeta: VenueLocalMeta = {
-        venue_name: localSpot?.venue_name ?? localSpot?.title ?? 'Parking lokala',
+        venue_name: localSpot?.venue_name ?? (localSpot?.title || null),
         capacity: localSpot?.capacity ?? 10,
         available_spots: localSpot?.available_spots ?? 0,
         access_note: localSpot?.access_note ?? (localSpot?.description || null),
@@ -875,7 +894,7 @@ export function useParkingSpots() {
       }
 
       if (updateError || !updated) {
-        throw new Error(updateError?.message || 'Nije uspela izmena dnevne ponude.');
+        throw new Error(updateError?.message || dict.hooks.offerFailed);
       }
 
       writeVenueMeta(spotId, venueMeta);
@@ -890,8 +909,9 @@ export function useParkingSpots() {
   const togglePrivateAvailability = useCallback(
     async (spotId: string, nextFree: boolean): Promise<ParkingSpot> => {
       const client = supabase;
+      const dict = tRef.current;
       if (!isSupabaseConfigured || !client) {
-        throw new Error(supabaseConfigError || 'Supabase is not configured.');
+        throw new Error(supabaseConfigError || dict.hooks.supabaseMissing);
       }
 
       const nowIso = new Date().toISOString();
@@ -907,7 +927,7 @@ export function useParkingSpots() {
         .single();
 
       if (updateError || !updated) {
-        throw new Error(updateError?.message || 'Nije uspela izmena statusa privatnog mesta.');
+        throw new Error(updateError?.message || dict.hooks.privateToggleFailed);
       }
 
       const spot = mapRowToParkingSpot(updated as SupabaseSpotRow);
@@ -920,8 +940,9 @@ export function useParkingSpots() {
 
   const deleteSpot = useCallback(async (spotId: string): Promise<void> => {
     const client = supabase;
+    const dict = tRef.current;
     if (!isSupabaseConfigured || !client) {
-      throw new Error(supabaseConfigError || 'Supabase is not configured.');
+      throw new Error(supabaseConfigError || dict.hooks.supabaseMissing);
     }
 
     const { error: deleteError } = await client
@@ -930,7 +951,7 @@ export function useParkingSpots() {
       .eq('id', spotId);
 
     if (deleteError) {
-      throw new Error(deleteError.message || 'Nije uspelo brisanje objave.');
+      throw new Error(deleteError.message || dict.hooks.deleteFailed);
     }
 
     lockVenuePin(spotId);
