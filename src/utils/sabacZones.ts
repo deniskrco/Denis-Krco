@@ -1,4 +1,4 @@
-export type ParkingZoneId = 'free' | 'red' | 'yellow' | 'green';
+export type ParkingZoneId = 'free' | 'red' | 'yellow' | 'blue' | 'green';
 
 export interface SabacZoneConfig {
   id: ParkingZoneId;
@@ -33,6 +33,14 @@ export const SABAC_ZONES: Record<ParkingZoneId, SabacZoneConfig> = {
     smsNumber: '9152',
     badgeClass: 'bg-amber-100 text-amber-800 border-amber-200',
     maxDurationNote: 'Ograničeno zadržavanje (2h)',
+  },
+  blue: {
+    id: 'blue',
+    label: 'Plava zona',
+    shortLabel: 'Plava',
+    smsNumber: '9153',
+    badgeClass: 'bg-blue-100 text-blue-800 border-blue-200',
+    maxDurationNote: 'Dnevno / višesatno parkiranje',
   },
   green: {
     id: 'green',

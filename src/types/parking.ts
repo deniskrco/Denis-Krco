@@ -1,6 +1,4 @@
-import type { ParkingZoneId } from '../utils/sabacZones';
-
-export type ParkingOnlyStatus = 'free_now' | 'always_free';
+export type ParkingOnlyStatus = 'free_now' | 'always_free' | 'venue_parking';
 
 export type AlertSpotStatus = 'do_not_park' | 'no_parking' | 'roadworks' | 'police';
 
@@ -27,6 +25,7 @@ export function isAlertStatus(status: SpotStatus): status is AlertSpotStatus {
 export const SPOT_STATUS_LABELS: Record<SpotStatus, string> = {
   free_now: 'Free Now',
   always_free: 'Always Free',
+  venue_parking: 'Parking lokala',
   taken: 'Recently Taken',
   do_not_park: 'Ne parkiraj / Privatni ulaz',
   no_parking: 'Zabranjeno parkiranje',
@@ -42,22 +41,36 @@ export interface ParkingSpot {
   description: string;
   isFree: boolean;
   status: SpotStatus;
-  zone?: ParkingZoneId;
+  zone?: string | null;
+  venue_name?: string | null;
+  capacity?: number;
+  available_spots?: number;
+  access_note?: string | null;
+  venue_pin?: string | null;
+  daily_offer?: string | null;
   confirmations: number;
+  confirmations_count?: number;
   createdAt: string;
   updatedAt: string;
+  updated_at?: string | null;
 }
 
 export interface CreateSpotPayload {
   lat: number;
   lng: number;
-  status: CreatableSpotStatus;
-  zone?: ParkingZoneId;
+  status: SpotStatus;
+  zone?: string | null;
   title?: string;
   description?: string;
+  venue_name?: string | null;
+  capacity?: number;
+  available_spots?: number;
+  access_note?: string | null;
+  venue_pin?: string | null;
+  daily_offer?: string | null;
 }
 
-export type SpotFilterMode = 'all' | 'free_now' | 'always_free' | 'alerts';
+export type SpotFilterMode = 'all' | 'free_now' | 'venues' | 'alerts';
 
 export interface ContributorStats {
   email: string;

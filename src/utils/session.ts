@@ -59,6 +59,25 @@ export function formatMinutesAgo(isoDate: string, nowMs: number): string {
   return `${hrs}h ago`;
 }
 
+export function formatSerbianElapsed(timestampMs: number, nowMs: number): string {
+  if (!Number.isFinite(timestampMs)) return 'upravo sada';
+  const diffMs = Math.max(0, nowMs - timestampMs);
+  const mins = Math.floor(diffMs / 60000);
+  if (mins < 1) return 'upravo sada';
+  if (mins < 60) return `pre ${mins} min`;
+  const hrs = Math.floor(mins / 60);
+  if (hrs < 24) return `pre ${hrs} h`;
+  const days = Math.floor(hrs / 24);
+  return `pre ${days} d`;
+}
+
+export function formatSerbianUpdatedAgo(isoDate: string | null | undefined, nowMs: number): string {
+  if (!isoDate) return 'Ažurirano upravo sada';
+  const parsed = new Date(isoDate).getTime();
+  if (!Number.isFinite(parsed)) return 'Ažurirano upravo sada';
+  return `Ažurirano ${formatSerbianElapsed(parsed, nowMs)}`;
+}
+
 export function getRemainingMinutes(expiresAt: string | null, nowMs: number): number | null {
   if (!expiresAt) return null;
   const diff = new Date(expiresAt).getTime() - nowMs;
@@ -82,4 +101,90 @@ export function getFreshnessRatio(
   if (!expiresAt) return 1;
   const remaining = new Date(expiresAt).getTime() - nowMs;
   return Math.max(0.25, Math.min(1, remaining / totalMs));
+}
+
+export const SAVED_CAR_STORAGE_KEY = 'parkingsabac_saved_car';
+const UNLOCKED_VENUES_SESSION_KEY = 'parkingsabac_unlocked_venues';
+
+export interface SavedCarLocation {
+  lat: number;
+  lng: number;
+  savedAt: number;
+}
+
+export function readSavedCar(): SavedCarLocation | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    const raw = window.localStorage.getItem(SAVED_CAR_STORAGE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<SavedCarLocation>;
+    if (
+      typeof parsed.lat === 'number' &&
+      Number.isFinite(parsed.lat) &&
+      typeof parsed.lng === 'number' &&
+      Number.isFinite(parsed.lng) &&
+      typeof parsed.savedAt === 'number' &&
+      Number.isFinite(parsed.savedAt)
+    ) {
+      return { lat: parsed.lat, lng: parsed.lng, savedAt: parsed.savedAt };
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+export function saveCarLocation(car: SavedCarLocation): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.setItem(SAVED_CAR_STORAGE_KEY, JSON.stringify(car));
+  } catch {
+    // Ignore storage quota issues
+  }
+}
+
+export function clearSavedCar(): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.removeItem(SAVED_CAR_STORAGE_KEY);
+  } catch {
+    // Ignore storage errors
+  }
+}
+
+function readUnlockedVenueSet(): Set<string> {
+  if (typeof window === 'undefined') return new Set();
+  try {
+    const raw = window.sessionStorage.getItem(UNLOCKED_VENUES_SESSION_KEY);
+    const list: string[] = raw ? (JSON.parse(raw) as string[]) : [];
+    return new Set(Array.isArray(list) ? list : []);
+  } catch {
+    return new Set();
+  }
+}
+
+export function isVenuePinUnlocked(spotId: string): boolean {
+  return readUnlockedVenueSet().has(spotId);
+}
+
+export function unlockVenuePin(spotId: string): void {
+  if (typeof window === 'undefined') return;
+  try {
+    const set = readUnlockedVenueSet();
+    set.add(spotId);
+    window.sessionStorage.setItem(UNLOCKED_VENUES_SESSION_KEY, JSON.stringify([...set]));
+  } catch {
+    // Ignore storage issues
+  }
+}
+
+export function lockVenuePin(spotId: string): void {
+  if (typeof window === 'undefined') return;
+  try {
+    const set = readUnlockedVenueSet();
+    set.delete(spotId);
+    window.sessionStorage.setItem(UNLOCKED_VENUES_SESSION_KEY, JSON.stringify([...set]));
+  } catch {
+    // Ignore storage issues
+  }
 }

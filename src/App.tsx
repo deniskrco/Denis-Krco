@@ -24,6 +24,8 @@ export default function App() {
     createSpot,
     confirmSpot,
     markTaken,
+    updateVenueAvailability,
+    updateVenueOffer,
   } = useParkingSpots();
 
   useEffect(() => {
@@ -114,6 +116,8 @@ export default function App() {
         onCreateSpot={createSpot}
         onConfirmSpot={confirmSpot}
         onMarkTaken={markTaken}
+        onUpdateVenueAvailability={updateVenueAvailability}
+        onUpdateVenueOffer={updateVenueOffer}
       />
     </div>
   );

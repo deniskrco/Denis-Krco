@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import L from 'leaflet';
 import { Marker, Popup } from 'react-leaflet';
 import {
@@ -7,33 +7,34 @@ import {
   Clock,
   Construction,
   Infinity as InfinityIcon,
-  MessageSquareText,
+  KeyRound,
+  Lock,
+  Minus,
   Navigation,
   OctagonAlert,
+  Plus,
   ShieldAlert,
+  Store,
+  Tag,
+  Unlock,
 } from 'lucide-react';
-import { getSpotExpiresAtIso, getSpotTtlMs } from '../hooks/useParkingSpots';
+import {
+  getSpotCooldownRemainingMs,
+  getSpotExpiresAtIso,
+  getSpotTtlMs,
+} from '../hooks/useParkingSpots';
 import { isAlertStatus, SPOT_STATUS_LABELS, type ParkingSpot } from '../types/parking';
-import { buildParkingSmsHref, SABAC_ZONES, type ParkingZoneId } from '../utils/sabacZones';
 import {
   calculateDistanceMeters,
   formatDistance,
-  formatMinutesAgo,
   formatRemainingDuration,
+  formatSerbianUpdatedAgo,
   getFreshnessRatio,
   getRemainingMinutes,
+  isVenuePinUnlocked,
+  lockVenuePin,
+  unlockVenuePin,
 } from '../utils/session';
-
-const PLATE_STORAGE_KEY = 'sabac_user_plate';
-
-function readStoredPlate(): string {
-  if (typeof window === 'undefined') return '';
-  try {
-    return window.localStorage.getItem(PLATE_STORAGE_KEY) || '';
-  } catch {
-    return '';
-  }
-}
 
 interface ParkingPinProps {
   spot: ParkingSpot;
@@ -48,16 +49,20 @@ interface ParkingPinProps {
   onPopupClose: (spotId: string) => void;
   onConfirmFree: (spotId: string) => Promise<void>;
   onMarkTaken: (spotId: string) => Promise<void>;
+  onUpdateVenueAvailability: (spotId: string, nextAvailable: number) => Promise<void>;
+  onUpdateVenueOffer: (spotId: string, nextOffer: string | null) => Promise<void>;
 }
 
 const CHECK_SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>`;
 const INFINITY_SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 12c-2-2.67-4-4-6-4a4 4 0 1 0 0 8c2 0 4-1.33 6-4Zm0 0c2 2.67 4 4 6 4a4 4 0 0 0 0-8c-2 0-4 1.33-6 4Z"/></svg>`;
+const STORE_SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m2 7 4.41-4.41A2 2 0 0 1 7.83 2h8.34a2 2 0 0 1 1.42.59L22 7"/><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><path d="M15 22v-4a2 2 0 0 0-2-2h-2a2 2 0 0 0-2 2v4"/><path d="M2 7h20"/><path d="M22 7v3a2 2 0 0 1-2 2a2.7 2.7 0 0 1-1.59-.63.7.7 0 0 0-.82 0A2.7 2.7 0 0 1 16 12a2.7 2.7 0 0 1-1.59-.63.7.7 0 0 0-.82 0A2.7 2.7 0 0 1 12 12a2.7 2.7 0 0 1-1.59-.63.7.7 0 0 0-.82 0A2.7 2.7 0 0 1 8 12a2.7 2.7 0 0 1-1.59-.63.7.7 0 0 0-.82 0A2.7 2.7 0 0 1 4 12a2 2 0 0 1-2-2V7"/></svg>`;
 const X_SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>`;
 const OCTAGON_ALERT_SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16h.01"/><path d="M12 8v4"/><path d="M15.312 2a2 2 0 0 1 1.414.586l4.688 4.688A2 2 0 0 1 22 8.688v6.624a2 2 0 0 1-.586 1.414l-4.688 4.688a2 2 0 0 1-1.414.586H8.688a2 2 0 0 1-1.414-.586l-4.688-4.688A2 2 0 0 1 2 15.312V8.688a2 2 0 0 1 .586-1.414l4.688-4.688A2 2 0 0 1 8.688 2z"/></svg>`;
 const BAN_SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m4.9 4.9 14.2 14.2"/></svg>`;
 const CONSTRUCTION_SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="6" width="20" height="8" rx="1"/><path d="M17 14v7"/><path d="M7 14v7"/><path d="M17 3v3"/><path d="M7 3v3"/><path d="M10 14 2.3 6.3"/><path d="m14 6 7.7 7.7"/><path d="m8 6 8 8"/></svg>`;
 const SHIELD_ALERT_SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="M12 8v4"/><path d="M12 16h.01"/></svg>`;
 const NEW_PIN_SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#34d399" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0"/><path d="M12 7v6"/><path d="M9 10h6"/></svg>`;
+const CAR_SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#fbbf24" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 17h2c.6 0 1-.4 1-1v-3c0-.9-.7-1.7-1.5-1.9C18.7 10.6 16 10 16 10s-1.3-1.4-2.2-2.3c-.5-.4-1.1-.7-1.8-.7H5c-.6 0-1.1.4-1.4.9l-1.4 2.9A3.7 3.7 0 0 0 2 12v4c0 .6.4 1 1 1h2"/><circle cx="7" cy="17" r="2"/><path d="M9 17h6"/><circle cx="17" cy="17" r="2"/></svg>`;
 
 export const ParkingPin: React.FC<ParkingPinProps> = ({
   spot,
@@ -72,56 +77,77 @@ export const ParkingPin: React.FC<ParkingPinProps> = ({
   onPopupClose,
   onConfirmFree,
   onMarkTaken,
+  onUpdateVenueAvailability,
+  onUpdateVenueOffer,
 }) => {
-  const [plateNumber, setPlateNumber] = useState<string>(() => readStoredPlate());
+  const [pinInput, setPinInput] = useState('');
+  const [pinError, setPinError] = useState<string | null>(null);
+  const [isPinUnlocked, setIsPinUnlocked] = useState<boolean>(() => isVenuePinUnlocked(spot.id));
+  const [offerDraft, setOfferDraft] = useState<string>(spot.daily_offer ?? '');
+  const [isOfferSavedMsg, setIsOfferSavedMsg] = useState(false);
+
+  useEffect(() => {
+    setOfferDraft(spot.daily_offer ?? '');
+  }, [spot.daily_offer]);
 
   const ttlMs = getSpotTtlMs(spot.status);
   const expiresAtIso = getSpotExpiresAtIso(spot);
   const remaining = getRemainingMinutes(expiresAtIso, nowMs);
   const freshness =
     ttlMs !== null ? getFreshnessRatio(expiresAtIso, nowMs, ttlMs) : 1;
-  const updatedAgo = formatMinutesAgo(spot.updatedAt || spot.createdAt, nowMs);
+  const updatedAgoLabel = formatSerbianUpdatedAgo(
+    spot.updated_at || spot.updatedAt || spot.createdAt,
+    nowMs
+  );
   const distanceMeters = userLocation
     ? calculateDistanceMeters(userLocation, { lat: spot.lat, lng: spot.lng })
     : null;
 
   const isFreeNow = spot.status === 'free_now';
   const isAlwaysFree = spot.status === 'always_free';
+  const isVenue = spot.status === 'venue_parking';
   const isTaken = spot.status === 'taken';
   const isDoNotPark = spot.status === 'do_not_park';
   const isNoParking = spot.status === 'no_parking';
   const isRoadworks = spot.status === 'roadworks';
   const isPolice = spot.status === 'police';
   const isAlert = isAlertStatus(spot.status);
-  const isParkingSpot = isFreeNow || isAlwaysFree;
 
-  const zoneId: ParkingZoneId = spot.zone || 'free';
-  const zoneConfig = SABAC_ZONES[zoneId];
-  const smsHref = buildParkingSmsHref(zoneId, plateNumber);
+  const venueCapacity = Math.max(1, Number(spot.capacity ?? 10));
+  const venueAvailable = Math.max(
+    0,
+    Math.min(venueCapacity, Number(spot.available_spots ?? (spot.isFree ? venueCapacity : 0)))
+  );
+  const isVenueFull = isVenue && venueAvailable === 0;
+  const venueFillPercent = Math.round((venueAvailable / venueCapacity) * 100);
+  const hasVenuePin = Boolean(isVenue && spot.venue_pin && spot.venue_pin.trim());
+  const canEditVenue = isVenue && (!hasVenuePin || isPinUnlocked);
+  const hasDailyOffer = Boolean(isVenue && spot.daily_offer && spot.daily_offer.trim());
 
-  const handlePlateChange = (value: string) => {
-    const formatted = value.toUpperCase();
-    setPlateNumber(formatted);
-    try {
-      window.localStorage.setItem(PLATE_STORAGE_KEY, formatted);
-    } catch {
-      // Ignore storage quota errors
-    }
-  };
+  const confirmationsCount = Math.max(
+    1,
+    Number(spot.confirmations_count ?? spot.confirmations ?? 1)
+  );
+  const cooldownMs = getSpotCooldownRemainingMs(spot.id, nowMs);
+  const cooldownMins = cooldownMs > 0 ? Math.max(1, Math.ceil(cooldownMs / 60000)) : 0;
 
   const labelText = isFreeNow
     ? `${remaining ?? 45}m`
     : isAlwaysFree
       ? 'FREE'
-      : isDoNotPark
-        ? 'STOP'
-        : isNoParking
-          ? 'ZABRANA'
-          : isRoadworks
-            ? `RADOVI · ${formatRemainingDuration(remaining ?? 1440)}`
-            : isPolice
-              ? `POL · ${remaining ?? 60}m`
-              : 'TAKEN';
+      : isVenue
+        ? isVenueFull
+          ? 'Popunjeno'
+          : `${venueAvailable}/${venueCapacity} slobodno`
+        : isDoNotPark
+          ? 'STOP'
+          : isNoParking
+            ? 'ZABRANA'
+            : isRoadworks
+              ? `RADOVI · ${formatRemainingDuration(remaining ?? 1440)}`
+              : isPolice
+                ? `POL · ${remaining ?? 60}m`
+                : 'TAKEN';
 
   const opacity = isTaken
     ? 0.58
@@ -141,6 +167,9 @@ export const ParkingPin: React.FC<ParkingPinProps> = ({
     } else if (isAlwaysFree) {
       bgHex = '#2563eb';
       iconSvg = INFINITY_SVG;
+    } else if (isVenue) {
+      bgHex = isVenueFull ? '#dc2626' : '#0d9488';
+      iconSvg = STORE_SVG;
     } else if (isDoNotPark) {
       bgHex = '#dc2626';
       iconSvg = OCTAGON_ALERT_SVG;
@@ -166,6 +195,10 @@ export const ParkingPin: React.FC<ParkingPinProps> = ({
       ? '0 0 0 4px rgba(15, 23, 42, 0.22), 0 6px 14px rgba(15, 23, 42, 0.28)'
       : '0 4px 10px rgba(15, 23, 42, 0.24)';
 
+    const offerBadgeHtml = hasDailyOffer
+      ? `<span title="Aktivna dnevna ponuda" style="display:inline-flex;align-items:center;justify-content:center;background:#fbbf24;color:#451a03;border-radius:9999px;padding:1px 5px;font-size:9px;font-weight:800;line-height:1.1;">★</span>`
+      : '';
+
     const html = `
       <div style="position:relative;transform:translate(-50%,-100%);width:max-content;">
         <div class="curbfree-pin ${scaleClass}" style="opacity:${opacity};display:flex;flex-direction:column;align-items:center;transition:transform 150ms ease;cursor:pointer;user-select:none;">
@@ -174,6 +207,7 @@ export const ParkingPin: React.FC<ParkingPinProps> = ({
             <span style="font-family:'JetBrains Mono',ui-monospace,monospace;font-size:11px;font-weight:700;line-height:1;letter-spacing:-0.02em;font-variant-numeric:tabular-nums;">
               ${labelText}
             </span>
+            ${offerBadgeHtml}
           </div>
           <div style="width:8px;height:8px;background:${bgHex};transform:rotate(45deg);margin-top:-4px;"></div>
         </div>
@@ -188,6 +222,7 @@ export const ParkingPin: React.FC<ParkingPinProps> = ({
       popupAnchor: [0, -34],
     });
   }, [
+    hasDailyOffer,
     isAlwaysFree,
     isDoNotPark,
     isFreeNow,
@@ -196,6 +231,8 @@ export const ParkingPin: React.FC<ParkingPinProps> = ({
     isRoadworks,
     isSelected,
     isTaken,
+    isVenue,
+    isVenueFull,
     labelText,
     opacity,
   ]);
@@ -203,11 +240,16 @@ export const ParkingPin: React.FC<ParkingPinProps> = ({
   const defaultHeading = isFreeNow
     ? 'Free Parking Spot'
     : isAlwaysFree
-      ? 'Always Free Zone'
-      : SPOT_STATUS_LABELS[spot.status];
+      ? 'Always Free Spot'
+      : isVenue
+        ? 'Parking lokala'
+        : SPOT_STATUS_LABELS[spot.status];
 
-  const statusHeading = spot.title || defaultHeading;
+  const statusHeading = isVenue
+    ? spot.venue_name || spot.title || defaultHeading
+    : spot.title || defaultHeading;
   const showStatusSubline = isAlert && spot.title && spot.title !== SPOT_STATUS_LABELS[spot.status];
+  const venueAccessNote = isVenue ? spot.access_note || spot.description : spot.description;
 
   const directionsUrl = `https://www.openstreetmap.org/directions?to=${spot.lat}%2C${spot.lng}`;
 
@@ -227,6 +269,36 @@ export const ParkingPin: React.FC<ParkingPinProps> = ({
       ? 'text-indigo-700'
       : 'text-emerald-700';
 
+  const handleUnlockSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    const expected = (spot.venue_pin ?? '').trim();
+    if (pinInput.trim() === expected) {
+      unlockVenuePin(spot.id);
+      setIsPinUnlocked(true);
+      setPinInput('');
+      setPinError(null);
+    } else {
+      setPinError('Pogrešan PIN. Pokušajte ponovo.');
+    }
+  };
+
+  const handleLockVenue = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    lockVenuePin(spot.id);
+    setIsPinUnlocked(false);
+    setPinInput('');
+    setPinError(null);
+  };
+
+  const handleSaveOffer = async (e: React.FormEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    await onUpdateVenueOffer(spot.id, offerDraft.trim() || null);
+    setIsOfferSavedMsg(true);
+    setTimeout(() => setIsOfferSavedMsg(false), 2000);
+  };
+
   return (
     <Marker
       ref={(marker) => registerMarkerRef(spot.id, marker)}
@@ -234,22 +306,26 @@ export const ParkingPin: React.FC<ParkingPinProps> = ({
       icon={icon}
       zIndexOffset={isSelected ? 1000 : zIndexOffset}
       title={
-        remaining !== null
-          ? `${statusHeading} (${formatRemainingDuration(remaining)} left)`
-          : statusHeading
+        isVenue
+          ? `${statusHeading} (${isVenueFull ? 'Popunjeno' : `${venueAvailable}/${venueCapacity} slobodno`})`
+          : remaining !== null
+            ? `${statusHeading} (${formatRemainingDuration(remaining)} left)`
+            : statusHeading
       }
       eventHandlers={{
         click: () => onSelect(spot),
         popupopen: () => {
-          setPlateNumber(readStoredPlate());
+          setIsPinUnlocked(isVenuePinUnlocked(spot.id));
+          setPinError(null);
+          setOfferDraft(spot.daily_offer ?? '');
           onSelect(spot);
         },
         popupclose: () => onPopupClose(spot.id),
       }}
     >
       <Popup
-        maxWidth={320}
-        minWidth={272}
+        maxWidth={330}
+        minWidth={280}
         autoPan={true}
         autoPanPaddingTopLeft={[16, 76]}
         autoPanPaddingBottomRight={[16, 92]}
@@ -261,31 +337,51 @@ export const ParkingPin: React.FC<ParkingPinProps> = ({
           onMouseDown={(e) => e.stopPropagation()}
           onTouchStart={(e) => e.stopPropagation()}
         >
-          <div className="flex items-center gap-2 pr-5">
-            {isFreeNow && (
-              <Clock className="h-4 w-4 text-emerald-600 shrink-0" aria-hidden="true" />
+          <div className="flex items-center justify-between gap-2 pr-5">
+            <div className="flex items-center gap-2 min-w-0">
+              {isFreeNow && (
+                <Clock className="h-4 w-4 text-emerald-600 shrink-0" aria-hidden="true" />
+              )}
+              {isAlwaysFree && (
+                <InfinityIcon className="h-4 w-4 text-blue-600 shrink-0" aria-hidden="true" />
+              )}
+              {isVenue && (
+                <Store
+                  className={`h-4 w-4 shrink-0 ${isVenueFull ? 'text-rose-600' : 'text-teal-600'}`}
+                  aria-hidden="true"
+                />
+              )}
+              {isDoNotPark && (
+                <OctagonAlert className="h-4 w-4 text-red-600 shrink-0" aria-hidden="true" />
+              )}
+              {isNoParking && (
+                <Ban className="h-4 w-4 text-orange-500 shrink-0" aria-hidden="true" />
+              )}
+              {isRoadworks && (
+                <Construction className="h-4 w-4 text-amber-500 shrink-0" aria-hidden="true" />
+              )}
+              {isPolice && (
+                <ShieldAlert className="h-4 w-4 text-indigo-600 shrink-0" aria-hidden="true" />
+              )}
+              {isTaken && (
+                <Ban className="h-4 w-4 text-rose-600 shrink-0" aria-hidden="true" />
+              )}
+              <h3 className="text-sm font-bold tracking-tight text-slate-900 truncate">
+                {statusHeading}
+              </h3>
+            </div>
+
+            {hasVenuePin && isPinUnlocked && (
+              <button
+                type="button"
+                onClick={handleLockVenue}
+                title="Zaključaj izmene za osoblje"
+                className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-slate-50 px-1.5 py-0.5 text-[10px] font-semibold text-slate-600 hover:bg-slate-100 cursor-pointer shrink-0"
+              >
+                <Lock className="h-3 w-3" aria-hidden="true" />
+                Zaključaj
+              </button>
             )}
-            {isAlwaysFree && (
-              <InfinityIcon className="h-4 w-4 text-blue-600 shrink-0" aria-hidden="true" />
-            )}
-            {isDoNotPark && (
-              <OctagonAlert className="h-4 w-4 text-red-600 shrink-0" aria-hidden="true" />
-            )}
-            {isNoParking && (
-              <Ban className="h-4 w-4 text-orange-500 shrink-0" aria-hidden="true" />
-            )}
-            {isRoadworks && (
-              <Construction className="h-4 w-4 text-amber-500 shrink-0" aria-hidden="true" />
-            )}
-            {isPolice && (
-              <ShieldAlert className="h-4 w-4 text-indigo-600 shrink-0" aria-hidden="true" />
-            )}
-            {isTaken && (
-              <Ban className="h-4 w-4 text-rose-600 shrink-0" aria-hidden="true" />
-            )}
-            <h3 className="text-sm font-bold tracking-tight text-slate-900 truncate">
-              {statusHeading}
-            </h3>
           </div>
 
           {showStatusSubline && (
@@ -294,30 +390,58 @@ export const ParkingPin: React.FC<ParkingPinProps> = ({
             </p>
           )}
 
-          {isParkingSpot && (
-            <div className="mt-1.5 flex items-center gap-2">
-              <span
-                className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[11px] font-bold ${zoneConfig.badgeClass}`}
-              >
-                {zoneConfig.label}
-              </span>
-              <span className="text-[11px] text-slate-500">{zoneConfig.maxDurationNote}</span>
+          {isVenue && (
+            <div className="mt-2 rounded-xl border border-slate-200 bg-slate-50 p-2.5">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-semibold text-slate-700">Parking lokala</span>
+                <span
+                  className={`rounded-lg px-2 py-0.5 font-mono text-xs font-bold tabular-nums ${
+                    isVenueFull
+                      ? 'bg-rose-100 text-rose-800'
+                      : 'bg-teal-100 text-teal-900'
+                  }`}
+                >
+                  {isVenueFull
+                    ? `Popunjeno (0/${venueCapacity})`
+                    : `${venueAvailable}/${venueCapacity} slobodno`}
+                </span>
+              </div>
+              <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-slate-200">
+                <div
+                  className={`h-full transition-all duration-200 ${
+                    isVenueFull ? 'bg-rose-600' : 'bg-teal-600'
+                  }`}
+                  style={{ width: `${venueFillPercent}%` }}
+                />
+              </div>
             </div>
           )}
 
-          <div className="mt-1.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs text-slate-500">
-            <span>Updated {updatedAgo}</span>
+          {hasDailyOffer && (
+            <div className="mt-2 flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-950">
+              <Tag className="h-3.5 w-3.5 text-amber-600 shrink-0 mt-0.5" aria-hidden="true" />
+              <div className="min-w-0">
+                <span className="block text-[10px] font-bold uppercase tracking-wider text-amber-700">
+                  Dnevna ponuda
+                </span>
+                <span className="font-semibold leading-snug break-words">{spot.daily_offer}</span>
+              </div>
+            </div>
+          )}
+
+          <div className="mt-2 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs text-slate-500">
+            <span className="font-medium text-slate-600">{updatedAgoLabel}</span>
             {remaining !== null && (
               <>
                 <span aria-hidden="true">·</span>
                 <span className={`font-mono font-semibold tabular-nums ${remainingTextClass}`}>
-                  {formatRemainingDuration(remaining)} left
+                  {formatRemainingDuration(remaining)} preostalo
                 </span>
               </>
             )}
             <span aria-hidden="true">·</span>
             <span className="tabular-nums">
-              {spot.confirmations} {spot.confirmations === 1 ? 'confirmation' : 'confirmations'}
+              {confirmationsCount} {confirmationsCount === 1 ? 'potvrda' : 'potvrde'}
             </span>
             {distanceMeters !== null && (
               <>
@@ -327,45 +451,17 @@ export const ParkingPin: React.FC<ParkingPinProps> = ({
             )}
           </div>
 
-          {spot.description ? (
-            <p className="mt-2.5 rounded-xl border border-slate-100 bg-slate-50 px-3 py-2 text-xs leading-relaxed text-slate-800">
-              {spot.description}
+          {venueAccessNote ? (
+            <p className="mt-2 rounded-xl border border-slate-100 bg-slate-50 px-3 py-2 text-xs leading-relaxed text-slate-800">
+              {venueAccessNote}
             </p>
           ) : (
-            <p className="mt-2 text-[11px] text-slate-400">
-              No additional driver notes provided.
+            <p className="mt-1.5 text-[11px] text-slate-400">
+              {isVenue ? 'Nema dodatne napomene za prilaz.' : 'Nema dodatnih napomena vozača.'}
             </p>
           )}
 
-          {isParkingSpot && zoneConfig.smsNumber && smsHref && (
-            <div className="mt-2.5 rounded-xl border border-slate-200 bg-slate-50/80 p-2.5 space-y-2">
-              <div className="flex items-center gap-2">
-                <label htmlFor={`plate-${spot.id}`} className="sr-only">
-                  Registarska oznaka
-                </label>
-                <input
-                  id={`plate-${spot.id}`}
-                  type="text"
-                  maxLength={16}
-                  value={plateNumber}
-                  onChange={(e) => handlePlateChange(e.target.value)}
-                  onClick={(e) => e.stopPropagation()}
-                  placeholder="Tablice (npr. ŠA123AB)"
-                  className="w-full min-h-[34px] rounded-lg border border-slate-200 bg-white px-2.5 py-1 font-mono text-xs font-semibold uppercase text-slate-900 placeholder:normal-case placeholder:font-sans placeholder:font-normal placeholder:text-slate-400 focus:border-slate-900 focus:outline-none"
-                />
-              </div>
-              <a
-                href={smsHref}
-                onClick={(e) => e.stopPropagation()}
-                className="flex min-h-[38px] w-full items-center justify-center gap-1.5 rounded-lg bg-slate-900 px-3 py-2 text-xs font-bold text-white transition-colors hover:bg-slate-800"
-              >
-                <MessageSquareText className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                Plati SMS-om ({zoneConfig.smsNumber})
-              </a>
-            </div>
-          )}
-
-          <div className="mt-2.5 flex items-center justify-between text-[11px] text-slate-500">
+          <div className="mt-2 flex items-center justify-between text-[11px] text-slate-500">
             <span className="font-mono tabular-nums">
               {spot.lat.toFixed(5)}, {spot.lng.toFixed(5)}
             </span>
@@ -377,7 +473,7 @@ export const ParkingPin: React.FC<ParkingPinProps> = ({
                 className="inline-flex items-center gap-1 font-semibold text-blue-600 hover:text-blue-700"
               >
                 <Navigation className="h-3 w-3" aria-hidden="true" />
-                Directions
+                Navigacija
               </a>
             )}
           </div>
@@ -385,39 +481,195 @@ export const ParkingPin: React.FC<ParkingPinProps> = ({
           {isSelected && actionError && (
             <div
               role="alert"
-              className="mt-2.5 rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-2 text-[11px] font-medium text-rose-800"
+              className="mt-2 rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-2 text-[11px] font-medium text-rose-800"
             >
               {actionError}
             </div>
           )}
 
-          <div className="mt-3 grid grid-cols-2 gap-2">
-            <button
-              type="button"
-              disabled={isUpdating}
-              onClick={(e) => {
-                e.stopPropagation();
-                void onConfirmFree(spot.id);
-              }}
-              className={`flex min-h-[42px] items-center justify-center gap-1.5 rounded-xl px-2.5 py-2 text-xs font-bold shadow-xs transition-colors active:scale-[0.98] disabled:opacity-60 cursor-pointer whitespace-nowrap ${confirmBtnClass}`}
-            >
-              <CheckCircle2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-              {isAlert ? 'Confirm still active' : 'Confirm Free'}
-            </button>
+          {/* Venue controls (Unlocked / no PIN) */}
+          {canEditVenue ? (
+            <div className="mt-3 space-y-2.5">
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  disabled={isUpdating || venueAvailable <= 0}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    void onUpdateVenueAvailability(spot.id, venueAvailable - 1);
+                  }}
+                  className="flex min-h-[40px] items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white px-2.5 py-2 text-xs font-bold text-slate-800 transition-colors hover:bg-slate-50 active:scale-[0.98] disabled:opacity-45 cursor-pointer whitespace-nowrap"
+                >
+                  <Minus className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                  -1 slobodno
+                </button>
 
-            <button
-              type="button"
-              disabled={isUpdating || isTaken}
-              onClick={(e) => {
-                e.stopPropagation();
-                void onMarkTaken(spot.id);
-              }}
-              className="flex min-h-[42px] items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white px-2.5 py-2 text-xs font-bold text-slate-800 transition-colors hover:bg-rose-50 hover:border-rose-200 hover:text-rose-700 active:scale-[0.98] disabled:opacity-50 cursor-pointer whitespace-nowrap"
-            >
-              <Ban className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-              {isAlert ? 'Remove / Resolved' : isTaken ? 'Taken' : 'Mark Taken'}
-            </button>
-          </div>
+                <button
+                  type="button"
+                  disabled={isUpdating || venueAvailable >= venueCapacity}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    void onUpdateVenueAvailability(spot.id, venueAvailable + 1);
+                  }}
+                  className="flex min-h-[40px] items-center justify-center gap-1.5 rounded-xl bg-teal-600 px-2.5 py-2 text-xs font-bold text-white shadow-xs transition-colors hover:bg-teal-700 active:scale-[0.98] disabled:opacity-45 cursor-pointer whitespace-nowrap"
+                >
+                  <Plus className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                  +1 slobodno
+                </button>
+
+                <button
+                  type="button"
+                  disabled={isUpdating || venueAvailable === 0}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    void onUpdateVenueAvailability(spot.id, 0);
+                  }}
+                  className="flex min-h-[38px] items-center justify-center gap-1.5 rounded-xl border border-rose-200 bg-rose-50 px-2.5 py-2 text-xs font-bold text-rose-800 transition-colors hover:bg-rose-100 active:scale-[0.98] disabled:opacity-45 cursor-pointer whitespace-nowrap"
+                >
+                  Popunjeno (0)
+                </button>
+
+                <button
+                  type="button"
+                  disabled={isUpdating || venueAvailable >= venueCapacity}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    void onUpdateVenueAvailability(spot.id, venueCapacity);
+                  }}
+                  className="flex min-h-[38px] items-center justify-center gap-1.5 rounded-xl border border-teal-200 bg-teal-50 px-2.5 py-2 text-xs font-bold text-teal-900 transition-colors hover:bg-teal-100 active:scale-[0.98] disabled:opacity-45 cursor-pointer whitespace-nowrap"
+                >
+                  Sva slobodna
+                </button>
+              </div>
+
+              <form
+                onSubmit={handleSaveOffer}
+                onClick={(e) => e.stopPropagation()}
+                className="rounded-xl border border-slate-200 bg-slate-50 p-2 space-y-1.5"
+              >
+                <label
+                  htmlFor={`offer-${spot.id}`}
+                  className="flex items-center justify-between text-[11px] font-semibold text-slate-700"
+                >
+                  <span className="inline-flex items-center gap-1">
+                    <Tag className="h-3 w-3 text-amber-600" aria-hidden="true" />
+                    Izmeni dnevnu ponudu
+                  </span>
+                  {isOfferSavedMsg && (
+                    <span className="text-[10px] font-bold text-teal-700">Sačuvano</span>
+                  )}
+                </label>
+                <div className="flex items-center gap-1.5">
+                  <input
+                    id={`offer-${spot.id}`}
+                    type="text"
+                    maxLength={140}
+                    value={offerDraft}
+                    onChange={(e) => setOfferDraft(e.target.value)}
+                    placeholder="npr. Besplatna kafa uz ručak"
+                    className="w-full min-h-[34px] rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs text-slate-900 placeholder:text-slate-400 focus:border-teal-600 focus:outline-none"
+                  />
+                  <button
+                    type="submit"
+                    disabled={isUpdating}
+                    className="min-h-[34px] shrink-0 rounded-lg bg-slate-900 px-2.5 py-1 text-[11px] font-bold text-white hover:bg-slate-800 disabled:opacity-50 cursor-pointer"
+                  >
+                    Sačuvaj
+                  </button>
+                </div>
+              </form>
+            </div>
+          ) : (
+            /* Public spot OR PIN-locked guest view of a venue */
+            <div className="mt-3 space-y-2.5">
+              {cooldownMins > 0 && (
+                <p className="rounded-lg bg-slate-100 px-2.5 py-1.5 text-[11px] font-medium text-slate-600">
+                  Nedavno ste proverili ovu lokaciju (pauza {cooldownMins} min).
+                </p>
+              )}
+
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  disabled={isUpdating || cooldownMins > 0}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    void onConfirmFree(spot.id);
+                  }}
+                  className={`flex min-h-[42px] items-center justify-center gap-1.5 rounded-xl px-2.5 py-2 text-xs font-bold shadow-xs transition-colors active:scale-[0.98] disabled:opacity-50 cursor-pointer whitespace-nowrap ${
+                    isVenue
+                      ? 'bg-teal-600 hover:bg-teal-700 text-white'
+                      : confirmBtnClass
+                  }`}
+                >
+                  <CheckCircle2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                  Potvrdi tačnost
+                </button>
+
+                <button
+                  type="button"
+                  disabled={isUpdating || cooldownMins > 0 || (isVenue ? isVenueFull : isTaken)}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    void onMarkTaken(spot.id);
+                  }}
+                  className="flex min-h-[42px] items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white px-2.5 py-2 text-xs font-bold text-slate-800 transition-colors hover:bg-rose-50 hover:border-rose-200 hover:text-rose-700 active:scale-[0.98] disabled:opacity-50 cursor-pointer whitespace-nowrap"
+                >
+                  <Ban className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                  {isAlert
+                    ? 'Ukloni / Rešeno'
+                    : isVenue
+                      ? isVenueFull
+                        ? 'Popunjeno'
+                        : 'Prijavi zauzeto'
+                      : isTaken
+                        ? 'Zauzeto'
+                        : 'Prijavi zauzeto'}
+                </button>
+              </div>
+
+              {isVenue && hasVenuePin && (
+                <form
+                  onSubmit={handleUnlockSubmit}
+                  onClick={(e) => e.stopPropagation()}
+                  className="rounded-xl border border-slate-200 bg-slate-50 p-2.5 space-y-1.5"
+                >
+                  <div className="flex items-center gap-1.5 text-[11px] font-semibold text-slate-700">
+                    <KeyRound className="h-3.5 w-3.5 text-teal-700 shrink-0" aria-hidden="true" />
+                    <span>Osoblje lokala · Unesite 4-cifreni PIN za izmenu</span>
+                  </div>
+                  <div className="flex items-center gap-1.5">
+                    <input
+                      type="password"
+                      inputMode="numeric"
+                      maxLength={4}
+                      value={pinInput}
+                      onChange={(e) => {
+                        setPinInput(e.target.value.replace(/\D/g, '').slice(0, 4));
+                        if (pinError) setPinError(null);
+                      }}
+                      placeholder="PIN (4 cifre)"
+                      aria-label="4-cifreni PIN lokala"
+                      className="w-full min-h-[36px] rounded-lg border border-slate-200 bg-white px-2.5 py-1 font-mono text-xs tracking-widest text-slate-900 placeholder:tracking-normal placeholder:font-sans placeholder:text-slate-400 focus:border-teal-600 focus:outline-none"
+                    />
+                    <button
+                      type="submit"
+                      disabled={pinInput.length !== 4}
+                      className="inline-flex min-h-[36px] shrink-0 items-center gap-1 rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-bold text-white hover:bg-slate-800 disabled:opacity-45 cursor-pointer"
+                    >
+                      <Unlock className="h-3 w-3" aria-hidden="true" />
+                      Otključaj
+                    </button>
+                  </div>
+                  {pinError && (
+                    <p role="alert" className="text-[11px] font-medium text-rose-700">
+                      {pinError}
+                    </p>
+                  )}
+                </form>
+              )}
+            </div>
+          )}
         </div>
       </Popup>
     </Marker>
@@ -452,6 +704,46 @@ export const UserLocationBeacon: React.FC<UserLocationBeaconProps> = ({ position
       interactive={false}
       zIndexOffset={500}
       title="Your current location"
+    />
+  );
+};
+
+interface SavedCarPinProps {
+  position: { lat: number; lng: number };
+  onSelect: () => void;
+}
+
+export const SavedCarPin: React.FC<SavedCarPinProps> = ({ position, onSelect }) => {
+  const icon = useMemo(
+    () =>
+      L.divIcon({
+        className: 'curbfree-div-icon',
+        html: `
+          <div style="position:relative;transform:translate(-50%,-100%);width:max-content;">
+            <div style="display:flex;flex-direction:column;align-items:center;cursor:pointer;user-select:none;">
+              <div style="display:flex;align-items:center;gap:5px;border-radius:12px;border:2px solid #fbbf24;background:#0f172a;padding:5px 9px;color:#ffffff;box-shadow:0 6px 16px rgba(15,23,42,0.36);white-space:nowrap;">
+                ${CAR_SVG}
+                <span style="font-size:11px;font-weight:800;line-height:1;letter-spacing:0.01em;">MOJ AUTO</span>
+              </div>
+              <div style="width:8px;height:8px;background:#0f172a;border-right:2px solid #fbbf24;border-bottom:2px solid #fbbf24;transform:rotate(45deg);margin-top:-5px;"></div>
+            </div>
+          </div>
+        `,
+        iconSize: [0, 0],
+        iconAnchor: [0, 0],
+      }),
+    []
+  );
+
+  return (
+    <Marker
+      position={[position.lat, position.lng]}
+      icon={icon}
+      zIndexOffset={1100}
+      title="Moj parkirani auto"
+      eventHandlers={{
+        click: () => onSelect(),
+      }}
     />
   );
 };

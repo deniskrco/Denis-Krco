@@ -35,7 +35,8 @@ function isPointInPolygon(point: Position, polygon: Polygon): boolean {
 const PRIORITY: Record<Exclude<ParkingZoneId, 'free'>, number> = {
   red: 1,
   yellow: 2,
-  green: 3,
+  blue: 3,
+  green: 4,
 };
 
 export function detectSabacParkingZone(lat: number, lng: number): ParkingZoneId {
