@@ -2,26 +2,64 @@ export const MY_PLATES_STORAGE_KEY = 'parkingsabac_my_plates';
 export const MAX_SAVED_PLATES = 3;
 export const PLATES_CHANGED_EVENT = 'parkingsabac:plates-changed';
 
+const SERBIAN_CYRILLIC_TO_LATIN: Record<string, string> = {
+  А: 'A',
+  Б: 'B',
+  В: 'V',
+  Г: 'G',
+  Д: 'D',
+  Ђ: 'DJ',
+  Е: 'E',
+  Ж: 'Z',
+  З: 'Z',
+  И: 'I',
+  Ј: 'J',
+  К: 'K',
+  Л: 'L',
+  Љ: 'LJ',
+  М: 'M',
+  Н: 'N',
+  Њ: 'NJ',
+  О: 'O',
+  П: 'P',
+  Р: 'R',
+  С: 'S',
+  Т: 'T',
+  Ћ: 'C',
+  У: 'U',
+  Ф: 'F',
+  Х: 'H',
+  Ц: 'C',
+  Ч: 'C',
+  Џ: 'DZ',
+  Ш: 'S',
+};
+
 /**
- * Normalizes a license plate string so Serbian diacritics, spaces, hyphens,
- * and casing differences all produce the exact same uppercase ASCII string.
- * Example: "ŠA-123-AB", "sa 123 ab", and "SA123AB" -> "SA123AB".
+ * Normalizes a license plate string so Serbian Cyrillic/Latin characters,
+ * diacritics, spaces, dashes, dots, slashes, and casing differences all produce
+ * the exact same uppercase ASCII alphanumeric string.
+ * Example: "ŠA-123-AB", "ŠA 123 AB", "ША-123-АБ", and "ŠA123AB" -> "SA123AB".
  */
 export function normalizePlate(input: string): string {
   if (!input) return '';
 
-  const replaced = input
-    .trim()
-    .replace(/[Đđ]/g, 'DJ')
-    .replace(/[Šš]/g, 'S')
-    .replace(/[Čč]/g, 'C')
-    .replace(/[Ćć]/g, 'C')
-    .replace(/[Žž]/g, 'Z')
-    .toUpperCase()
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '');
+  const upper = input.trim().normalize('NFC').toUpperCase();
 
-  return replaced.replace(/[^A-Z0-9]/g, '');
+  let transliterated = '';
+  for (const ch of upper) {
+    transliterated += SERBIAN_CYRILLIC_TO_LATIN[ch] ?? ch;
+  }
+
+  return transliterated
+    .replace(/Đ/g, 'DJ')
+    .replace(/Š/g, 'S')
+    .replace(/Č/g, 'C')
+    .replace(/Ć/g, 'C')
+    .replace(/Ž/g, 'Z')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^A-Z0-9]/g, '');
 }
 
 async function sha256Hex(rawInput: string): Promise<string> {

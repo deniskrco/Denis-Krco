@@ -78,6 +78,7 @@ export const SosPlateModal: React.FC<SosPlateModalProps> = ({ isOpen, onClose, o
   const [myPlateError, setMyPlateError] = useState<string | null>(null);
 
   const normalizedTargetPlate = normalizePlate(plateInput);
+  const normalizedMyPlate = normalizePlate(myPlateInput);
 
   // Sync saved plates & hashes locally
   useEffect(() => {
@@ -486,6 +487,9 @@ export const SosPlateModal: React.FC<SosPlateModalProps> = ({ isOpen, onClose, o
                       className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 font-mono text-sm font-bold uppercase tracking-wider text-slate-900 placeholder:font-sans placeholder:font-normal placeholder:normal-case placeholder:tracking-normal placeholder:text-slate-400 focus:border-rose-500 focus:outline-none focus:ring-2 focus:ring-rose-500/20"
                     />
                   </div>
+                  <p className="mt-1.5 text-[11px] leading-snug text-slate-500">
+                    {t.sos.sendTab.formatHint}
+                  </p>
                   {normalizedTargetPlate && (
                     <p className="mt-1 text-[11px] font-medium text-slate-500">
                       {t.sos.sendTab.normalizedPreview}{' '}
@@ -831,6 +835,15 @@ export const SosPlateModal: React.FC<SosPlateModalProps> = ({ isOpen, onClose, o
                     {t.sos.myPlatesTab.addBtn}
                   </button>
                 </div>
+                <p className="text-[11px] leading-snug text-slate-500">
+                  {t.sos.myPlatesTab.formatHint}
+                </p>
+                {normalizedMyPlate && (
+                  <p className="text-[11px] font-medium text-slate-500">
+                    {t.sos.sendTab.normalizedPreview}{' '}
+                    <span className="font-mono font-bold text-slate-800">{normalizedMyPlate}</span>
+                  </p>
+                )}
                 {savedPlates.length >= MAX_SAVED_PLATES && (
                   <p className="text-[11px] font-medium text-amber-700">
                     {t.sos.myPlatesTab.limitReached(MAX_SAVED_PLATES)}

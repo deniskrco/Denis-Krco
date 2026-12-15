@@ -20,7 +20,9 @@ import {
   ChevronRight,
   Navigation,
   OctagonAlert,
+  Plus,
   ShieldAlert,
+  ShieldCheck,
   Siren,
   Store,
   Tag,
@@ -30,6 +32,16 @@ import {
 import { getSpotExpiresAtIso } from '../hooks/useParkingSpots';
 import { useLanguage } from '../i18n/LanguageContext';
 import { getFriendlyErrorMessage } from '../utils/networkError';
+import {
+  getSavedPlates,
+  hashPlate,
+  MAX_SAVED_PLATES,
+  MY_PLATES_STORAGE_KEY,
+  normalizePlate,
+  PLATES_CHANGED_EVENT,
+  removePlate,
+  savePlate,
+} from '../utils/plateHash';
 import {
   isAlertStatus,
   type CreateSpotPayload,
@@ -125,6 +137,11 @@ export const ParkingMapView: React.FC<ParkingMapViewProps> = ({
   const [savedCar, setSavedCar] = useState<SavedCarLocation | null>(() => readSavedCar());
   const [isCarCardOpen, setIsCarCardOpen] = useState<boolean>(() => Boolean(readSavedCar()));
   const [isSavingCar, setIsSavingCar] = useState(false);
+
+  const [savedPlates, setSavedPlates] = useState<string[]>(() => getSavedPlates());
+  const [carPlateInput, setCarPlateInput] = useState('');
+  const [carPlateError, setCarPlateError] = useState<string | null>(null);
+  const [isAddingCarPlate, setIsAddingCarPlate] = useState(false);
 
   const [filterMode, setFilterMode] = useState<SpotFilterMode>('all');
   const [selectedSpotId, setSelectedSpotId] = useState<string | null>(null);
@@ -251,6 +268,62 @@ export const ParkingMapView: React.FC<ParkingMapViewProps> = ({
     setIsCarCardOpen(false);
     showToast(tRef.current.map.car.removedToast);
   }, [showToast]);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const syncPlates = () => {
+      setSavedPlates(getSavedPlates());
+    };
+    const handleStorage = (e: StorageEvent) => {
+      if (e.key === MY_PLATES_STORAGE_KEY || e.key === null) {
+        syncPlates();
+      }
+    };
+    window.addEventListener(PLATES_CHANGED_EVENT, syncPlates);
+    window.addEventListener('storage', handleStorage);
+    return () => {
+      window.removeEventListener(PLATES_CHANGED_EVENT, syncPlates);
+      window.removeEventListener('storage', handleStorage);
+    };
+  }, []);
+
+  const normalizedCarPlate = normalizePlate(carPlateInput);
+
+  const handleSaveCarPlate = useCallback(
+    (e: React.FormEvent) => {
+      e.preventDefault();
+      setCarPlateError(null);
+
+      if (savedPlates.length >= MAX_SAVED_PLATES) {
+        setCarPlateError(tRef.current.sos.myPlatesTab.limitReached(MAX_SAVED_PLATES));
+        return;
+      }
+
+      const normalized = normalizePlate(carPlateInput);
+      if (normalized.length < 3) {
+        setCarPlateError(tRef.current.sos.myPlatesTab.invalidPlate);
+        return;
+      }
+
+      if (savedPlates.includes(normalized)) {
+        setCarPlateError(tRef.current.sos.myPlatesTab.duplicatePlate);
+        return;
+      }
+
+      const next = savePlate(normalized);
+      setSavedPlates(next);
+      setCarPlateInput('');
+      setIsAddingCarPlate(false);
+      void hashPlate(normalized).catch(() => {});
+      showToast(tRef.current.map.car.plateSavedToast(normalized));
+    },
+    [carPlateInput, savedPlates, showToast]
+  );
+
+  const handleRemoveCarPlate = useCallback((plate: string) => {
+    setCarPlateError(null);
+    setSavedPlates(removePlate(plate));
+  }, []);
 
   const handleMapTap = useCallback((coords: { lat: number; lng: number }) => {
     mapRef.current?.closePopup();
@@ -1192,6 +1265,117 @@ export const ParkingMapView: React.FC<ParkingMapViewProps> = ({
                 </button>
               </div>
 
+              {/* SOS License Plate (Zero-Knowledge localStorage) */}
+              <div className="mt-3 rounded-xl border border-slate-200 bg-slate-50/90 p-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-1.5 min-w-0">
+                    <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-emerald-600" aria-hidden="true" />
+                    <label
+                      htmlFor="saved-car-sos-plate"
+                      className="text-[11px] font-bold text-slate-800 truncate"
+                    >
+                      {t.map.car.plateLabel}
+                    </label>
+                  </div>
+
+                  {savedPlates.length > 0 &&
+                    savedPlates.length < MAX_SAVED_PLATES &&
+                    !isAddingCarPlate && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setCarPlateError(null);
+                          setIsAddingCarPlate(true);
+                        }}
+                        className="inline-flex items-center gap-1 rounded-lg px-1.5 py-0.5 text-[11px] font-bold text-blue-700 hover:bg-blue-50 cursor-pointer shrink-0"
+                      >
+                        <Plus className="h-3 w-3" aria-hidden="true" />
+                        {t.map.car.addAnotherPlateBtn}
+                      </button>
+                    )}
+                </div>
+
+                {savedPlates.length > 0 && (
+                  <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                    {savedPlates.map((plate) => (
+                      <span
+                        key={plate}
+                        className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-200 bg-white px-2 py-1 text-[11px] font-bold text-slate-900 shadow-2xs"
+                      >
+                        <span className="font-mono tracking-wider">{plate}</span>
+                        <span className="text-[10px] font-semibold text-emerald-700">
+                          · {t.map.car.sosActiveBadge}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => handleRemoveCarPlate(plate)}
+                          aria-label={t.map.car.removePlateAria(plate)}
+                          className="ml-0.5 flex h-4 w-4 items-center justify-center rounded-full text-slate-400 hover:bg-rose-50 hover:text-rose-600 cursor-pointer"
+                        >
+                          <X className="h-3 w-3" />
+                        </button>
+                      </span>
+                    ))}
+                  </div>
+                )}
+
+                {(savedPlates.length === 0 || isAddingCarPlate) && (
+                  <form onSubmit={handleSaveCarPlate} className="mt-2 space-y-1.5">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <input
+                        id="saved-car-sos-plate"
+                        type="text"
+                        value={carPlateInput}
+                        onChange={(e) => {
+                          setCarPlateInput(e.target.value);
+                          if (carPlateError) setCarPlateError(null);
+                        }}
+                        placeholder={t.map.car.platePlaceholder}
+                        maxLength={20}
+                        autoComplete="off"
+                        className="min-w-[130px] flex-1 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 font-mono text-xs font-bold uppercase tracking-wider text-slate-900 placeholder:font-sans placeholder:font-normal placeholder:normal-case placeholder:tracking-normal placeholder:text-slate-400 focus:border-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/10"
+                      />
+                      <button
+                        type="submit"
+                        className="inline-flex min-h-[34px] shrink-0 items-center justify-center rounded-lg bg-slate-900 px-2.5 py-1.5 text-[11px] font-bold text-white transition-colors hover:bg-slate-800 cursor-pointer whitespace-nowrap"
+                      >
+                        {t.map.car.savePlateBtn}
+                      </button>
+                      {savedPlates.length > 0 && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setIsAddingCarPlate(false);
+                            setCarPlateInput('');
+                            setCarPlateError(null);
+                          }}
+                          className="inline-flex min-h-[34px] shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-[11px] font-semibold text-slate-600 hover:bg-slate-100 cursor-pointer whitespace-nowrap"
+                        >
+                          {t.map.car.cancelAddPlateBtn}
+                        </button>
+                      )}
+                    </div>
+
+                    {normalizedCarPlate && (
+                      <p className="text-[10px] font-medium text-slate-500">
+                        {t.sos.sendTab.normalizedPreview}{' '}
+                        <span className="font-mono font-bold text-slate-800">
+                          {normalizedCarPlate}
+                        </span>
+                      </p>
+                    )}
+
+                    {carPlateError && (
+                      <p className="text-[11px] font-semibold text-rose-700">{carPlateError}</p>
+                    )}
+
+                    <p className="text-[10px] leading-snug text-slate-500">
+                      {t.map.car.plateHelper}
+                    </p>
+                  </form>
+                )}
+              </div>
+
               <div className="mt-3 flex items-center gap-2">
                 {savedCarWalkingUrl && (
                   <a
@@ -1226,7 +1410,7 @@ export const ParkingMapView: React.FC<ParkingMapViewProps> = ({
             draftPin
               ? 'bottom-[340px] sm:bottom-6 sm:right-[452px]'
               : savedCar && isCarCardOpen
-                ? 'bottom-56 lg:bottom-8'
+                ? 'bottom-[360px] sm:bottom-24 lg:bottom-8'
                 : 'bottom-24 lg:bottom-8'
           }`}
         >

@@ -835,6 +835,9 @@ export const SosAlertListener: React.FC = () => {
                     autoComplete="off"
                     className="w-full rounded-xl border border-slate-600 bg-slate-950 px-3 py-2 font-mono text-xs font-bold uppercase tracking-wider text-white placeholder:font-sans placeholder:font-normal placeholder:normal-case placeholder:tracking-normal placeholder:text-slate-500 focus:border-rose-400 focus:outline-none"
                   />
+                  <p className="text-[10px] leading-snug text-slate-400">
+                    {t.sos.myPlatesTab.formatHint}
+                  </p>
 
                   {globalToast.claimError && (
                     <p className="text-[11px] font-semibold text-rose-300">

@@ -116,6 +116,15 @@ export interface TranslationDictionary {
       removeBtn: string;
       savedToast: string;
       removedToast: string;
+      plateLabel: string;
+      platePlaceholder: string;
+      savePlateBtn: string;
+      plateHelper: string;
+      sosActiveBadge: string;
+      addAnotherPlateBtn: string;
+      cancelAddPlateBtn: string;
+      plateSavedToast: (plate: string) => string;
+      removePlateAria: (plate: string) => string;
     };
     toasts: {
       created: Record<SpotStatus, string>;
@@ -349,6 +358,7 @@ export interface TranslationDictionary {
       privacyNote: string;
       plateLabel: string;
       platePlaceholder: string;
+      formatHint: string;
       normalizedPreview: string;
       locationLabel: string;
       locationPlaceholder: string;
@@ -373,6 +383,7 @@ export interface TranslationDictionary {
       privacyBadge: string;
       addLabel: string;
       addPlaceholder: string;
+      formatHint: string;
       addBtn: string;
       limitReached: (max: number) => string;
       savedCount: (count: number, max: number) => string;
@@ -622,6 +633,16 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
         removeBtn: 'Ukloni',
         savedToast: 'Lokacija vašeg auta je sačuvana.',
         removedToast: 'Sačuvana lokacija auta je uklonjena.',
+        plateLabel: 'Broj tablica (za SOS)',
+        platePlaceholder: 'npr. ŠA-123-AB',
+        savePlateBtn: 'Sačuvaj tablicu za SOS',
+        plateHelper:
+          'Ako te neko blokira, dobićeš SOS upozorenje. Tablica ostaje isključivo u tvom telefonu (SHA-256).',
+        sosActiveBadge: 'SOS aktivan',
+        addAnotherPlateBtn: 'Dodaj tablicu',
+        cancelAddPlateBtn: 'Otkaži',
+        plateSavedToast: (plate) => `Tablica ${plate} je sačuvana za SOS upozorenja.`,
+        removePlateAria: (plate) => `Ukloni tablicu ${plate} iz SOS zaštite`,
       },
       toasts: {
         created: {
@@ -891,6 +912,7 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
           'Tablica se pretvara u SHA-256 šifru direktno na tvom uređaju i nikada se ne šalje u bazu.',
         plateLabel: 'Tablica vozila koje te blokira',
         platePlaceholder: 'npr. ŠA-123-AB',
+        formatHint: 'Crtice i razmaci nisu bitni — ŠA-123-AB, ŠA 123 AB i ŠA123AB rade isto.',
         normalizedPreview: 'Format za pretragu:',
         locationLabel: 'Kratka lokacija (opcionalno)',
         locationPlaceholder: 'npr. Kod pijace / ulaz u dvorište',
@@ -920,6 +942,7 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
           'Tvoja tablica ostaje isključivo u memoriji tvog telefona i nikada se ne šalje na server.',
         addLabel: 'Dodaj svoju tablicu za SOS zaštitu',
         addPlaceholder: 'npr. ŠA-123-AB',
+        formatHint: 'Crtice i razmaci nisu bitni — ŠA-123-AB i ŠA123AB rade isto.',
         addBtn: 'Sačuvaj',
         limitReached: (max) => `Dostignut maksimum od ${max} sačuvane tablice.`,
         savedCount: (count, max) => `Sačuvano tablica: ${count}/${max}`,
@@ -1219,6 +1242,16 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
         removeBtn: 'Remove',
         savedToast: 'Your car location has been saved.',
         removedToast: 'Saved car location removed.',
+        plateLabel: 'License plate (for SOS)',
+        platePlaceholder: 'e.g., ŠA-123-AB',
+        savePlateBtn: 'Save plate for SOS',
+        plateHelper:
+          'Receive SOS alerts if someone blocks you. Your plate stays strictly on your phone (SHA-256).',
+        sosActiveBadge: 'SOS active',
+        addAnotherPlateBtn: 'Add plate',
+        cancelAddPlateBtn: 'Cancel',
+        plateSavedToast: (plate) => `Plate ${plate} saved for SOS alerts.`,
+        removePlateAria: (plate) => `Remove plate ${plate} from SOS watch`,
       },
       toasts: {
         created: {
@@ -1489,6 +1522,8 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
           'The plate is hashed with SHA-256 on your device and the raw plate is never stored on the server.',
         plateLabel: 'Blocking car license plate',
         platePlaceholder: 'e.g., ŠA-123-AB',
+        formatHint:
+          "Dashes and spaces don't matter — ŠA-123-AB, ŠA 123 AB, and ŠA123AB work the same.",
         normalizedPreview: 'Match format:',
         locationLabel: 'Short location hint (optional)',
         locationPlaceholder: 'e.g., Near market / driveway entrance',
@@ -1518,6 +1553,7 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
           'Your license plate stays strictly in your device storage and is never sent to the server.',
         addLabel: 'Add your plate for SOS watch',
         addPlaceholder: 'e.g., ŠA-123-AB',
+        formatHint: "Dashes and spaces don't matter — ŠA-123-AB and ŠA123AB work the same.",
         addBtn: 'Save',
         limitReached: (max) => `Maximum of ${max} saved plates reached.`,
         savedCount: (count, max) => `Saved plates: ${count}/${max}`,
