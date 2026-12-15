@@ -13,16 +13,23 @@ import {
   PLATES_CHANGED_EVENT,
 } from '../utils/plateHash';
 import { getFriendlyErrorMessage } from '../utils/networkError';
-import { showBrowserNotification } from '../utils/browserNotifications';
+import { showBrowserNotificationDetailed } from '../utils/browserNotifications';
+import {
+  addSosDiagnosticLog,
+  type RealtimeChannelState,
+  updateSosDiagnosticsStatus,
+} from '../utils/sosDiagnostics';
 import {
   broadcastSosDeleted,
   fetchActiveSosAlerts,
   fetchPublicSosAlertById,
+  getSentSosRecords,
   mapSosRow,
   respondToSosAlert,
   SOS_DELETED_EVENT,
   SOS_LOCAL_CHANNEL_NAME,
   SOS_LOCAL_EVENT,
+  SOS_REALTIME_BROADCAST_CHANNEL,
 } from '../utils/sosAlerts';
 
 interface MatchedSosAlert {
@@ -40,7 +47,23 @@ interface GlobalSosToastState {
   remainingMs: number;
 }
 
+type SosEventSource = 'pg_changes' | 'broadcast' | 'poll' | 'local';
+
 const GLOBAL_TOAST_DURATION_MS = 5000;
+const SOS_POLL_INTERVAL_MS = 10000;
+const FRESH_POLL_WINDOW_MS = 10 * 60 * 1000;
+
+function mapRealtimeStatus(status: string): RealtimeChannelState {
+  if (
+    status === 'SUBSCRIBED' ||
+    status === 'CHANNEL_ERROR' ||
+    status === 'TIMED_OUT' ||
+    status === 'CLOSED'
+  ) {
+    return status;
+  }
+  return 'connecting';
+}
 
 function playSosChime(): void {
   if (typeof window === 'undefined') return;
@@ -96,106 +119,34 @@ export const SosAlertListener: React.FC = () => {
   const [globalToast, setGlobalToast] = useState<GlobalSosToastState | null>(null);
 
   const hashToPlateRef = useRef<Map<string, string>>(new Map());
+  const hashMapPromiseRef = useRef<Promise<Map<string, string>>>(Promise.resolve(new Map()));
+  const knownAlertIdsRef = useRef<Set<string>>(new Set());
+  const hasPollInitializedRef = useRef(false);
   const chimedIdsRef = useRef<Set<string>>(new Set());
   const toastedIdsRef = useRef<Set<string>>(new Set());
   const notifiedSosIdsRef = useRef<Set<string>>(new Set());
 
-  const rebuildHashMap = useCallback(async (plates: string[]) => {
-    const map = new Map<string, string>();
-    for (const plate of plates) {
-      try {
-        const digest = await hashPlate(plate);
-        map.set(digest, plate);
-      } catch {
-        // Ignore Web Crypto issues
+  const rebuildHashMap = useCallback((plates: string[]): Promise<Map<string, string>> => {
+    const task = (async () => {
+      const map = new Map<string, string>();
+      for (const plate of plates) {
+        try {
+          const digest = await hashPlate(plate);
+          map.set(digest, plate);
+        } catch {
+          // Ignore Web Crypto issues
+        }
       }
-    }
-    hashToPlateRef.current = map;
-    return map;
+      hashToPlateRef.current = map;
+      updateSosDiagnosticsStatus({ savedPlatesCount: map.size });
+      return map;
+    })();
+    hashMapPromiseRef.current = task;
+    return task;
   }, []);
 
-  const syncActiveMatches = useCallback(
-    async (plates: string[], playChimeOnNew: boolean) => {
-      if (plates.length === 0) {
-        hashToPlateRef.current = new Map();
-        setMatchedAlerts([]);
-        return;
-      }
-
-      const map = await rebuildHashMap(plates);
-      if (map.size === 0) {
-        setMatchedAlerts([]);
-        return;
-      }
-
-      try {
-        const active = await fetchActiveSosAlerts();
-        const now = Date.now();
-        const matches: MatchedSosAlert[] = [];
-        let hasNewChime = false;
-
-        for (const alert of active) {
-          if (alert.status === 'resolved') continue;
-          if (new Date(alert.expires_at).getTime() <= now) continue;
-          const plate = map.get(alert.plate_hash);
-          if (!plate) continue;
-
-          matches.push({ alert, plate });
-          if (!chimedIdsRef.current.has(alert.id)) {
-            chimedIdsRef.current.add(alert.id);
-            hasNewChime = true;
-          }
-          if (playChimeOnNew && !notifiedSosIdsRef.current.has(alert.id)) {
-            notifiedSosIdsRef.current.add(alert.id);
-            const dict = tRef.current;
-            void showBrowserNotification({
-              title: dict.notifications.sosTitleMatched,
-              body: `${dict.notifications.sosPlateMatched(plate)} — ${alert.message_text}`,
-              tag: `sos-${alert.id}`,
-              requireInteraction: true,
-              url: '/',
-            });
-          }
-        }
-
-        setMatchedAlerts(matches);
-        if (playChimeOnNew && hasNewChime) {
-          playSosChime();
-        }
-      } catch {
-        // Keep listener silent on transient network issues
-      }
-    },
-    [rebuildHashMap]
-  );
-
-  // Listen for local plate additions/removals
-  useEffect(() => {
-    const handlePlatesChange = () => {
-      setSavedPlates(getSavedPlates());
-    };
-    const handleStorage = (e: StorageEvent) => {
-      if (e.key === MY_PLATES_STORAGE_KEY) {
-        setSavedPlates(getSavedPlates());
-      }
-    };
-
-    window.addEventListener(PLATES_CHANGED_EVENT, handlePlatesChange);
-    window.addEventListener('storage', handleStorage);
-    return () => {
-      window.removeEventListener(PLATES_CHANGED_EVENT, handlePlatesChange);
-      window.removeEventListener('storage', handleStorage);
-    };
-  }, []);
-
-  // Re-sync persistent owner matches whenever saved plates change
-  useEffect(() => {
-    void syncActiveMatches(savedPlates, true);
-  }, [savedPlates, syncActiveMatches]);
-
-  // Subscribe to all SOS Realtime events (for both saved-plate persistent alerts and 5-second global toast)
-  useEffect(() => {
-    const handleIncomingAlert = (incoming: SosAlert, isNewInsert: boolean) => {
+  const handleIncomingAlert = useCallback(
+    async (incoming: SosAlert, isNewInsert: boolean, source: SosEventSource) => {
       const now = Date.now();
       if (incoming.status === 'resolved' || new Date(incoming.expires_at).getTime() <= now) {
         setMatchedAlerts((prev) => prev.filter((item) => item.alert.id !== incoming.id));
@@ -203,7 +154,10 @@ export const SosAlertListener: React.FC = () => {
         return;
       }
 
-      const matchedPlate = hashToPlateRef.current.get(incoming.plate_hash);
+      const map = await hashMapPromiseRef.current;
+      const matchedPlate = map.get(incoming.plate_hash);
+      const shortHash = incoming.plate_hash.slice(0, 8);
+
       if (matchedPlate) {
         setMatchedAlerts((prev) => {
           const idx = prev.findIndex((item) => item.alert.id === incoming.id);
@@ -224,13 +178,19 @@ export const SosAlertListener: React.FC = () => {
         if (isNewInsert && !notifiedSosIdsRef.current.has(incoming.id)) {
           notifiedSosIdsRef.current.add(incoming.id);
           const dict = tRef.current;
-          void showBrowserNotification({
+          const notifResult = await showBrowserNotificationDetailed({
             title: dict.notifications.sosTitleMatched,
             body: `${dict.notifications.sosPlateMatched(matchedPlate)} — ${incoming.message_text}`,
             tag: `sos-${incoming.id}`,
             requireInteraction: true,
             url: '/',
           });
+          addSosDiagnosticLog(
+            notifResult.ok ? 'match' : 'warn',
+            `[${source}] #${shortHash} matched saved plate → notify: ${
+              notifResult.ok ? notifResult.via : notifResult.via
+            }`
+          );
         }
         return;
       }
@@ -243,20 +203,35 @@ export const SosAlertListener: React.FC = () => {
         return;
       }
 
+      const isOwnSent = getSentSosRecords().some((r) => r.id === incoming.id);
+      if (isOwnSent) {
+        addSosDiagnosticLog(
+          'info',
+          `[${source}] #${shortHash} skipped self-notification (created on this device)`
+        );
+        return;
+      }
+
       if (toastedIdsRef.current.has(incoming.id)) return;
       toastedIdsRef.current.add(incoming.id);
 
       if (!notifiedSosIdsRef.current.has(incoming.id)) {
         notifiedSosIdsRef.current.add(incoming.id);
         const dict = tRef.current;
-        const hashBadge = dict.notifications.sosPlateHash(incoming.plate_hash.slice(0, 8));
+        const hashBadge = dict.notifications.sosPlateHash(shortHash);
         const locationPrefix = incoming.location_hint ? `${incoming.location_hint} · ` : '';
-        void showBrowserNotification({
+        const notifResult = await showBrowserNotificationDetailed({
           title: dict.notifications.sosTitlePublic,
           body: `${locationPrefix}${hashBadge} — ${incoming.message_text}`,
           tag: `sos-${incoming.id}`,
           url: '/',
         });
+        addSosDiagnosticLog(
+          notifResult.ok ? 'info' : 'warn',
+          `[${source}] #${shortHash} no local plate match (public notify) → ${
+            notifResult.ok ? notifResult.via : notifResult.via
+          }`
+        );
       }
 
       setGlobalToast({
@@ -268,17 +243,128 @@ export const SosAlertListener: React.FC = () => {
         isBusy: false,
         remainingMs: GLOBAL_TOAST_DURATION_MS,
       });
+    },
+    []
+  );
+
+  const handleIncomingAlertRef = useRef(handleIncomingAlert);
+  handleIncomingAlertRef.current = handleIncomingAlert;
+
+  const syncActiveAlerts = useCallback(async () => {
+    const map = await hashMapPromiseRef.current;
+
+    try {
+      const active = await fetchActiveSosAlerts();
+      const now = Date.now();
+      const isInitial = !hasPollInitializedRef.current;
+      const freshCutoff = now - FRESH_POLL_WINDOW_MS;
+      const initialNotifyCutoff = now - 2 * 60 * 1000;
+      const matches: MatchedSosAlert[] = [];
+      let hasNewChime = false;
+      let newPollInserts = 0;
+
+      for (const alert of active) {
+        if (alert.status === 'resolved') continue;
+        if (new Date(alert.expires_at).getTime() <= now) continue;
+
+        const isUnseen = !knownAlertIdsRef.current.has(alert.id);
+        knownAlertIdsRef.current.add(alert.id);
+
+        const plate = map.get(alert.plate_hash);
+        if (plate) {
+          matches.push({ alert, plate });
+          if (!chimedIdsRef.current.has(alert.id)) {
+            chimedIdsRef.current.add(alert.id);
+            hasNewChime = true;
+          }
+          const createdMs = new Date(alert.created_at).getTime();
+          const shouldNotifyMatch =
+            isUnseen &&
+            !notifiedSosIdsRef.current.has(alert.id) &&
+            (!isInitial || (Number.isFinite(createdMs) && createdMs >= initialNotifyCutoff));
+
+          if (shouldNotifyMatch) {
+            notifiedSosIdsRef.current.add(alert.id);
+            const dict = tRef.current;
+            const notifResult = await showBrowserNotificationDetailed({
+              title: dict.notifications.sosTitleMatched,
+              body: `${dict.notifications.sosPlateMatched(plate)} — ${alert.message_text}`,
+              tag: `sos-${alert.id}`,
+              requireInteraction: true,
+              url: '/',
+            });
+            addSosDiagnosticLog(
+              notifResult.ok ? 'match' : 'warn',
+              `[poll] #${alert.plate_hash.slice(0, 8)} matched saved plate → notify: ${notifResult.via}`
+            );
+          }
+          continue;
+        }
+
+        if (!isInitial && isUnseen) {
+          const createdMs = new Date(alert.created_at).getTime();
+          if (Number.isFinite(createdMs) && createdMs >= freshCutoff) {
+            newPollInserts += 1;
+            void handleIncomingAlertRef.current(alert, true, 'poll');
+          }
+        }
+      }
+
+      hasPollInitializedRef.current = true;
+      updateSosDiagnosticsStatus({
+        lastPollAt: now,
+        lastPollCount: active.length,
+      });
+      if (!isInitial && newPollInserts > 0) {
+        addSosDiagnosticLog('info', `[poll] detected ${newPollInserts} new active SOS alert(s)`);
+      }
+
+      setMatchedAlerts(matches);
+      if (hasNewChime) {
+        playSosChime();
+      }
+    } catch {
+      // Keep listener resilient on transient network issues
+    }
+  }, []);
+
+  // Listen for local plate additions/removals
+  useEffect(() => {
+    const handlePlatesChange = () => {
+      setSavedPlates(getSavedPlates());
+    };
+    const handleStorage = (e: StorageEvent) => {
+      if (e.key === MY_PLATES_STORAGE_KEY || e.key === null) {
+        setSavedPlates(getSavedPlates());
+      }
     };
 
+    window.addEventListener(PLATES_CHANGED_EVENT, handlePlatesChange);
+    window.addEventListener('storage', handleStorage);
+    return () => {
+      window.removeEventListener(PLATES_CHANGED_EVENT, handlePlatesChange);
+      window.removeEventListener('storage', handleStorage);
+    };
+  }, []);
+
+  // Rebuild hash map & re-sync whenever saved plates change
+  useEffect(() => {
+    void rebuildHashMap(savedPlates).then(() => syncActiveAlerts());
+  }, [savedPlates, rebuildHashMap, syncActiveAlerts]);
+
+  // Subscribe to dual Realtime (postgres_changes + broadcast) + fallback polling + tab focus sync
+  useEffect(() => {
     const onLocalSos = (e: Event) => {
       const detail = (e as CustomEvent<SosAlert>).detail;
       if (detail) {
-        handleIncomingAlert(detail, detail.status === 'active');
+        knownAlertIdsRef.current.add(detail.id);
+        void handleIncomingAlertRef.current(detail, detail.status === 'active', 'local');
       }
     };
     const onLocalDeleted = (e: Event) => {
       const deletedId = (e as CustomEvent<string>).detail;
       if (!deletedId) return;
+      knownAlertIdsRef.current.delete(deletedId);
       setMatchedAlerts((prev) => prev.filter((item) => item.alert.id !== deletedId));
       setGlobalToast((prev) => (prev && prev.alert.id === deletedId ? null : prev));
     };
@@ -292,7 +378,8 @@ export const SosAlertListener: React.FC = () => {
         bc.onmessage = (event) => {
           if (event.data && typeof event.data === 'object') {
             const alert = event.data as SosAlert;
-            handleIncomingAlert(alert, alert.status === 'active');
+            knownAlertIdsRef.current.add(alert.id);
+            void handleIncomingAlertRef.current(alert, alert.status === 'active', 'local');
           }
         };
       } catch {
@@ -300,16 +387,41 @@ export const SosAlertListener: React.FC = () => {
       }
     }
 
+    const handleVisibilityOrFocus = () => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
+      void syncActiveAlerts();
+    };
+    document.addEventListener('visibilitychange', handleVisibilityOrFocus);
+    window.addEventListener('focus', handleVisibilityOrFocus);
+    window.addEventListener('online', handleVisibilityOrFocus);
+
+    const pollTimer = window.setInterval(() => {
+      void syncActiveAlerts();
+    }, SOS_POLL_INTERVAL_MS);
+
     const client = supabase;
     if (!isSupabaseConfigured || !client) {
+      updateSosDiagnosticsStatus({
+        realtimePgStatus: 'offline',
+        realtimeBroadcastStatus: 'offline',
+      });
       return () => {
+        window.clearInterval(pollTimer);
+        document.removeEventListener('visibilitychange', handleVisibilityOrFocus);
+        window.removeEventListener('focus', handleVisibilityOrFocus);
+        window.removeEventListener('online', handleVisibilityOrFocus);
         window.removeEventListener(SOS_LOCAL_EVENT, onLocalSos);
         window.removeEventListener(SOS_DELETED_EVENT, onLocalDeleted);
         bc?.close();
       };
     }
 
-    const channel = client
+    updateSosDiagnosticsStatus({
+      realtimePgStatus: 'connecting',
+      realtimeBroadcastStatus: 'connecting',
+    });
+
+    const pgChannel = client
       .channel('sos_alerts_global_and_local_watch')
       .on(
         'postgres_changes',
@@ -324,6 +436,7 @@ export const SosAlertListener: React.FC = () => {
               const deletedId = (payload.old as { id?: string | number } | null)?.id;
               if (deletedId !== undefined && deletedId !== null) {
                 const idStr = String(deletedId);
+                knownAlertIdsRef.current.delete(idStr);
                 setMatchedAlerts((prev) => prev.filter((item) => item.alert.id !== idStr));
                 setGlobalToast((prev) => (prev && prev.alert.id === idStr ? null : prev));
               }
@@ -343,12 +456,17 @@ export const SosAlertListener: React.FC = () => {
                 }
               );
 
+              knownAlertIdsRef.current.add(fallbackMapped.id);
+
               if (payload.eventType === 'INSERT') {
-                // Read safe public fields from active_sos_alerts_public (never owner_proof_hash or raw plates)
                 const safePublicAlert = await fetchPublicSosAlertById(fallbackMapped.id);
-                handleIncomingAlert(safePublicAlert ?? fallbackMapped, true);
+                void handleIncomingAlertRef.current(
+                  safePublicAlert ?? fallbackMapped,
+                  true,
+                  'pg_changes'
+                );
               } else {
-                handleIncomingAlert(fallbackMapped, false);
+                void handleIncomingAlertRef.current(fallbackMapped, false, 'pg_changes');
               }
             }
           } catch {
@@ -356,15 +474,89 @@ export const SosAlertListener: React.FC = () => {
           }
         }
       )
-      .subscribe();
+      .subscribe((status, err) => {
+        const mappedStatus = mapRealtimeStatus(status);
+        updateSosDiagnosticsStatus({ realtimePgStatus: mappedStatus });
+        if (mappedStatus === 'SUBSCRIBED') {
+          addSosDiagnosticLog('info', 'Realtime postgres_changes subscribed (sos_alerts)');
+        } else if (mappedStatus === 'CHANNEL_ERROR' || mappedStatus === 'TIMED_OUT') {
+          addSosDiagnosticLog(
+            'warn',
+            `Realtime postgres_changes ${mappedStatus}${err ? `: ${err.message}` : ''}`
+          );
+        }
+      });
+
+    const broadcastChannel = client
+      .channel(SOS_REALTIME_BROADCAST_CHANNEL, {
+        config: { broadcast: { self: false } },
+      })
+      .on('broadcast', { event: 'sos_created' }, ({ payload }) => {
+        if (!payload || typeof payload !== 'object') return;
+        const row = payload as {
+          id?: string | number;
+          plate_hash?: string;
+          message_text?: string;
+          location_hint?: string | null;
+          status?: string;
+          created_at?: string;
+          expires_at?: string;
+        };
+        if (!row.id || !row.plate_hash || !row.message_text) return;
+        const mapped = mapSosRow({
+          id: row.id,
+          plate_hash: row.plate_hash,
+          message_text: row.message_text,
+          location_hint: row.location_hint ?? null,
+          status: row.status ?? 'active',
+          created_at: row.created_at ?? new Date().toISOString(),
+          expires_at: row.expires_at ?? new Date(Date.now() + 4 * 60 * 60 * 1000).toISOString(),
+        });
+        knownAlertIdsRef.current.add(mapped.id);
+        void handleIncomingAlertRef.current(mapped, true, 'broadcast');
+      })
+      .on('broadcast', { event: 'sos_updated' }, ({ payload }) => {
+        if (!payload || typeof payload !== 'object') return;
+        const { id, status } = payload as { id?: string; status?: string };
+        if (!id || !status) return;
+        if (status === 'resolved') {
+          setMatchedAlerts((prev) => prev.filter((item) => item.alert.id !== id));
+          setGlobalToast((prev) => (prev && prev.alert.id === id ? null : prev));
+        } else if (status === 'acknowledged') {
+          setMatchedAlerts((prev) =>
+            prev.map((item) =>
+              item.alert.id === id
+                ? { ...item, alert: { ...item.alert, status: 'acknowledged' } }
+                : item
+            )
+          );
+          setGlobalToast((prev) =>
+            prev && prev.alert.id === id
+              ? { ...prev, alert: { ...prev.alert, status: 'acknowledged' } }
+              : prev
+          );
+        }
+      })
+      .subscribe((status) => {
+        const mappedStatus = mapRealtimeStatus(status);
+        updateSosDiagnosticsStatus({ realtimeBroadcastStatus: mappedStatus });
+        if (mappedStatus === 'SUBSCRIBED') {
+          addSosDiagnosticLog('info', 'Realtime SOS broadcast channel subscribed');
+        }
+      });
 
     return () => {
+      window.clearInterval(pollTimer);
+      document.removeEventListener('visibilitychange', handleVisibilityOrFocus);
+      window.removeEventListener('focus', handleVisibilityOrFocus);
+      window.removeEventListener('online', handleVisibilityOrFocus);
       window.removeEventListener(SOS_LOCAL_EVENT, onLocalSos);
       window.removeEventListener(SOS_DELETED_EVENT, onLocalDeleted);
       bc?.close();
-      void client.removeChannel(channel).catch(() => {});
+      void client.removeChannel(pgChannel).catch(() => {});
+      void client.removeChannel(broadcastChannel).catch(() => {});
     };
-  }, []);
+  }, [syncActiveAlerts]);
 
   // 5-second countdown timer for the global toast banner (paused while user enters plate or confirms admin delete)
   const activeToastId = globalToast?.alert.id ?? null;

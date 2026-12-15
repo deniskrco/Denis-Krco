@@ -5,6 +5,7 @@ import { extractErrorMessage } from './networkError';
 export const SENT_SOS_STORAGE_KEY = 'parkingsabac_sent_sos';
 const LOCAL_SOS_ALERTS_KEY = 'parkingsabac_local_sos_alerts_v1';
 export const SOS_LOCAL_CHANNEL_NAME = 'parkingsabac_sos_local_channel';
+export const SOS_REALTIME_BROADCAST_CHANNEL = 'sos_alerts_live_broadcast';
 export const SOS_LOCAL_EVENT = 'parkingsabac:sos-local-update';
 export const SOS_DELETED_EVENT = 'parkingsabac:sos-local-deleted';
 
@@ -89,6 +90,38 @@ function broadcastLocalSos(alert: SosAlert): void {
     } catch {
       // Ignore BroadcastChannel errors
     }
+  }
+}
+
+export async function broadcastRemoteSosEvent(
+  event: 'sos_created' | 'sos_updated',
+  payload: SosAlert | { id: string; status: SosAlertStatus }
+): Promise<void> {
+  const client = supabase;
+  if (!isSupabaseConfigured || !client) return;
+
+  try {
+    const targetTopic = `realtime:${SOS_REALTIME_BROADCAST_CHANNEL}`;
+    const existing = client.getChannels().find((ch) => ch.topic === targetTopic);
+    if (existing && existing.state === 'joined') {
+      const sendRes = await existing.send({
+        type: 'broadcast',
+        event,
+        payload,
+      });
+      if (sendRes === 'ok') return;
+    }
+
+    const tempChannel = existing ?? client.channel(SOS_REALTIME_BROADCAST_CHANNEL);
+    try {
+      await tempChannel.httpSend(event, payload);
+    } finally {
+      if (!existing) {
+        await client.removeChannel(tempChannel).catch(() => {});
+      }
+    }
+  } catch {
+    // Non-critical broadcast enhancement; polling & postgres_changes remain active
   }
 }
 
@@ -241,6 +274,7 @@ export async function createSosAlert(params: {
       if (!error && data) {
         const mapped = mapSosRow(data as SupabaseSosPublicRow);
         saveSentSosRecord(mapped);
+        void broadcastRemoteSosEvent('sos_created', mapped);
         return mapped;
       }
 
@@ -391,6 +425,10 @@ export async function respondToSosAlert(params: {
         const ok = data === true;
         if (ok) {
           updateLocalSentSosStatus(params.alertId, params.newStatus);
+          void broadcastRemoteSosEvent('sos_updated', {
+            id: params.alertId,
+            status: params.newStatus,
+          });
         }
         return ok;
       }

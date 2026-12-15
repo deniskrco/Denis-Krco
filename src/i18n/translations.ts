@@ -500,6 +500,23 @@ export interface TranslationDictionary {
     sosPlateHash: (shortHash: string) => string;
     spotTitle: (statusLabel: string) => string;
     spotBodyFallback: string;
+    testBtn: string;
+    testTitle: string;
+    testBody: string;
+    testSentSw: string;
+    testSentBrowser: string;
+    testFailedNotEnabled: string;
+    testFailedBlocked: string;
+    testFailedUnsupported: string;
+    diagnosticsToggle: string;
+    diagnosticsRealtimePg: string;
+    diagnosticsRealtimeBc: string;
+    diagnosticsLastPoll: string;
+    diagnosticsNeverPolled: string;
+    diagnosticsSavedPlates: string;
+    diagnosticsLogsTitle: string;
+    diagnosticsNoLogs: string;
+    diagnosticsClearBtn: string;
   };
 }
 
@@ -1111,6 +1128,23 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
       sosPlateHash: (shortHash) => `Šifra tablice #${shortHash}`,
       spotTitle: (statusLabel) => `Novi pin: ${statusLabel}`,
       spotBodyFallback: 'Dodato je novo parking mesto na mapi u Šapcu.',
+      testBtn: 'Pošalji test obaveštenje',
+      testTitle: 'Parkingsabac · Test SOS obaveštenja',
+      testBody: 'Obaveštenja rade ispravno na ovom uređaju!',
+      testSentSw: 'Test obaveštenje poslato (PWA / Service Worker).',
+      testSentBrowser: 'Test obaveštenje poslato (Browser Notification).',
+      testFailedNotEnabled: 'Prvo uključite obaveštenja iznad.',
+      testFailedBlocked: 'Obaveštenja su blokirana u pregledaču.',
+      testFailedUnsupported: 'Pregledač ne podržava sistemska obaveštenja.',
+      diagnosticsToggle: 'Dijagnostika (SOS uživo)',
+      diagnosticsRealtimePg: 'Postgres Realtime:',
+      diagnosticsRealtimeBc: 'SOS Broadcast:',
+      diagnosticsLastPoll: 'Poslednja provera:',
+      diagnosticsNeverPolled: 'Čeka se...',
+      diagnosticsSavedPlates: 'Sačuvane tablice:',
+      diagnosticsLogsTitle: 'Poslednji SOS događaji',
+      diagnosticsNoLogs: 'Još nema zabeleženih događaja u ovoj sesiji.',
+      diagnosticsClearBtn: 'Obriši log',
     },
   },
   en: {
@@ -1722,6 +1756,23 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
       sosPlateHash: (shortHash) => `Plate hash #${shortHash}`,
       spotTitle: (statusLabel) => `New pin: ${statusLabel}`,
       spotBodyFallback: 'A new parking spot was added to the Šabac map.',
+      testBtn: 'Send test notification',
+      testTitle: 'Parkingsabac · Test SOS Notification',
+      testBody: 'Notifications are working properly on this device!',
+      testSentSw: 'Test notification sent (PWA / Service Worker).',
+      testSentBrowser: 'Test notification sent (Browser Notification).',
+      testFailedNotEnabled: 'Enable notifications above first.',
+      testFailedBlocked: 'Notifications are blocked in your browser.',
+      testFailedUnsupported: 'System notifications are unsupported in this browser.',
+      diagnosticsToggle: 'SOS Diagnostics',
+      diagnosticsRealtimePg: 'Postgres Realtime:',
+      diagnosticsRealtimeBc: 'SOS Broadcast:',
+      diagnosticsLastPoll: 'Last poll:',
+      diagnosticsNeverPolled: 'Waiting...',
+      diagnosticsSavedPlates: 'Saved plates:',
+      diagnosticsLogsTitle: 'Recent SOS events',
+      diagnosticsNoLogs: 'No events logged yet in this session.',
+      diagnosticsClearBtn: 'Clear log',
     },
   },
 };

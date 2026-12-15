@@ -1,5 +1,17 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Bell, BellOff, BellRing, CheckCircle2, Smartphone, X } from 'lucide-react';
+import {
+  Activity,
+  Bell,
+  BellOff,
+  BellRing,
+  CheckCircle2,
+  ChevronDown,
+  ChevronUp,
+  Send,
+  Smartphone,
+  Trash2,
+  X,
+} from 'lucide-react';
 import { usePWAInstall } from '../hooks/usePWAInstall';
 import { useLanguage } from '../i18n/LanguageContext';
 import {
@@ -12,8 +24,16 @@ import {
   requestBrowserNotificationPermission,
   setNotificationsEnabledPreference,
   setSpotNotificationsEnabledPreference,
+  showBrowserNotificationDetailed,
   type BrowserNotificationPermission,
 } from '../utils/browserNotifications';
+import {
+  addSosDiagnosticLog,
+  clearSosDiagnosticLogs,
+  getSosDiagnosticsSnapshot,
+  SOS_DIAGNOSTICS_EVENT,
+  type SosDiagnosticsSnapshot,
+} from '../utils/sosDiagnostics';
 
 interface NotificationToggleProps {
   variant?: 'header' | 'panel';
@@ -37,6 +57,12 @@ export const NotificationToggle: React.FC<NotificationToggleProps> = ({
   const [spotsEnabled, setSpotsEnabled] = useState<boolean>(() =>
     getSpotNotificationsEnabledPreference()
   );
+  const [testFeedback, setTestFeedback] = useState<{ ok: boolean; text: string } | null>(null);
+  const [isSendingTest, setIsSendingTest] = useState(false);
+  const [isDiagnosticsOpen, setIsDiagnosticsOpen] = useState(false);
+  const [diagnostics, setDiagnostics] = useState<SosDiagnosticsSnapshot>(() =>
+    getSosDiagnosticsSnapshot()
+  );
 
   const popoverRef = useRef<HTMLDivElement | null>(null);
   const needsIOSHomeScreen = isIOS && !isInstalled;
@@ -48,6 +74,9 @@ export const NotificationToggle: React.FC<NotificationToggleProps> = ({
       setEnabledPref(getNotificationsEnabledPreference());
       setSpotsEnabled(getSpotNotificationsEnabledPreference());
     };
+    const syncDiagnostics = () => {
+      setDiagnostics(getSosDiagnosticsSnapshot());
+    };
     const handleStorage = (e: StorageEvent) => {
       if (e.key === NOTIFICATIONS_ENABLED_STORAGE_KEY || e.key === null) {
         syncState();
@@ -55,9 +84,11 @@ export const NotificationToggle: React.FC<NotificationToggleProps> = ({
     };
 
     window.addEventListener(NOTIFICATIONS_CHANGED_EVENT, syncState);
+    window.addEventListener(SOS_DIAGNOSTICS_EVENT, syncDiagnostics);
     window.addEventListener('storage', handleStorage);
     return () => {
       window.removeEventListener(NOTIFICATIONS_CHANGED_EVENT, syncState);
+      window.removeEventListener(SOS_DIAGNOSTICS_EVENT, syncDiagnostics);
       window.removeEventListener('storage', handleStorage);
     };
   }, []);
@@ -113,6 +144,40 @@ export const NotificationToggle: React.FC<NotificationToggleProps> = ({
   const handleToggleSpots = (checked: boolean) => {
     setSpotNotificationsEnabledPreference(checked);
     setSpotsEnabled(checked);
+  };
+
+  const handleSendTestNotification = async () => {
+    setIsSendingTest(true);
+    setTestFeedback(null);
+    try {
+      const res = await showBrowserNotificationDetailed({
+        title: t.notifications.testTitle,
+        body: t.notifications.testBody,
+        tag: `parkingsabac-test-${Date.now()}`,
+        url: '/',
+      });
+      if (res.ok) {
+        const msg =
+          res.via === 'service_worker' ? t.notifications.testSentSw : t.notifications.testSentBrowser;
+        setTestFeedback({ ok: true, text: msg });
+        addSosDiagnosticLog('info', `Test notification sent via ${res.via}`);
+      } else {
+        const reason =
+          res.via === 'unsupported'
+            ? t.notifications.testFailedUnsupported
+            : res.via === 'disabled'
+              ? t.notifications.testFailedNotEnabled
+              : res.via === 'permission_not_granted'
+                ? permission === 'denied'
+                  ? t.notifications.testFailedBlocked
+                  : t.notifications.testFailedNotEnabled
+                : res.error || t.notifications.testFailedUnsupported;
+        setTestFeedback({ ok: false, text: reason });
+        addSosDiagnosticLog('warn', `Test notification skipped/failed: ${res.via}`);
+      }
+    } finally {
+      setIsSendingTest(false);
+    }
   };
 
   const statusText = !supported
@@ -171,14 +236,26 @@ export const NotificationToggle: React.FC<NotificationToggleProps> = ({
           )}
 
           {isActive ? (
-            <button
-              type="button"
-              onClick={handleDisable}
-              className="flex w-full min-h-[38px] items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-bold text-slate-700 transition-colors hover:bg-slate-100 cursor-pointer"
-            >
-              <BellOff className="h-3.5 w-3.5" aria-hidden="true" />
-              {t.notifications.disableBtn}
-            </button>
+            <div className="space-y-2">
+              <button
+                type="button"
+                disabled={isSendingTest}
+                onClick={() => void handleSendTestNotification()}
+                className="flex w-full min-h-[38px] items-center justify-center gap-1.5 rounded-xl border border-blue-200 bg-blue-50 px-3 py-1.5 text-xs font-bold text-blue-900 transition-colors hover:bg-blue-100 disabled:opacity-60 cursor-pointer"
+              >
+                <Send className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                {t.notifications.testBtn}
+              </button>
+
+              <button
+                type="button"
+                onClick={handleDisable}
+                className="flex w-full min-h-[38px] items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-bold text-slate-700 transition-colors hover:bg-slate-100 cursor-pointer"
+              >
+                <BellOff className="h-3.5 w-3.5" aria-hidden="true" />
+                {t.notifications.disableBtn}
+              </button>
+            </div>
           ) : (
             <button
               type="button"
@@ -190,8 +267,116 @@ export const NotificationToggle: React.FC<NotificationToggleProps> = ({
               {isRequesting ? t.notifications.enablingBtn : t.notifications.enableBtn}
             </button>
           )}
+
+          {testFeedback && (
+            <p
+              className={`rounded-lg px-2.5 py-1.5 text-[11px] font-semibold ${
+                testFeedback.ok
+                  ? 'border border-emerald-200 bg-emerald-50 text-emerald-800'
+                  : 'border border-amber-200 bg-amber-50 text-amber-900'
+              }`}
+            >
+              {testFeedback.text}
+            </p>
+          )}
         </div>
       )}
+
+      {/* Collapsible Live SOS Realtime & Notification Diagnostics */}
+      <div className="border-t border-slate-100 pt-2">
+        <button
+          type="button"
+          onClick={() => setIsDiagnosticsOpen((prev) => !prev)}
+          className="flex w-full items-center justify-between gap-2 rounded-lg px-1.5 py-1 text-[11px] font-bold text-slate-500 transition-colors hover:bg-slate-50 hover:text-slate-800 cursor-pointer"
+        >
+          <span className="inline-flex items-center gap-1.5">
+            <Activity className="h-3.5 w-3.5" aria-hidden="true" />
+            {t.notifications.diagnosticsToggle}
+          </span>
+          {isDiagnosticsOpen ? (
+            <ChevronUp className="h-3.5 w-3.5" aria-hidden="true" />
+          ) : (
+            <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />
+          )}
+        </button>
+
+        {isDiagnosticsOpen && (
+          <div className="mt-2 space-y-2 rounded-xl border border-slate-200 bg-slate-50 p-2.5 text-[10px] text-slate-700">
+            <div className="grid grid-cols-2 gap-x-2 gap-y-1 font-medium">
+              <span className="text-slate-500">{t.notifications.diagnosticsRealtimePg}</span>
+              <span className="font-mono font-bold text-slate-900 text-right">
+                {diagnostics.realtimePgStatus}
+              </span>
+              <span className="text-slate-500">{t.notifications.diagnosticsRealtimeBc}</span>
+              <span className="font-mono font-bold text-slate-900 text-right">
+                {diagnostics.realtimeBroadcastStatus}
+              </span>
+              <span className="text-slate-500">{t.notifications.diagnosticsLastPoll}</span>
+              <span className="font-mono font-semibold text-slate-800 text-right">
+                {diagnostics.lastPollAt
+                  ? `${new Date(diagnostics.lastPollAt).toLocaleTimeString([], {
+                      hour: '2-digit',
+                      minute: '2-digit',
+                      second: '2-digit',
+                    })} (${diagnostics.lastPollCount})`
+                  : t.notifications.diagnosticsNeverPolled}
+              </span>
+              <span className="text-slate-500">{t.notifications.diagnosticsSavedPlates}</span>
+              <span className="font-mono font-bold text-slate-900 text-right">
+                {diagnostics.savedPlatesCount}
+              </span>
+            </div>
+
+            <div className="border-t border-slate-200/80 pt-1.5">
+              <div className="mb-1 flex items-center justify-between">
+                <span className="font-bold text-slate-600">
+                  {t.notifications.diagnosticsLogsTitle}
+                </span>
+                {diagnostics.logs.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={clearSosDiagnosticLogs}
+                    className="inline-flex items-center gap-0.5 text-[10px] font-semibold text-slate-500 hover:text-rose-700 cursor-pointer"
+                  >
+                    <Trash2 className="h-2.5 w-2.5" aria-hidden="true" />
+                    {t.notifications.diagnosticsClearBtn}
+                  </button>
+                )}
+              </div>
+
+              {diagnostics.logs.length === 0 ? (
+                <p className="text-[10px] italic text-slate-400">
+                  {t.notifications.diagnosticsNoLogs}
+                </p>
+              ) : (
+                <div className="max-h-32 space-y-1 overflow-y-auto pr-0.5 font-mono text-[10px]">
+                  {diagnostics.logs.map((entry) => (
+                    <div
+                      key={entry.id}
+                      className={`rounded px-1.5 py-0.5 leading-tight break-words ${
+                        entry.level === 'match'
+                          ? 'bg-emerald-100/80 text-emerald-950'
+                          : entry.level === 'warn'
+                            ? 'bg-amber-100/80 text-amber-950'
+                            : 'bg-white text-slate-700'
+                      }`}
+                    >
+                      <span className="text-slate-400 mr-1">
+                        {new Date(entry.timestamp).toLocaleTimeString([], {
+                          hour: '2-digit',
+                          minute: '2-digit',
+                          second: '2-digit',
+                        })}
+                      </span>
+                      <span>{entry.message}</span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+      </div>
     </div>
   );
 

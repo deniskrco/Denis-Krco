@@ -4,6 +4,21 @@ export const NOTIFICATIONS_CHANGED_EVENT = 'parkingsabac:notifications-changed';
 
 export type BrowserNotificationPermission = NotificationPermission | 'unsupported';
 
+export type NotificationDeliveryVia =
+  | 'service_worker'
+  | 'window_notification'
+  | 'unsupported'
+  | 'disabled'
+  | 'permission_not_granted'
+  | 'empty_title'
+  | 'error';
+
+export interface NotificationDeliveryResult {
+  ok: boolean;
+  via: NotificationDeliveryVia;
+  error?: string;
+}
+
 function notifyPreferenceChanged(): void {
   if (typeof window === 'undefined') return;
   try {
@@ -85,7 +100,11 @@ export async function requestBrowserNotificationPermission(): Promise<BrowserNot
         resolve(legacyPerm);
       });
       if (maybePromise && typeof maybePromise.then === 'function') {
-        maybePromise.then(resolve).catch(() => resolve(getNotificationPermission() === 'granted' ? 'granted' : 'denied'));
+        maybePromise
+          .then(resolve)
+          .catch(() =>
+            resolve(getNotificationPermission() === 'granted' ? 'granted' : 'denied')
+          );
       }
     });
     return result;
@@ -102,21 +121,29 @@ export interface BrowserNotificationPayload {
   requireInteraction?: boolean;
 }
 
-export async function showBrowserNotification(
+export async function showBrowserNotificationDetailed(
   payload: BrowserNotificationPayload
-): Promise<boolean> {
-  if (!isNotificationSupported()) return false;
-  if (!getNotificationsEnabledPreference()) return false;
-  if (getNotificationPermission() !== 'granted') return false;
+): Promise<NotificationDeliveryResult> {
+  if (!isNotificationSupported()) {
+    return { ok: false, via: 'unsupported' };
+  }
+  if (!getNotificationsEnabledPreference()) {
+    return { ok: false, via: 'disabled' };
+  }
+  if (getNotificationPermission() !== 'granted') {
+    return { ok: false, via: 'permission_not_granted' };
+  }
 
   const title = payload.title.trim();
   const body = payload.body.trim();
-  if (!title) return false;
+  if (!title) {
+    return { ok: false, via: 'empty_title' };
+  }
 
   if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
     try {
       const registration = await navigator.serviceWorker.getRegistration();
-      if (registration && typeof registration.showNotification === 'function') {
+      if (registration?.active && typeof registration.showNotification === 'function') {
         await registration.showNotification(title, {
           body,
           icon: '/icons/icon-192.png',
@@ -125,7 +152,7 @@ export async function showBrowserNotification(
           requireInteraction: payload.requireInteraction ?? false,
           data: { url: payload.url ?? '/' },
         });
-        return true;
+        return { ok: true, via: 'service_worker' };
       }
     } catch {
       // Fallback to window.Notification below
@@ -147,8 +174,19 @@ export async function showBrowserNotification(
         // Ignore window focus errors
       }
     };
-    return true;
-  } catch {
-    return false;
+    return { ok: true, via: 'window_notification' };
+  } catch (err: unknown) {
+    return {
+      ok: false,
+      via: 'error',
+      error: err instanceof Error ? err.message : String(err),
+    };
   }
+}
+
+export async function showBrowserNotification(
+  payload: BrowserNotificationPayload
+): Promise<boolean> {
+  const res = await showBrowserNotificationDetailed(payload);
+  return res.ok;
 }
