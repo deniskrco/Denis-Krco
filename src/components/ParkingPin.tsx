@@ -248,12 +248,16 @@ export const ParkingPin: React.FC<ParkingPinProps> = ({
       ? `<span title="${t.pin.dailyOfferTitle}" style="display:inline-flex;align-items:center;justify-content:center;background:#fbbf24;color:#451a03;border-radius:9999px;padding:1px 5px;font-size:9px;font-weight:800;line-height:1.1;">★</span>`
       : '';
 
+    const labelFontStyle = isAlwaysFree
+      ? "font-family:Inter,system-ui,-apple-system,sans-serif;font-size:11px;font-weight:700;line-height:1;letter-spacing:-0.01em;"
+      : "font-family:'JetBrains Mono',ui-monospace,monospace;font-size:11px;font-weight:700;line-height:1;letter-spacing:-0.02em;font-variant-numeric:tabular-nums;";
+
     const html = `
       <div style="position:relative;transform:translate(-50%,-100%);width:max-content;">
         <div class="curbfree-pin ${scaleClass}" style="opacity:${opacity};display:flex;flex-direction:column;align-items:center;transition:transform 150ms ease;cursor:pointer;user-select:none;">
           <div style="display:flex;align-items:center;gap:4px;background:${bgHex};color:${textHex};border:2px solid ${borderHex};border-radius:11px;padding:4px 8px;box-shadow:${ringShadow};white-space:nowrap;">
             ${iconSvg}
-            <span style="font-family:'JetBrains Mono',ui-monospace,monospace;font-size:11px;font-weight:700;line-height:1;letter-spacing:-0.02em;font-variant-numeric:tabular-nums;">
+            <span style="${labelFontStyle}">
               ${labelText}
             </span>
             ${offerBadgeHtml}
@@ -401,9 +405,11 @@ export const ParkingPin: React.FC<ParkingPinProps> = ({
             ? `${statusHeading} (${
                 spot.isFree ? t.pin.privateStatusFree : t.pin.privateStatusTaken
               })`
-            : remaining !== null
-              ? `${statusHeading} (${t.time.remaining(formatRemainingDuration(remaining))})`
-              : statusHeading
+            : isAlwaysFree
+              ? `${statusHeading} (${t.statusLabels.always_free})`
+              : remaining !== null
+                ? `${statusHeading} (${t.time.remaining(formatRemainingDuration(remaining))})`
+                : statusHeading
       }
       eventHandlers={{
         click: () => onSelect(spot),
@@ -492,6 +498,20 @@ export const ParkingPin: React.FC<ParkingPinProps> = ({
             <p className="mt-0.5 text-[11px] font-semibold text-slate-600">
               {t.statusLabels[spot.status]}
             </p>
+          )}
+
+          {isFreeNow && (
+            <div className="mt-1.5 inline-flex items-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[11px] font-bold text-emerald-800">
+              <Clock className="h-3 w-3 text-emerald-600" aria-hidden="true" />
+              <span>{t.statusLabels.free_now}</span>
+            </div>
+          )}
+
+          {isAlwaysFree && (
+            <div className="mt-1.5 inline-flex items-center gap-1.5 rounded-lg border border-blue-200 bg-blue-50 px-2 py-0.5 text-[11px] font-bold text-blue-800">
+              <InfinityIcon className="h-3 w-3 text-blue-600" aria-hidden="true" />
+              <span>{t.statusLabels.always_free}</span>
+            </div>
           )}
 
           {isPrivate && (

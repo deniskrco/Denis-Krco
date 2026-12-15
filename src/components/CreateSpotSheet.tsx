@@ -852,7 +852,9 @@ export const CreateSpotSheet: React.FC<CreateSpotSheetProps> = ({
                     ? t.createSheet.submit.alert
                     : isTakenSelected
                       ? t.createSheet.submit.taken
-                      : t.createSheet.submit.free}
+                      : status === 'always_free'
+                        ? t.createSheet.submit.freeParking
+                        : t.createSheet.submit.free}
           </button>
         </form>
       </div>

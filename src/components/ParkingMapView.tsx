@@ -318,11 +318,10 @@ export const ParkingMapView: React.FC<ParkingMapViewProps> = ({
   const filteredSpots = useMemo(() => {
     const list = spots.filter((s) => {
       if (filterMode === 'free_now') {
-        return (
-          s.status === 'free_now' ||
-          s.status === 'always_free' ||
-          s.status === 'disabled_spot'
-        );
+        return s.status === 'free_now' || s.status === 'disabled_spot';
+      }
+      if (filterMode === 'always_free') {
+        return s.status === 'always_free';
       }
       if (filterMode === 'venues') {
         return s.status === 'venue_parking';
@@ -531,16 +530,15 @@ export const ParkingMapView: React.FC<ParkingMapViewProps> = ({
 
   const counts = useMemo(() => {
     let free = 0;
+    let freeParking = 0;
     let venues = 0;
     let privateCount = 0;
     let alerts = 0;
     for (const s of spots) {
-      if (
-        s.status === 'free_now' ||
-        s.status === 'always_free' ||
-        s.status === 'disabled_spot'
-      ) {
+      if (s.status === 'free_now' || s.status === 'disabled_spot') {
         free += 1;
+      } else if (s.status === 'always_free') {
+        freeParking += 1;
       } else if (s.status === 'venue_parking') {
         venues += 1;
       } else if (s.status === 'private_parking') {
@@ -549,7 +547,7 @@ export const ParkingMapView: React.FC<ParkingMapViewProps> = ({
         alerts += 1;
       }
     }
-    return { all: spots.length, free, venues, privateCount, alerts };
+    return { all: spots.length, free, freeParking, venues, privateCount, alerts };
   }, [spots]);
 
   const savedCarWalkingUrl = savedCar
@@ -608,6 +606,19 @@ export const ParkingMapView: React.FC<ParkingMapViewProps> = ({
               }`}
             >
               {t.map.filters.free} ({counts.free})
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={filterMode === 'always_free'}
+              onClick={() => setFilterMode('always_free')}
+              className={`min-h-[34px] flex-1 rounded-lg px-2 py-1 text-[11px] font-semibold transition-colors whitespace-nowrap cursor-pointer ${
+                filterMode === 'always_free'
+                  ? 'bg-white text-blue-700 shadow-xs'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              {t.map.filters.freeParking} ({counts.freeParking})
             </button>
             <button
               type="button"
@@ -698,11 +709,13 @@ export const ParkingMapView: React.FC<ParkingMapViewProps> = ({
               <p className="text-sm font-semibold text-slate-800">
                 {filterMode === 'alerts'
                   ? t.map.emptyTitle.alerts
-                  : filterMode === 'venues'
-                    ? t.map.emptyTitle.venues
-                    : filterMode === 'private'
-                      ? t.map.emptyTitle.private
-                      : t.map.emptyTitle.default}
+                  : filterMode === 'always_free'
+                    ? t.map.emptyTitle.freeParking
+                    : filterMode === 'venues'
+                      ? t.map.emptyTitle.venues
+                      : filterMode === 'private'
+                        ? t.map.emptyTitle.private
+                        : t.map.emptyTitle.default}
               </p>
               <p className="mt-1 text-xs leading-relaxed text-slate-500">{t.map.emptySubtitle}</p>
             </div>
@@ -819,6 +832,16 @@ export const ParkingMapView: React.FC<ParkingMapViewProps> = ({
                       )}
                     </div>
                     <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs text-slate-500">
+                      {spot.status === 'free_now' && (
+                        <span className="rounded-md bg-emerald-50 px-1.5 py-0.5 text-[10px] font-bold text-emerald-700 border border-emerald-200/80">
+                          {t.pinLabels.availableCompact}
+                        </span>
+                      )}
+                      {spot.status === 'always_free' && (
+                        <span className="rounded-md bg-blue-50 px-1.5 py-0.5 text-[10px] font-bold text-blue-700 border border-blue-200/80">
+                          {t.pinLabels.freeParkingCompact}
+                        </span>
+                      )}
                       <span>{updatedAgo}</span>
                       {isVenue ? (
                         <>
@@ -968,6 +991,17 @@ export const ParkingMapView: React.FC<ParkingMapViewProps> = ({
               }`}
             >
               {t.map.filters.free} ({counts.free})
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={filterMode === 'always_free'}
+              onClick={() => setFilterMode('always_free')}
+              className={`min-h-[36px] rounded-lg px-2 py-1 text-xs font-semibold whitespace-nowrap cursor-pointer ${
+                filterMode === 'always_free' ? 'bg-blue-600 text-white' : 'text-slate-700'
+              }`}
+            >
+              {t.map.filters.freeParking} ({counts.freeParking})
             </button>
             <button
               type="button"

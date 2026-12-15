@@ -28,8 +28,8 @@ export function isAlertStatus(status: SpotStatus): status is AlertSpotStatus {
 }
 
 export const SPOT_STATUS_LABELS: Record<SpotStatus, string> = {
-  free_now: 'Slobodno sada',
-  always_free: 'Uvek slobodno',
+  free_now: 'Slobodno mesto',
+  always_free: 'Besplatan parking',
   disabled_spot: 'Parking za invalide',
   venue_parking: 'Parking lokala',
   private_parking: 'Privatno mesto',
@@ -89,7 +89,13 @@ export interface CreateSpotPayload {
   is_private_host?: boolean;
 }
 
-export type SpotFilterMode = 'all' | 'free_now' | 'venues' | 'private' | 'alerts';
+export type SpotFilterMode =
+  | 'all'
+  | 'free_now'
+  | 'always_free'
+  | 'venues'
+  | 'private'
+  | 'alerts';
 
 export interface ContributorStats {
   email: string;

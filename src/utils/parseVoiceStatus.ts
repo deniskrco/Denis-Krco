@@ -54,17 +54,17 @@ export function parseSerbianVoiceStatus(transcript: string): VoiceParseResult {
     };
   }
 
-  if (['uvek slobod', 'besplat', 'always free', 'permanent'].some((kw) => normalized.includes(kw))) {
+  if (['uvek slobod', 'besplat', 'always free', 'free parking', 'permanent'].some((kw) => normalized.includes(kw))) {
     return {
       status: 'always_free',
-      confidenceLabel: 'Uvek slobodno',
+      confidenceLabel: 'Besplatan parking',
       cleanedNote,
     };
   }
 
   return {
     status: 'free_now',
-    confidenceLabel: 'Slobodno sada',
+    confidenceLabel: 'Slobodno mesto',
     cleanedNote,
   };
 }

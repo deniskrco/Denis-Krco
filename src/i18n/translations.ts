@@ -40,6 +40,8 @@ export interface TranslationDictionary {
   statusLabels: Record<SpotStatus, string>;
   pinLabels: {
     free: string;
+    availableCompact: string;
+    freeParkingCompact: string;
     taken: string;
     stop: string;
     noParkingShort: string;
@@ -68,6 +70,7 @@ export interface TranslationDictionary {
     filters: {
       all: string;
       free: string;
+      freeParking: string;
       venues: string;
       private: string;
       alerts: string;
@@ -85,6 +88,7 @@ export interface TranslationDictionary {
     loading: string;
     emptyTitle: {
       alerts: string;
+      freeParking: string;
       venues: string;
       private: string;
       default: string;
@@ -223,6 +227,7 @@ export interface TranslationDictionary {
       private: string;
       alert: string;
       taken: string;
+      freeParking: string;
       free: string;
     };
   };
@@ -472,8 +477,8 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
         "1. Dodirni ikonicu Deli (Share) na dnu ekrana → 2. Izaberi 'Dodaj na početni ekran' (Add to Home Screen).",
     },
     statusLabels: {
-      free_now: 'Slobodno sada',
-      always_free: 'Uvek slobodno',
+      free_now: 'Slobodno mesto',
+      always_free: 'Besplatan parking',
       disabled_spot: 'Parking za invalide',
       venue_parking: 'Parking lokala',
       private_parking: 'Privatno mesto',
@@ -484,7 +489,9 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
       police: 'Policija',
     },
     pinLabels: {
-      free: 'SLOBODNO',
+      free: 'Besplatan parking',
+      availableCompact: 'Slobodno',
+      freeParkingCompact: 'Besplatan parking',
       taken: 'ZAUZETO',
       stop: 'STOP',
       noParkingShort: 'ZABRANA',
@@ -513,13 +520,14 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
       filters: {
         all: 'Sve',
         free: 'Slobodno',
+        freeParking: 'Besplatan parking',
         venues: 'Lokali',
         private: 'Privatno',
         alerts: 'Upozorenja',
       },
       legend: {
-        free45: 'Slobodno (45m)',
-        alwaysFree: 'Uvek slobodno',
+        free45: 'Slobodno mesto (45m)',
+        alwaysFree: 'Besplatan parking',
         venues: 'Lokali',
         private: 'Privatno',
         doNotPark: 'Ne parkiraj',
@@ -530,6 +538,7 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
       loading: 'Učitavanje mape parkinga uživo...',
       emptyTitle: {
         alerts: 'Još nema aktivnih upozorenja',
+        freeParking: 'Još nema označenih besplatnih parkinga',
         venues: 'Još nema dodatih parkinga lokala',
         private: 'Još nema objavljenih privatnih mesta',
         default: 'Još nema aktivnih slobodnih mesta',
@@ -547,8 +556,8 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
       gpsDenied: 'Pristup lokaciji je odbijen. Dodirnite bilo gde na mapi da označite mesto.',
       gpsCarUnavailable: 'GPS nije dostupan u ovom pregledaču.',
       gpsCarDenied: 'Dozvolite pristup GPS lokaciji da biste sačuvali mesto auta.',
-      openStreetFallback: 'Slobodno ulično mesto',
-      alwaysFreeFallback: 'Stalno slobodno mesto',
+      openStreetFallback: 'Slobodno mesto na ulici',
+      alwaysFreeFallback: 'Besplatan parking',
       car: {
         saveBtn: 'Sačuvaj moj auto',
         myCarBtn: 'Moj auto',
@@ -563,7 +572,7 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
       toasts: {
         created: {
           free_now: 'Slobodno mesto je objavljeno na 45 minuta.',
-          always_free: 'Uvek slobodno mesto je objavljeno.',
+          always_free: 'Besplatan parking je objavljen.',
           disabled_spot: 'Parking mesto za invalide je objavljeno.',
           venue_parking: 'Parking lokala je objavljen na mapi.',
           private_parking: 'Privatno parking mesto je objavljeno na mapi.',
@@ -578,8 +587,8 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
         confirmedAlert: 'Upozorenje je potvrđeno.',
         confirmedVenue: 'Tačnost parkinga lokala je potvrđena.',
         confirmedPrivate: 'Tačnost privatnog mesta je potvrđena.',
-        confirmedAlwaysFree: 'Stalno slobodno mesto je potvrđeno.',
-        confirmedFreeNow: 'Tačnost potvrđena! Mesto produženo na 45 min.',
+        confirmedAlwaysFree: 'Besplatan parking je potvrđen.',
+        confirmedFreeNow: 'Tačnost potvrđena! Slobodno mesto produženo na 45 min.',
         venueReportedTaken: (available, capacity) =>
           `Prijavljeno zauzeto: ${available}/${capacity} slobodno.`,
         alertResolved: 'Označeno kao rešeno. Upozorenje se uskoro uklanja.',
@@ -607,17 +616,17 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
       titleVenue: 'Dodaj parking lokala',
       titlePrivate: 'Ponudi privatno mesto',
       titleTaken: 'Prijavi zauzeto mesto',
-      titleFree: 'Označi slobodno parking mesto',
+      titleFree: 'Označi parking mesto',
       closeAria: 'Otkaži dodavanje pina',
       voiceTakenNotice: 'Glasom izabran status: Zauzeto',
       voiceBackToFree: 'Vrati na slobodno',
       groupParking: 'Parking',
       groupAlerts: 'Zabrane i upozorenja',
       options: {
-        freeNowTitle: 'Slobodno sada',
-        freeNowDesc: 'Ističe za 45 min',
-        alwaysFreeTitle: 'Uvek slobodno',
-        alwaysFreeDesc: 'Stalno slobodno mesto',
+        freeNowTitle: 'Slobodno mesto',
+        freeNowDesc: 'Trenutno prazno · Ističe za 45 min',
+        alwaysFreeTitle: 'Besplatan parking',
+        alwaysFreeDesc: 'Bez naplate (ne znači da je prazno)',
         venueTitle: 'Parking lokala (restoran, kafić, firma)',
         venueDesc: 'Podesite ukupan kapacitet i koliko mesta je trenutno slobodno',
         privateTitle: 'Privatno mesto (dvorište / prilaz)',
@@ -703,6 +712,7 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
         private: 'Objavi privatno mesto',
         alert: 'Objavi zabranu / upozorenje',
         taken: 'Objavi da je zauzeto',
+        freeParking: 'Objavi besplatan parking',
         free: 'Objavi slobodno mesto',
       },
     },
@@ -717,8 +727,8 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
     },
     pin: {
       defaultHeading: {
-        freeNow: 'Slobodno parking mesto',
-        alwaysFree: 'Uvek slobodno mesto',
+        freeNow: 'Slobodno mesto',
+        alwaysFree: 'Besplatan parking',
         disabledSpot: 'Parking za invalide',
         venue: 'Parking lokala',
         private: 'Privatno mesto',
@@ -1009,8 +1019,8 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
         '1. Tap the Share icon at the bottom of the screen → 2. Choose "Add to Home Screen".',
     },
     statusLabels: {
-      free_now: 'Free Now',
-      always_free: 'Always Free',
+      free_now: 'Spot available',
+      always_free: 'Free parking',
       disabled_spot: 'Accessible Parking',
       venue_parking: 'Venue Parking',
       private_parking: 'Private Spot',
@@ -1021,14 +1031,16 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
       police: 'Police',
     },
     pinLabels: {
-      free: 'FREE',
+      free: 'Free parking',
+      availableCompact: 'Available',
+      freeParkingCompact: 'Free parking',
       taken: 'TAKEN',
       stop: 'STOP',
       noParkingShort: 'NO PARK',
       roadworksShort: 'WORKS',
       policeShort: 'POLICE',
       full: 'Full',
-      freeCount: (available, capacity) => `${available}/${capacity} free`,
+      freeCount: (available, capacity) => `${available}/${capacity} available`,
       privateFree: 'Private',
       privateTaken: 'Private · Taken',
       accessible: 'ACCESSIBLE',
@@ -1049,14 +1061,15 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
       filtersMobileAria: 'Filter mobile spots and alerts',
       filters: {
         all: 'All',
-        free: 'Free',
+        free: 'Available',
+        freeParking: 'Free parking',
         venues: 'Venues',
         private: 'Private',
         alerts: 'Alerts',
       },
       legend: {
-        free45: 'Free (45m)',
-        alwaysFree: 'Always Free',
+        free45: 'Spot available (45m)',
+        alwaysFree: 'Free parking',
         venues: 'Venues',
         private: 'Private',
         doNotPark: 'Do Not Park',
@@ -1067,9 +1080,10 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
       loading: 'Loading live parking map...',
       emptyTitle: {
         alerts: 'No active alerts reported yet',
+        freeParking: 'No free parking locations marked yet',
         venues: 'No venue parking added yet',
         private: 'No private parking spots posted yet',
-        default: 'No active free spots reported yet',
+        default: 'No active available spots reported yet',
       },
       emptySubtitle:
         'Tap anywhere on the map or click the button below to add a parking spot, venue, private spot, or alert.',
@@ -1084,8 +1098,8 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
       gpsDenied: 'Location access denied. Tap anywhere on the map to mark a spot.',
       gpsCarUnavailable: 'GPS is unavailable in this browser.',
       gpsCarDenied: 'Allow GPS location access to save your parked car spot.',
-      openStreetFallback: 'Open street space',
-      alwaysFreeFallback: 'Permanent free spot',
+      openStreetFallback: 'Available street spot',
+      alwaysFreeFallback: 'Free parking',
       car: {
         saveBtn: 'Save My Car',
         myCarBtn: 'My Car',
@@ -1099,8 +1113,8 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
       },
       toasts: {
         created: {
-          free_now: 'Free spot published for 45 minutes.',
-          always_free: 'Always-free spot published.',
+          free_now: 'Available spot published for 45 minutes.',
+          always_free: 'Free parking location published.',
           disabled_spot: 'Accessible parking spot published.',
           venue_parking: 'Venue parking published on the map.',
           private_parking: 'Private parking spot published on the map.',
@@ -1115,17 +1129,17 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
         confirmedAlert: 'Alert confirmed still active.',
         confirmedVenue: 'Venue parking availability confirmed.',
         confirmedPrivate: 'Private spot confirmed.',
-        confirmedAlwaysFree: 'Always-free spot confirmed.',
-        confirmedFreeNow: 'Confirmed! Spot timer refreshed for 45 min.',
+        confirmedAlwaysFree: 'Free parking confirmed.',
+        confirmedFreeNow: 'Confirmed! Available spot timer refreshed for 45 min.',
         venueReportedTaken: (available, capacity) =>
-          `Reported taken: ${available}/${capacity} free.`,
+          `Reported taken: ${available}/${capacity} available.`,
         alertResolved: 'Marked as resolved. Alert will clear shortly.',
         markedTaken: 'Marked as taken.',
         venueFullToast: 'Marked as full (0 spaces left).',
-        venueUpdatedToast: (available, capacity) => `Updated: ${available}/${capacity} free.`,
+        venueUpdatedToast: (available, capacity) => `Updated: ${available}/${capacity} available.`,
         offerUpdated: 'Daily offer updated.',
         offerRemoved: 'Daily offer removed.',
-        privateFreeToast: 'Private spot marked as free.',
+        privateFreeToast: 'Private spot marked as available.',
         privateTakenToast: 'Private spot marked as taken.',
         spotDeletedToast: 'Private spot listing deleted.',
       },
@@ -1144,17 +1158,17 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
       titleVenue: 'Add Venue Parking',
       titlePrivate: 'Offer Private Parking',
       titleTaken: 'Report Taken Spot',
-      titleFree: 'Mark Free Parking Spot',
+      titleFree: 'Mark Parking Spot',
       closeAria: 'Cancel adding pin',
       voiceTakenNotice: 'Voice detected status: Taken',
-      voiceBackToFree: 'Switch to free',
+      voiceBackToFree: 'Switch to available',
       groupParking: 'Parking',
       groupAlerts: 'Warnings & Restrictions',
       options: {
-        freeNowTitle: 'Free Now',
-        freeNowDesc: 'Auto-expires in 45 min',
-        alwaysFreeTitle: 'Always Free',
-        alwaysFreeDesc: 'Permanent free spot',
+        freeNowTitle: 'Spot available',
+        freeNowDesc: 'Empty right now · Expires in 45 min',
+        alwaysFreeTitle: 'Free parking',
+        alwaysFreeDesc: 'No fee (availability may vary)',
         venueTitle: 'Venue Parking (restaurant, cafe, business)',
         venueDesc: 'Set total capacity and how many spaces are currently free',
         privateTitle: 'Private Spot (yard / driveway)',
@@ -1240,7 +1254,8 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
         private: 'Publish Private Spot',
         alert: 'Publish Warning / Restriction',
         taken: 'Publish Taken Status',
-        free: 'Publish Free Spot',
+        freeParking: 'Publish Free Parking',
+        free: 'Publish Available Spot',
       },
     },
     voice: {
@@ -1254,8 +1269,8 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
     },
     pin: {
       defaultHeading: {
-        freeNow: 'Free Parking Spot',
-        alwaysFree: 'Always Free Spot',
+        freeNow: 'Spot available',
+        alwaysFree: 'Free parking',
         disabledSpot: 'Accessible Parking',
         venue: 'Venue Parking',
         private: 'Private Spot',
@@ -1263,11 +1278,11 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
       lockBtn: 'Lock',
       lockTitle: 'Lock PIN mode',
       privateBadge: 'Private',
-      privateStatusFree: 'Free',
+      privateStatusFree: 'Available',
       privateStatusTaken: 'Taken',
       venueLabel: 'Venue Parking',
       venueFullBadge: (capacity) => `Full (0/${capacity})`,
-      venueAvailBadge: (available, capacity) => `${available}/${capacity} free`,
+      venueAvailBadge: (available, capacity) => `${available}/${capacity} available`,
       dailyOfferTitle: 'Daily Offer',
       confirmationSingular: 'confirmation',
       confirmationPlural: 'confirmations',
@@ -1275,7 +1290,7 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
       noDriverNotes: 'No additional driver notes provided.',
       directions: 'Directions',
       ownerToggleTaken: 'Mark Taken',
-      ownerToggleFree: 'Mark Free',
+      ownerToggleFree: 'Mark Available',
       ownerDeleteBtn: 'Delete Listing',
       ownerConfirmDelete: 'Confirm',
       ownerCancelDelete: 'Cancel',
@@ -1304,10 +1319,10 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
       venuePinAria: '4-digit venue PIN',
       unlockBtn: 'Unlock',
       wrongPinError: 'Incorrect PIN. Please try again.',
-      minusOneFree: '-1 free',
-      plusOneFree: '+1 free',
+      minusOneFree: '-1 available',
+      plusOneFree: '+1 available',
       fullZero: 'Full (0)',
-      allFreeBtn: 'All Free',
+      allFreeBtn: 'All Available',
       editOfferLabel: 'Edit daily offer',
       offerSaved: 'Saved',
       offerInputPlaceholder: 'e.g., Free coffee with lunch',
