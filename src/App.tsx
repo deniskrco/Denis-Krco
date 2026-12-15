@@ -14,6 +14,7 @@ import { PWAInstallButton } from './components/PWAInstallButton';
 import { OfflineIndicator } from './components/OfflineIndicator';
 import { SosAlertListener } from './components/SosAlertListener';
 import { HowItWorksModal } from './components/HowItWorksModal';
+import { InstallAppPrompt } from './components/InstallAppPrompt';
 
 export default function App() {
   const { lang, setLang, t } = useLanguage();
@@ -172,6 +173,7 @@ export default function App() {
       />
 
       <HowItWorksModal isOpen={isGuideOpen} onClose={() => setIsGuideOpen(false)} />
+      <InstallAppPrompt />
     </div>
   );
 }

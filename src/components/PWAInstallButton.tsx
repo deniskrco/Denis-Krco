@@ -38,7 +38,7 @@ export const PWAInstallButton: React.FC = () => {
         </button>
 
         {showIOSGuide && (
-          <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 p-4 backdrop-blur-xs sm:items-center">
+          <div className="fixed inset-0 z-[1260] flex items-end justify-center bg-black/50 p-4 backdrop-blur-xs sm:items-center">
             <div className="w-full max-w-sm rounded-3xl bg-white p-6 shadow-xl">
               <div className="flex items-center justify-between">
                 <h3 className="text-base font-bold text-slate-900">{t.pwa.iosTitle}</h3>

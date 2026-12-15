@@ -30,6 +30,12 @@ export interface TranslationDictionary {
     iosStep2Pre: string;
     iosAddHome: string;
     gotIt: string;
+    bannerTitle: string;
+    bannerSubtitle: string;
+    installAppFull: string;
+    addToScreenBtn: string;
+    dismissAria: string;
+    iosTooltipSteps: string;
   };
   statusLabels: Record<SpotStatus, string>;
   pinLabels: {
@@ -457,6 +463,13 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
       iosStep2Pre: 'Skrolujte nadole i izaberite',
       iosAddHome: 'Dodaj na početni ekran',
       gotIt: 'Razumem',
+      bannerTitle: 'Instaliraj Parkingsabac',
+      bannerSubtitle: 'Brži pristup mapi i SOS pozivima direktno sa ekrana telefona.',
+      installAppFull: 'Instaliraj aplikaciju',
+      addToScreenBtn: 'Dodaj na ekran',
+      dismissAria: 'Zatvori predlog za instalaciju',
+      iosTooltipSteps:
+        "1. Dodirni ikonicu Deli (Share) na dnu ekrana → 2. Izaberi 'Dodaj na početni ekran' (Add to Home Screen).",
     },
     statusLabels: {
       free_now: 'Slobodno sada',
@@ -987,6 +1000,13 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
       iosStep2Pre: 'Scroll down and select',
       iosAddHome: 'Add to Home Screen',
       gotIt: 'Got it',
+      bannerTitle: 'Install Parkingsabac',
+      bannerSubtitle: 'Instant access to the live map and SOS alerts from your home screen.',
+      installAppFull: 'Install App',
+      addToScreenBtn: 'Add to Home Screen',
+      dismissAria: 'Dismiss install prompt',
+      iosTooltipSteps:
+        '1. Tap the Share icon at the bottom of the screen → 2. Choose "Add to Home Screen".',
     },
     statusLabels: {
       free_now: 'Free Now',
