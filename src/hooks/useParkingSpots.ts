@@ -8,6 +8,12 @@ import {
   type ParkingSpot,
   type SpotStatus,
 } from '../types/parking';
+import { adminDeleteRecord } from '../utils/adminMode';
+import {
+  getSpotNotificationsEnabledPreference,
+  showBrowserNotification,
+} from '../utils/browserNotifications';
+import { getFriendlyErrorMessage, toFriendlyError } from '../utils/networkError';
 import { calculateDistanceMeters, lockVenuePin } from '../utils/session';
 
 const TAKEN_FADE_MS = 5 * 60 * 1000;
@@ -370,6 +376,33 @@ export function useParkingSpots() {
 
   const rawSpotsRef = useRef<ParkingSpot[]>([]);
   rawSpotsRef.current = rawSpots;
+  const knownSpotIdsRef = useRef<Set<string>>(new Set());
+  const hasLoadedOnceRef = useRef(false);
+  const ownCreatedSpotIdsRef = useRef<Set<string>>(new Set());
+  const notifiedSpotIdsRef = useRef<Set<string>>(new Set());
+
+  const maybeNotifyNewSpot = useCallback((spot: ParkingSpot) => {
+    if (spot.status === 'taken') return;
+    if (ownCreatedSpotIdsRef.current.has(spot.id)) return;
+    if (notifiedSpotIdsRef.current.has(spot.id)) return;
+    if (!getSpotNotificationsEnabledPreference()) return;
+
+    notifiedSpotIdsRef.current.add(spot.id);
+    const dict = tRef.current;
+    const statusLabel = dict.statusLabels[spot.status];
+    const body =
+      spot.venue_name ||
+      spot.title ||
+      spot.description ||
+      dict.notifications.spotBodyFallback;
+
+    void showBrowserNotification({
+      title: dict.notifications.spotTitle(statusLabel),
+      body,
+      tag: `spot-${spot.id}`,
+      url: '/',
+    });
+  }, []);
 
   const upsertSpot = useCallback((incoming: ParkingSpot) => {
     setRawSpots((prev) => {
@@ -399,18 +432,45 @@ export function useParkingSpots() {
         .limit(500);
 
       if (queryError) {
-        throw new Error(queryError.message || tRef.current.hooks.loadFailed);
+        throw toFriendlyError(
+          queryError,
+          tRef.current.hooks.networkError,
+          tRef.current.hooks.loadFailed
+        );
       }
 
       const mapped = ((data ?? []) as SupabaseSpotRow[]).map((row) => mapRowToParkingSpot(row));
+      if (!hasLoadedOnceRef.current) {
+        hasLoadedOnceRef.current = true;
+        for (const s of mapped) {
+          knownSpotIdsRef.current.add(s.id);
+        }
+      } else {
+        const recentCutoff = Date.now() - 3 * 60 * 1000;
+        for (const s of mapped) {
+          if (!knownSpotIdsRef.current.has(s.id)) {
+            knownSpotIdsRef.current.add(s.id);
+            const createdMs = new Date(s.createdAt).getTime();
+            if (Number.isFinite(createdMs) && createdMs >= recentCutoff) {
+              maybeNotifyNewSpot(s);
+            }
+          }
+        }
+      }
       setRawSpots(mapped);
       setError(null);
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : tRef.current.hooks.loadFailed);
+      setError(
+        getFriendlyErrorMessage(
+          err,
+          tRef.current.hooks.networkError,
+          tRef.current.hooks.loadFailed
+        )
+      );
     } finally {
       setIsLoading(false);
     }
-  }, []);
+  }, [maybeNotifyNewSpot]);
 
   useEffect(() => {
     void fetchSpots();
@@ -431,12 +491,20 @@ export function useParkingSpots() {
             const deletedId = (payload.old as { id?: string | number } | null)?.id;
             if (deletedId !== undefined && deletedId !== null) {
               const deletedKey = String(deletedId);
+              knownSpotIdsRef.current.delete(deletedKey);
               setRawSpots((prev) => prev.filter((s) => s.id !== deletedKey));
             }
             return;
           }
           if (payload.new && typeof payload.new === 'object') {
-            upsertSpot(mapRowToParkingSpot(payload.new as SupabaseSpotRow));
+            const mapped = mapRowToParkingSpot(payload.new as SupabaseSpotRow);
+            const isNewInsert =
+              payload.eventType === 'INSERT' && !knownSpotIdsRef.current.has(mapped.id);
+            knownSpotIdsRef.current.add(mapped.id);
+            upsertSpot(mapped);
+            if (isNewInsert) {
+              maybeNotifyNewSpot(mapped);
+            }
           }
         }
       )
@@ -451,9 +519,9 @@ export function useParkingSpots() {
     return () => {
       clearInterval(pollInterval);
       setIsRealtimeConnected(false);
-      void client.removeChannel(channel);
+      void client.removeChannel(channel).catch(() => {});
     };
-  }, [fetchSpots, upsertSpot]);
+  }, [fetchSpots, maybeNotifyNewSpot, upsertSpot]);
 
   // Expiration & relative timestamp ticker every 15s
   useEffect(() => {
@@ -554,52 +622,58 @@ export function useParkingSpots() {
               confirmations_count: 1,
             };
 
-      let { data, error: insertError } = await client
-        .from('parking_spots')
-        .insert(fullInsertPayload)
-        .select('*')
-        .single();
-
-      // Fallback cleanly if optional new columns do not yet exist in remote Supabase schema
-      if (insertError && isMissingColumnError(insertError)) {
-        const fallbackResult = await client
+      try {
+        let { data, error: insertError } = await client
           .from('parking_spots')
-          .insert(coreInsertPayload)
+          .insert(fullInsertPayload)
           .select('*')
           .single();
-        data = fallbackResult.data;
-        insertError = fallbackResult.error;
-      }
 
-      if (insertError || !data) {
-        throw new Error(insertError?.message || dict.hooks.saveFailed);
-      }
+        // Fallback cleanly if optional new columns do not yet exist in remote Supabase schema
+        if (insertError && isMissingColumnError(insertError)) {
+          const fallbackResult = await client
+            .from('parking_spots')
+            .insert(coreInsertPayload)
+            .select('*')
+            .single();
+          data = fallbackResult.data;
+          insertError = fallbackResult.error;
+        }
 
-      const localMeta: VenueLocalMeta | undefined = isVenue
-        ? {
-            venue_name: venueName || title,
-            capacity,
-            available_spots,
-            access_note: accessNote || null,
-            venue_pin: venuePin,
-            daily_offer: dailyOffer,
-          }
-        : isPrivate
+        if (insertError || !data) {
+          throw toFriendlyError(insertError, dict.hooks.networkError, dict.hooks.saveFailed);
+        }
+
+        const localMeta: VenueLocalMeta | undefined = isVenue
           ? {
+              venue_name: venueName || title,
+              capacity,
+              available_spots,
               access_note: accessNote || null,
               venue_pin: venuePin,
-              is_private_host: true,
+              daily_offer: dailyOffer,
             }
-          : undefined;
+          : isPrivate
+            ? {
+                access_note: accessNote || null,
+                venue_pin: venuePin,
+                is_private_host: true,
+              }
+            : undefined;
 
-      if (localMeta) {
-        writeVenueMeta(String((data as SupabaseSpotRow).id), localMeta);
+        if (localMeta) {
+          writeVenueMeta(String((data as SupabaseSpotRow).id), localMeta);
+        }
+
+        const spot = mapRowToParkingSpot(data as SupabaseSpotRow, localMeta);
+        ownCreatedSpotIdsRef.current.add(spot.id);
+        knownSpotIdsRef.current.add(spot.id);
+        upsertSpot(spot);
+        setNowMs(Date.now());
+        return spot;
+      } catch (err: unknown) {
+        throw toFriendlyError(err, dict.hooks.networkError, dict.hooks.saveFailed);
       }
-
-      const spot = mapRowToParkingSpot(data as SupabaseSpotRow, localMeta);
-      upsertSpot(spot);
-      setNowMs(Date.now());
-      return spot;
     },
     [upsertSpot]
   );
@@ -615,84 +689,88 @@ export function useParkingSpots() {
       checkSpotCooldown(spotId, dict.hooks.cooldownError);
       enforceLocalRateLimit(dict.hooks.rateLimitError);
 
-      const { data: existing, error: fetchError } = await client
-        .from('parking_spots')
-        .select('*')
-        .eq('id', spotId)
-        .single();
+      try {
+        const { data: existing, error: fetchError } = await client
+          .from('parking_spots')
+          .select('*')
+          .eq('id', spotId)
+          .single();
 
-      if (fetchError || !existing) {
-        throw new Error(fetchError?.message || dict.hooks.pinNotFound);
-      }
+        if (fetchError || !existing) {
+          throw toFriendlyError(fetchError, dict.hooks.networkError, dict.hooks.pinNotFound);
+        }
 
-      const existingRow = existing as SupabaseSpotRow;
-      const existingStatus =
-        existingRow.status && VALID_STATUSES.has(existingRow.status)
-          ? (existingRow.status as SpotStatus)
-          : 'free_now';
-      const nextStatus: SpotStatus = existingStatus === 'taken' ? 'free_now' : existingStatus;
-      const nowIso = new Date().toISOString();
+        const existingRow = existing as SupabaseSpotRow;
+        const existingStatus =
+          existingRow.status && VALID_STATUSES.has(existingRow.status)
+            ? (existingRow.status as SpotStatus)
+            : 'free_now';
+        const nextStatus: SpotStatus = existingStatus === 'taken' ? 'free_now' : existingStatus;
+        const nowIso = new Date().toISOString();
 
-      const currentLocal = rawSpotsRef.current.find((s) => s.id === spotId);
-      const nextCount =
-        Math.max(
-          1,
-          Number(
-            existingRow.confirmations_count ??
-              existingRow.confirmations ??
-              currentLocal?.confirmations_count ??
-              currentLocal?.confirmations ??
-              1
-          )
-        ) + 1;
+        const currentLocal = rawSpotsRef.current.find((s) => s.id === spotId);
+        const nextCount =
+          Math.max(
+            1,
+            Number(
+              existingRow.confirmations_count ??
+                existingRow.confirmations ??
+                currentLocal?.confirmations_count ??
+                currentLocal?.confirmations ??
+                1
+            )
+          ) + 1;
 
-      const nextIsFree =
-        nextStatus === 'venue_parking'
-          ? (existingRow.available_spots ?? currentLocal?.available_spots ?? 1) > 0
-          : nextStatus === 'private_parking'
-            ? (existingRow.is_free ?? currentLocal?.isFree ?? true)
-            : !isAlertStatus(nextStatus);
+        const nextIsFree =
+          nextStatus === 'venue_parking'
+            ? (existingRow.available_spots ?? currentLocal?.available_spots ?? 1) > 0
+            : nextStatus === 'private_parking'
+              ? (existingRow.is_free ?? currentLocal?.isFree ?? true)
+              : !isAlertStatus(nextStatus);
 
-      let { data: updated, error: updateError } = await client
-        .from('parking_spots')
-        .update({
-          is_free: nextIsFree,
-          status: nextStatus,
-          confirmations: nextCount,
-          confirmations_count: nextCount,
-          updated_at: nowIso,
-        })
-        .eq('id', spotId)
-        .select('*')
-        .single();
-
-      if (updateError && isMissingColumnError(updateError)) {
-        const fallbackResult = await client
+        let { data: updated, error: updateError } = await client
           .from('parking_spots')
           .update({
             is_free: nextIsFree,
             status: nextStatus,
             confirmations: nextCount,
+            confirmations_count: nextCount,
             updated_at: nowIso,
           })
           .eq('id', spotId)
           .select('*')
           .single();
-        updated = fallbackResult.data;
-        updateError = fallbackResult.error;
-      }
 
-      if (updateError || !updated) {
-        throw new Error(updateError?.message || dict.hooks.confirmFailed);
-      }
+        if (updateError && isMissingColumnError(updateError)) {
+          const fallbackResult = await client
+            .from('parking_spots')
+            .update({
+              is_free: nextIsFree,
+              status: nextStatus,
+              confirmations: nextCount,
+              updated_at: nowIso,
+            })
+            .eq('id', spotId)
+            .select('*')
+            .single();
+          updated = fallbackResult.data;
+          updateError = fallbackResult.error;
+        }
 
-      recordSpotCooldown(spotId);
-      const spot = mapRowToParkingSpot(updated as SupabaseSpotRow);
-      spot.confirmations = nextCount;
-      spot.confirmations_count = nextCount;
-      upsertSpot(spot);
-      setNowMs(Date.now());
-      return spot;
+        if (updateError || !updated) {
+          throw toFriendlyError(updateError, dict.hooks.networkError, dict.hooks.confirmFailed);
+        }
+
+        recordSpotCooldown(spotId);
+        const spot = mapRowToParkingSpot(updated as SupabaseSpotRow);
+        spot.confirmations = nextCount;
+        spot.confirmations_count = nextCount;
+        upsertSpot(spot);
+        setNowMs(Date.now());
+        return spot;
+      } catch (err: unknown) {
+        throw toFriendlyError(err, dict.hooks.networkError, dict.hooks.confirmFailed);
+      }
     },
     [upsertSpot]
   );
@@ -723,66 +801,78 @@ export function useParkingSpots() {
           available_spots: nextAvailable,
         };
 
-        let { data: updated, error: updateError } = await client
-          .from('parking_spots')
-          .update({
-            available_spots: nextAvailable,
-            is_free: nextAvailable > 0,
-            updated_at: nowIso,
-          })
-          .eq('id', spotId)
-          .select('*')
-          .single();
-
-        if (updateError && isMissingColumnError(updateError)) {
-          const fallbackResult = await client
+        try {
+          let { data: updated, error: updateError } = await client
             .from('parking_spots')
             .update({
+              available_spots: nextAvailable,
               is_free: nextAvailable > 0,
               updated_at: nowIso,
             })
             .eq('id', spotId)
             .select('*')
             .single();
-          updated = fallbackResult.data;
-          updateError = fallbackResult.error;
+
+          if (updateError && isMissingColumnError(updateError)) {
+            const fallbackResult = await client
+              .from('parking_spots')
+              .update({
+                is_free: nextAvailable > 0,
+                updated_at: nowIso,
+              })
+              .eq('id', spotId)
+              .select('*')
+              .single();
+            updated = fallbackResult.data;
+            updateError = fallbackResult.error;
+          }
+
+          if (updateError || !updated) {
+            throw toFriendlyError(
+              updateError,
+              dict.hooks.networkError,
+              dict.hooks.venueTakenFailed
+            );
+          }
+
+          recordSpotCooldown(spotId);
+          writeVenueMeta(spotId, venueMeta);
+          const spot = mapRowToParkingSpot(updated as SupabaseSpotRow, {
+            ...(readVenueMetaMap()[spotId] ?? {}),
+            available_spots: nextAvailable,
+          });
+          upsertSpot(spot);
+          setNowMs(Date.now());
+          return spot;
+        } catch (err: unknown) {
+          throw toFriendlyError(err, dict.hooks.networkError, dict.hooks.venueTakenFailed);
         }
+      }
+
+      try {
+        const { data: updated, error: updateError } = await client
+          .from('parking_spots')
+          .update({
+            is_free: false,
+            status: 'taken',
+            updated_at: nowIso,
+          })
+          .eq('id', spotId)
+          .select('*')
+          .single();
 
         if (updateError || !updated) {
-          throw new Error(updateError?.message || dict.hooks.venueTakenFailed);
+          throw toFriendlyError(updateError, dict.hooks.networkError, dict.hooks.updateFailed);
         }
 
         recordSpotCooldown(spotId);
-        writeVenueMeta(spotId, venueMeta);
-        const spot = mapRowToParkingSpot(updated as SupabaseSpotRow, {
-          ...(readVenueMetaMap()[spotId] ?? {}),
-          available_spots: nextAvailable,
-        });
+        const spot = mapRowToParkingSpot(updated as SupabaseSpotRow);
         upsertSpot(spot);
         setNowMs(Date.now());
         return spot;
+      } catch (err: unknown) {
+        throw toFriendlyError(err, dict.hooks.networkError, dict.hooks.updateFailed);
       }
-
-      const { data: updated, error: updateError } = await client
-        .from('parking_spots')
-        .update({
-          is_free: false,
-          status: 'taken',
-          updated_at: nowIso,
-        })
-        .eq('id', spotId)
-        .select('*')
-        .single();
-
-      if (updateError || !updated) {
-        throw new Error(updateError?.message || dict.hooks.updateFailed);
-      }
-
-      recordSpotCooldown(spotId);
-      const spot = mapRowToParkingSpot(updated as SupabaseSpotRow);
-      upsertSpot(spot);
-      setNowMs(Date.now());
-      return spot;
     },
     [upsertSpot]
   );
@@ -809,42 +899,46 @@ export function useParkingSpots() {
         daily_offer: localSpot?.daily_offer ?? null,
       };
 
-      let { data: updated, error: updateError } = await client
-        .from('parking_spots')
-        .update({
-          available_spots: clampedAvailable,
-          capacity,
-          is_free: clampedAvailable > 0,
-          updated_at: nowIso,
-        })
-        .eq('id', spotId)
-        .select('*')
-        .single();
-
-      // Graceful fallback if available_spots/capacity columns aren't added yet in Supabase
-      if (updateError && isMissingColumnError(updateError)) {
-        const fallbackResult = await client
+      try {
+        let { data: updated, error: updateError } = await client
           .from('parking_spots')
           .update({
+            available_spots: clampedAvailable,
+            capacity,
             is_free: clampedAvailable > 0,
             updated_at: nowIso,
           })
           .eq('id', spotId)
           .select('*')
           .single();
-        updated = fallbackResult.data;
-        updateError = fallbackResult.error;
-      }
 
-      if (updateError || !updated) {
-        throw new Error(updateError?.message || dict.hooks.venueCountFailed);
-      }
+        // Graceful fallback if available_spots/capacity columns aren't added yet in Supabase
+        if (updateError && isMissingColumnError(updateError)) {
+          const fallbackResult = await client
+            .from('parking_spots')
+            .update({
+              is_free: clampedAvailable > 0,
+              updated_at: nowIso,
+            })
+            .eq('id', spotId)
+            .select('*')
+            .single();
+          updated = fallbackResult.data;
+          updateError = fallbackResult.error;
+        }
 
-      writeVenueMeta(spotId, venueMeta);
-      const spot = mapRowToParkingSpot(updated as SupabaseSpotRow, venueMeta);
-      upsertSpot(spot);
-      setNowMs(Date.now());
-      return spot;
+        if (updateError || !updated) {
+          throw toFriendlyError(updateError, dict.hooks.networkError, dict.hooks.venueCountFailed);
+        }
+
+        writeVenueMeta(spotId, venueMeta);
+        const spot = mapRowToParkingSpot(updated as SupabaseSpotRow, venueMeta);
+        upsertSpot(spot);
+        setNowMs(Date.now());
+        return spot;
+      } catch (err: unknown) {
+        throw toFriendlyError(err, dict.hooks.networkError, dict.hooks.venueCountFailed);
+      }
     },
     [upsertSpot]
   );
@@ -870,38 +964,42 @@ export function useParkingSpots() {
         daily_offer: cleanOffer,
       };
 
-      let { data: updated, error: updateError } = await client
-        .from('parking_spots')
-        .update({
-          daily_offer: cleanOffer,
-          updated_at: nowIso,
-        })
-        .eq('id', spotId)
-        .select('*')
-        .single();
-
-      if (updateError && isMissingColumnError(updateError)) {
-        const fallbackResult = await client
+      try {
+        let { data: updated, error: updateError } = await client
           .from('parking_spots')
           .update({
+            daily_offer: cleanOffer,
             updated_at: nowIso,
           })
           .eq('id', spotId)
           .select('*')
           .single();
-        updated = fallbackResult.data;
-        updateError = fallbackResult.error;
-      }
 
-      if (updateError || !updated) {
-        throw new Error(updateError?.message || dict.hooks.offerFailed);
-      }
+        if (updateError && isMissingColumnError(updateError)) {
+          const fallbackResult = await client
+            .from('parking_spots')
+            .update({
+              updated_at: nowIso,
+            })
+            .eq('id', spotId)
+            .select('*')
+            .single();
+          updated = fallbackResult.data;
+          updateError = fallbackResult.error;
+        }
 
-      writeVenueMeta(spotId, venueMeta);
-      const spot = mapRowToParkingSpot(updated as SupabaseSpotRow, venueMeta);
-      upsertSpot(spot);
-      setNowMs(Date.now());
-      return spot;
+        if (updateError || !updated) {
+          throw toFriendlyError(updateError, dict.hooks.networkError, dict.hooks.offerFailed);
+        }
+
+        writeVenueMeta(spotId, venueMeta);
+        const spot = mapRowToParkingSpot(updated as SupabaseSpotRow, venueMeta);
+        upsertSpot(spot);
+        setNowMs(Date.now());
+        return spot;
+      } catch (err: unknown) {
+        throw toFriendlyError(err, dict.hooks.networkError, dict.hooks.offerFailed);
+      }
     },
     [upsertSpot]
   );
@@ -915,25 +1013,33 @@ export function useParkingSpots() {
       }
 
       const nowIso = new Date().toISOString();
-      const { data: updated, error: updateError } = await client
-        .from('parking_spots')
-        .update({
-          is_free: nextFree,
-          status: 'private_parking',
-          updated_at: nowIso,
-        })
-        .eq('id', spotId)
-        .select('*')
-        .single();
+      try {
+        const { data: updated, error: updateError } = await client
+          .from('parking_spots')
+          .update({
+            is_free: nextFree,
+            status: 'private_parking',
+            updated_at: nowIso,
+          })
+          .eq('id', spotId)
+          .select('*')
+          .single();
 
-      if (updateError || !updated) {
-        throw new Error(updateError?.message || dict.hooks.privateToggleFailed);
+        if (updateError || !updated) {
+          throw toFriendlyError(
+            updateError,
+            dict.hooks.networkError,
+            dict.hooks.privateToggleFailed
+          );
+        }
+
+        const spot = mapRowToParkingSpot(updated as SupabaseSpotRow);
+        upsertSpot(spot);
+        setNowMs(Date.now());
+        return spot;
+      } catch (err: unknown) {
+        throw toFriendlyError(err, dict.hooks.networkError, dict.hooks.privateToggleFailed);
       }
-
-      const spot = mapRowToParkingSpot(updated as SupabaseSpotRow);
-      upsertSpot(spot);
-      setNowMs(Date.now());
-      return spot;
     },
     [upsertSpot]
   );
@@ -945,19 +1051,44 @@ export function useParkingSpots() {
       throw new Error(supabaseConfigError || dict.hooks.supabaseMissing);
     }
 
-    const { error: deleteError } = await client
-      .from('parking_spots')
-      .delete()
-      .eq('id', spotId);
+    try {
+      const { error: deleteError } = await client
+        .from('parking_spots')
+        .delete()
+        .eq('id', spotId);
 
-    if (deleteError) {
-      throw new Error(deleteError.message || dict.hooks.deleteFailed);
+      if (deleteError) {
+        throw toFriendlyError(deleteError, dict.hooks.networkError, dict.hooks.deleteFailed);
+      }
+
+      lockVenuePin(spotId);
+      removeVenueMeta(spotId);
+      setRawSpots((prev) => prev.filter((s) => s.id !== spotId));
+      setNowMs(Date.now());
+    } catch (err: unknown) {
+      throw toFriendlyError(err, dict.hooks.networkError, dict.hooks.deleteFailed);
     }
+  }, []);
 
-    lockVenuePin(spotId);
-    removeVenueMeta(spotId);
-    setRawSpots((prev) => prev.filter((s) => s.id !== spotId));
-    setNowMs(Date.now());
+  const adminDeleteSpot = useCallback(async (spotId: string): Promise<boolean> => {
+    const dict = tRef.current;
+    try {
+      const ok = await adminDeleteRecord({
+        tableName: 'parking_spots',
+        recordId: spotId,
+      });
+      if (!ok) {
+        return false;
+      }
+
+      lockVenuePin(spotId);
+      removeVenueMeta(spotId);
+      setRawSpots((prev) => prev.filter((s) => s.id !== spotId));
+      setNowMs(Date.now());
+      return true;
+    } catch (err: unknown) {
+      throw toFriendlyError(err, dict.hooks.networkError, dict.map.errors.adminDeleteFailed);
+    }
   }, []);
 
   const spots = useMemo(
@@ -979,5 +1110,6 @@ export function useParkingSpots() {
     updateVenueOffer,
     togglePrivateAvailability,
     deleteSpot,
+    adminDeleteSpot,
   };
 }

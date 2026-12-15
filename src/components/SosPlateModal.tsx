@@ -6,11 +6,13 @@ import {
   MapPin,
   Plus,
   Send,
+  Shield,
   ShieldCheck,
   Siren,
   Trash2,
   X,
 } from 'lucide-react';
+import { useAdmin } from '../context/AdminContext';
 import { useLanguage } from '../i18n/LanguageContext';
 import { isSupabaseConfigured, supabase } from '../lib/supabase';
 import {
@@ -23,17 +25,21 @@ import {
   savePlate,
 } from '../utils/plateHash';
 import {
+  broadcastSosDeleted,
   createSosAlert,
+  fetchActiveSosAlerts,
   fetchSosAlertsByIds,
   getSentSosRecords,
   mapSosRow,
   removeSentSosRecord,
+  SOS_DELETED_EVENT,
   SOS_LOCAL_CHANNEL_NAME,
   SOS_LOCAL_EVENT,
   updateLocalSentSosStatus,
   type SentSosRecord,
 } from '../utils/sosAlerts';
 import type { SosAlert } from '../types/parking';
+import { getFriendlyErrorMessage } from '../utils/networkError';
 import { formatElapsedTime } from '../utils/session';
 
 interface SosPlateModalProps {
@@ -46,6 +52,7 @@ type SosTab = 'send' | 'myPlates';
 
 export const SosPlateModal: React.FC<SosPlateModalProps> = ({ isOpen, onClose, onToast }) => {
   const { t } = useLanguage();
+  const { isAdmin, deleteRecordAsAdmin } = useAdmin();
   const [activeTab, setActiveTab] = useState<SosTab>('send');
 
   // Tab 1: Alert Driver
@@ -56,6 +63,13 @@ export const SosPlateModal: React.FC<SosPlateModalProps> = ({ isOpen, onClose, o
   const [sendError, setSendError] = useState<string | null>(null);
   const [sentAlerts, setSentAlerts] = useState<SentSosRecord[]>(() => getSentSosRecords());
   const [nowMs, setNowMs] = useState(() => Date.now());
+
+  // Admin active SOS alerts state
+  const [adminAlerts, setAdminAlerts] = useState<SosAlert[]>([]);
+  const [isLoadingAdminAlerts, setIsLoadingAdminAlerts] = useState(false);
+  const [confirmAdminSosId, setConfirmAdminSosId] = useState<string | null>(null);
+  const [deletingSosId, setDeletingSosId] = useState<string | null>(null);
+  const [adminSosError, setAdminSosError] = useState<string | null>(null);
 
   // Tab 2: My Plate (Protection)
   const [savedPlates, setSavedPlates] = useState<string[]>(() => getSavedPlates());
@@ -92,28 +106,110 @@ export const SosPlateModal: React.FC<SosPlateModalProps> = ({ isOpen, onClose, o
     setSentAlerts(localRecords);
     if (localRecords.length === 0) return;
 
-    const remoteRows = await fetchSosAlertsByIds(localRecords.map((r) => r.id));
-    if (remoteRows.length === 0) return;
+    try {
+      const remoteRows = await fetchSosAlertsByIds(localRecords.map((r) => r.id));
+      if (remoteRows.length === 0) return;
 
-    const byId = new Map(remoteRows.map((row) => [row.id, row]));
-    let updatedRecords = localRecords;
-    for (const rec of localRecords) {
-      const fresh = byId.get(rec.id);
-      if (fresh && fresh.status !== rec.status) {
-        updatedRecords = updateLocalSentSosStatus(rec.id, fresh.status);
+      const byId = new Map(remoteRows.map((row) => [row.id, row]));
+      let updatedRecords = localRecords;
+      for (const rec of localRecords) {
+        const fresh = byId.get(rec.id);
+        if (fresh && fresh.status !== rec.status) {
+          updatedRecords = updateLocalSentSosStatus(rec.id, fresh.status);
+        }
       }
+      setSentAlerts(updatedRecords);
+    } catch {
+      // Keep locally saved sentAlerts intact on transient network failure
     }
-    setSentAlerts(updatedRecords);
   }, []);
 
+  const loadAdminAlerts = useCallback(async () => {
+    if (!isAdmin) {
+      setAdminAlerts([]);
+      return;
+    }
+    setIsLoadingAdminAlerts(true);
+    try {
+      const list = await fetchActiveSosAlerts();
+      setAdminAlerts(list.filter((a) => a.status !== 'resolved'));
+      setAdminSosError(null);
+    } catch (err: unknown) {
+      setAdminSosError(
+        getFriendlyErrorMessage(err, t.hooks.networkError, t.admin.sosDeleteFailed)
+      );
+    } finally {
+      setIsLoadingAdminAlerts(false);
+    }
+  }, [isAdmin, t.hooks.networkError, t.admin.sosDeleteFailed]);
+
   useEffect(() => {
-    if (!isOpen) return;
+    if (!isOpen) {
+      setConfirmAdminSosId(null);
+      setAdminSosError(null);
+      return;
+    }
     setSavedPlates(getSavedPlates());
     void refreshSentAlerts();
+    if (isAdmin) {
+      void loadAdminAlerts();
+    }
     setNowMs(Date.now());
     const timer = setInterval(() => setNowMs(Date.now()), 30000);
     return () => clearInterval(timer);
-  }, [isOpen, refreshSentAlerts]);
+  }, [isOpen, isAdmin, refreshSentAlerts, loadAdminAlerts]);
+
+  useEffect(() => {
+    if (!isOpen || !isAdmin) return;
+
+    const handleLocalUpdate = (e: Event) => {
+      const detail = (e as CustomEvent<SosAlert>).detail;
+      if (!detail) return;
+      setAdminAlerts((prev) => {
+        if (detail.status === 'resolved') {
+          return prev.filter((a) => a.id !== detail.id);
+        }
+        const exists = prev.some((a) => a.id === detail.id);
+        if (!exists) return [detail, ...prev];
+        return prev.map((a) => (a.id === detail.id ? detail : a));
+      });
+    };
+
+    const handleDeleted = (e: Event) => {
+      const deletedId = (e as CustomEvent<string>).detail;
+      if (!deletedId) return;
+      setAdminAlerts((prev) => prev.filter((a) => a.id !== deletedId));
+      setSentAlerts(removeSentSosRecord(deletedId));
+    };
+
+    window.addEventListener(SOS_LOCAL_EVENT, handleLocalUpdate);
+    window.addEventListener(SOS_DELETED_EVENT, handleDeleted);
+
+    const client = supabase;
+    if (!isSupabaseConfigured || !client) {
+      return () => {
+        window.removeEventListener(SOS_LOCAL_EVENT, handleLocalUpdate);
+        window.removeEventListener(SOS_DELETED_EVENT, handleDeleted);
+      };
+    }
+
+    const ch = client
+      .channel('admin_sos_alerts_watch')
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'sos_alerts' },
+        () => {
+          void loadAdminAlerts();
+        }
+      )
+      .subscribe();
+
+    return () => {
+      window.removeEventListener(SOS_LOCAL_EVENT, handleLocalUpdate);
+      window.removeEventListener(SOS_DELETED_EVENT, handleDeleted);
+      void client.removeChannel(ch).catch(() => {});
+    };
+  }, [isOpen, isAdmin, loadAdminAlerts]);
 
   // Subscribe to Realtime updates for sent SOS alert IDs so blocked driver sees "Stižem za 2 min"
   useEffect(() => {
@@ -191,7 +287,7 @@ export const SosPlateModal: React.FC<SosPlateModalProps> = ({ isOpen, onClose, o
       window.removeEventListener(SOS_LOCAL_EVENT, onCustomEvent);
       bc?.close();
       for (const ch of channels) {
-        void client.removeChannel(ch);
+        void client.removeChannel(ch).catch(() => {});
       }
     };
   }, [isOpen, sentAlerts.map((r) => r.id).join(',')]);
@@ -227,12 +323,17 @@ export const SosPlateModal: React.FC<SosPlateModalProps> = ({ isOpen, onClose, o
       });
 
       setSentAlerts(getSentSosRecords());
+      if (isAdmin) {
+        void loadAdminAlerts();
+      }
       setPlateInput('');
       setLocationHint('');
       setMessageText('');
       onToast?.(t.sos.sendTab.sentSuccessToast);
     } catch (err: unknown) {
-      setSendError(err instanceof Error ? err.message : t.sos.sendTab.sendFailed);
+      setSendError(
+        getFriendlyErrorMessage(err, t.hooks.networkError, t.sos.sendTab.sendFailed)
+      );
     } finally {
       setIsSending(false);
     }
@@ -240,6 +341,29 @@ export const SosPlateModal: React.FC<SosPlateModalProps> = ({ isOpen, onClose, o
 
   const handleDismissSent = (id: string) => {
     setSentAlerts(removeSentSosRecord(id));
+  };
+
+  const handleAdminDeleteSos = async (alertId: string) => {
+    setDeletingSosId(alertId);
+    setAdminSosError(null);
+    try {
+      const ok = await deleteRecordAsAdmin('sos_alerts', alertId);
+      if (!ok) {
+        setAdminSosError(t.admin.sosDeleteFailed);
+        return;
+      }
+      broadcastSosDeleted(alertId);
+      setAdminAlerts((prev) => prev.filter((item) => item.id !== alertId));
+      setSentAlerts((prev) => prev.filter((item) => item.id !== alertId));
+      setConfirmAdminSosId(null);
+      onToast?.(t.admin.sosDeletedToast);
+    } catch (err: unknown) {
+      setAdminSosError(
+        getFriendlyErrorMessage(err, t.hooks.networkError, t.admin.sosDeleteFailed)
+      );
+    } finally {
+      setDeletingSosId(null);
+    }
   };
 
   const handleAddMyPlate = (e: React.FormEvent) => {
@@ -510,19 +634,161 @@ export const SosPlateModal: React.FC<SosPlateModalProps> = ({ isOpen, onClose, o
                                 </span>
                               </div>
                             </div>
-                            <button
-                              type="button"
-                              onClick={() => handleDismissSent(item.id)}
-                              aria-label={t.sos.sendTab.clearTrackingAria}
-                              className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-slate-400 hover:bg-white/80 hover:text-slate-700 cursor-pointer"
-                            >
-                              <X className="h-3.5 w-3.5" />
-                            </button>
+                            <div className="flex items-center gap-1 shrink-0">
+                              {isAdmin && confirmAdminSosId !== `sent-${item.id}` && (
+                                <button
+                                  type="button"
+                                  disabled={deletingSosId === item.id}
+                                  onClick={() => setConfirmAdminSosId(`sent-${item.id}`)}
+                                  className="inline-flex min-h-[28px] items-center gap-1 rounded-lg border border-rose-300 bg-rose-50 px-2 py-1 text-[11px] font-bold text-rose-800 hover:bg-rose-100 cursor-pointer"
+                                >
+                                  <Trash2 className="h-3 w-3 shrink-0" aria-hidden="true" />
+                                  {t.admin.deleteBtn}
+                                </button>
+                              )}
+                              <button
+                                type="button"
+                                onClick={() => handleDismissSent(item.id)}
+                                aria-label={t.sos.sendTab.clearTrackingAria}
+                                className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-slate-400 hover:bg-white/80 hover:text-slate-700 cursor-pointer"
+                              >
+                                <X className="h-3.5 w-3.5" />
+                              </button>
+                            </div>
                           </div>
+
+                          {isAdmin && confirmAdminSosId === `sent-${item.id}` && (
+                            <div className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-2">
+                              <span className="text-[11px] font-bold text-rose-900">
+                                {t.admin.confirmSosDelete}
+                              </span>
+                              <div className="flex items-center gap-1.5">
+                                <button
+                                  type="button"
+                                  disabled={deletingSosId === item.id}
+                                  onClick={() => void handleAdminDeleteSos(item.id)}
+                                  className="min-h-[28px] rounded-md bg-rose-600 px-2.5 py-1 text-[11px] font-bold text-white hover:bg-rose-700 disabled:opacity-50 cursor-pointer"
+                                >
+                                  {deletingSosId === item.id
+                                    ? t.admin.deletingBtn
+                                    : t.admin.confirmBtn}
+                                </button>
+                                <button
+                                  type="button"
+                                  disabled={deletingSosId === item.id}
+                                  onClick={() => setConfirmAdminSosId(null)}
+                                  className="min-h-[28px] rounded-md border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer"
+                                >
+                                  {t.admin.cancelDeleteBtn}
+                                </button>
+                              </div>
+                            </div>
+                          )}
                         </div>
                       );
                     })}
                   </div>
+                </div>
+              )}
+
+              {/* Admin-only list of ALL active SOS alerts */}
+              {isAdmin && (
+                <div className="space-y-2 border-t border-amber-200/80 pt-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <h3 className="flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-amber-900">
+                      <Shield className="h-3.5 w-3.5 text-amber-700" aria-hidden="true" />
+                      {t.admin.activeSosHeading}
+                    </h3>
+                    <span className="font-mono text-[11px] font-bold text-amber-800">
+                      {adminAlerts.length}
+                    </span>
+                  </div>
+
+                  {adminSosError && (
+                    <div
+                      role="alert"
+                      className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-800"
+                    >
+                      {adminSosError}
+                    </div>
+                  )}
+
+                  {isLoadingAdminAlerts && adminAlerts.length === 0 ? (
+                    <p className="text-xs text-slate-500">{t.admin.loadingSos}</p>
+                  ) : adminAlerts.length === 0 ? (
+                    <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50 p-3 text-center text-xs text-slate-500">
+                      {t.admin.noActiveSos}
+                    </div>
+                  ) : (
+                    <div className="space-y-2">
+                      {adminAlerts.map((alert) => {
+                        const isConfirming = confirmAdminSosId === `admin-${alert.id}`;
+                        const isDeleting = deletingSosId === alert.id;
+                        return (
+                          <div
+                            key={alert.id}
+                            className="rounded-xl border border-amber-200 bg-amber-50/50 p-3 text-xs space-y-2"
+                          >
+                            <div className="flex items-start justify-between gap-2">
+                              <div className="min-w-0 flex-1 space-y-1">
+                                <p className="font-semibold text-slate-900 break-words">
+                                  {alert.message_text}
+                                </p>
+                                {alert.location_hint && (
+                                  <p className="text-[11px] text-slate-600">{alert.location_hint}</p>
+                                )}
+                                <p className="text-[11px] text-slate-500">
+                                  {formatElapsedTime(
+                                    new Date(alert.created_at).getTime(),
+                                    nowMs,
+                                    t.time
+                                  )}
+                                </p>
+                              </div>
+
+                              {!isConfirming && (
+                                <button
+                                  type="button"
+                                  disabled={isDeleting}
+                                  onClick={() => setConfirmAdminSosId(`admin-${alert.id}`)}
+                                  className="inline-flex min-h-[30px] shrink-0 items-center gap-1 rounded-lg border border-rose-300 bg-rose-50 px-2.5 py-1 text-[11px] font-extrabold text-rose-800 hover:bg-rose-100 cursor-pointer"
+                                >
+                                  <Trash2 className="h-3 w-3 shrink-0" aria-hidden="true" />
+                                  {t.admin.deleteBtn}
+                                </button>
+                              )}
+                            </div>
+
+                            {isConfirming && (
+                              <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-2">
+                                <span className="text-[11px] font-bold text-rose-900">
+                                  {t.admin.confirmSosDelete}
+                                </span>
+                                <div className="flex items-center gap-1.5">
+                                  <button
+                                    type="button"
+                                    disabled={isDeleting}
+                                    onClick={() => void handleAdminDeleteSos(alert.id)}
+                                    className="min-h-[28px] rounded-md bg-rose-600 px-2.5 py-1 text-[11px] font-bold text-white hover:bg-rose-700 disabled:opacity-50 cursor-pointer"
+                                  >
+                                    {isDeleting ? t.admin.deletingBtn : t.admin.confirmBtn}
+                                  </button>
+                                  <button
+                                    type="button"
+                                    disabled={isDeleting}
+                                    onClick={() => setConfirmAdminSosId(null)}
+                                    className="min-h-[28px] rounded-md border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer"
+                                  >
+                                    {t.admin.cancelDeleteBtn}
+                                  </button>
+                                </div>
+                              </div>
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
                 </div>
               )}
             </>

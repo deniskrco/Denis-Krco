@@ -1,7 +1,9 @@
 import React, { useEffect, useState } from 'react';
 import { onAuthStateChanged, type User } from 'firebase/auth';
-import { HelpCircle, LogOut, User as UserIcon } from 'lucide-react';
+import { HelpCircle, Lock, LogOut, Shield, User as UserIcon } from 'lucide-react';
+import { useAdmin } from './context/AdminContext';
 import { useLanguage } from './i18n/LanguageContext';
+import { getFriendlyErrorMessage } from './utils/networkError';
 import {
   auth,
   isFirebaseConfigured,
@@ -14,10 +16,13 @@ import { PWAInstallButton } from './components/PWAInstallButton';
 import { OfflineIndicator } from './components/OfflineIndicator';
 import { SosAlertListener } from './components/SosAlertListener';
 import { HowItWorksModal } from './components/HowItWorksModal';
+import { AdminPinModal } from './components/AdminPinModal';
+import { NotificationToggle } from './components/NotificationToggle';
 import { InstallAppPrompt } from './components/InstallAppPrompt';
 
 export default function App() {
   const { lang, setLang, t } = useLanguage();
+  const { isAdmin, openPinModal, logoutAdmin } = useAdmin();
   const [user, setUser] = useState<User | null>(null);
   const [authError, setAuthError] = useState<string | null>(null);
   const [isGuideOpen, setIsGuideOpen] = useState(false);
@@ -34,6 +39,7 @@ export default function App() {
     updateVenueOffer,
     togglePrivateAvailability,
     deleteSpot,
+    adminDeleteSpot,
   } = useParkingSpots();
 
   useEffect(() => {
@@ -49,7 +55,7 @@ export default function App() {
     try {
       await signInWithGoogle();
     } catch (err: unknown) {
-      setAuthError(err instanceof Error ? err.message : t.header.signInCancelled);
+      setAuthError(getFriendlyErrorMessage(err, t.hooks.networkError, t.header.signInCancelled));
     }
   };
 
@@ -80,6 +86,31 @@ export default function App() {
         </nav>
 
         <div className="flex items-center gap-2 shrink-0">
+          {isAdmin ? (
+            <button
+              type="button"
+              onClick={logoutAdmin}
+              title={t.admin.activeBadge}
+              className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border border-amber-300 bg-amber-50 px-2.5 py-1.5 text-xs font-bold text-amber-900 transition-colors hover:bg-amber-100 whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              <Shield className="h-3.5 w-3.5 text-amber-700 shrink-0" aria-hidden="true" />
+              <span className="hidden sm:inline">{t.admin.logoutBtn}</span>
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={openPinModal}
+              aria-label={t.admin.triggerAria}
+              title={t.admin.triggerBtn}
+              className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-600 transition-colors hover:bg-slate-50 hover:text-slate-900 whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              <Lock className="h-3.5 w-3.5 text-slate-500 shrink-0" aria-hidden="true" />
+              <span className="hidden sm:inline">{t.admin.triggerBtn}</span>
+            </button>
+          )}
+
+          <NotificationToggle variant="header" />
+
           <button
             type="button"
             onClick={() => setIsGuideOpen(true)}
@@ -131,7 +162,9 @@ export default function App() {
                 </span>
                 <button
                   type="button"
-                  onClick={() => void logOut()}
+                  onClick={() => {
+                    void logOut().catch(() => {});
+                  }}
                   aria-label={t.header.signOut}
                   className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 whitespace-nowrap shrink-0 cursor-pointer"
                 >
@@ -170,9 +203,11 @@ export default function App() {
         onUpdateVenueOffer={updateVenueOffer}
         onTogglePrivateAvailability={togglePrivateAvailability}
         onDeleteSpot={deleteSpot}
+        onAdminDeleteSpot={adminDeleteSpot}
       />
 
       <HowItWorksModal isOpen={isGuideOpen} onClose={() => setIsGuideOpen(false)} />
+      <AdminPinModal />
       <InstallAppPrompt />
     </div>
   );

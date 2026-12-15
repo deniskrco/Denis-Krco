@@ -1,10 +1,12 @@
 import { isSupabaseConfigured, supabase } from '../lib/supabase';
 import type { SosAlert, SosAlertStatus } from '../types/parking';
+import { extractErrorMessage } from './networkError';
 
 export const SENT_SOS_STORAGE_KEY = 'parkingsabac_sent_sos';
 const LOCAL_SOS_ALERTS_KEY = 'parkingsabac_local_sos_alerts_v1';
 export const SOS_LOCAL_CHANNEL_NAME = 'parkingsabac_sos_local_channel';
 export const SOS_LOCAL_EVENT = 'parkingsabac:sos-local-update';
+export const SOS_DELETED_EVENT = 'parkingsabac:sos-local-deleted';
 
 export interface SentSosRecord {
   id: string;
@@ -87,6 +89,18 @@ function broadcastLocalSos(alert: SosAlert): void {
     } catch {
       // Ignore BroadcastChannel errors
     }
+  }
+}
+
+export function broadcastSosDeleted(alertId: string): void {
+  removeSentSosRecord(alertId);
+  const remainingLocal = readLocalSosAlerts().filter((a) => a.id !== alertId);
+  writeLocalSosAlerts(remainingLocal);
+  if (typeof window === 'undefined') return;
+  try {
+    window.dispatchEvent(new CustomEvent<string>(SOS_DELETED_EVENT, { detail: alertId }));
+  } catch {
+    // Ignore event dispatch errors
   }
 }
 
@@ -209,28 +223,33 @@ export async function createSosAlert(params: {
 
   const client = supabase;
   if (isSupabaseConfigured && client) {
-    const { data, error } = await client
-      .from('sos_alerts')
-      .insert({
-        plate_hash,
-        owner_proof_hash,
-        message_text,
-        location_hint: cleanHint,
-        status: 'active',
-        created_at,
-        expires_at,
-      })
-      .select('id, plate_hash, message_text, location_hint, status, created_at, expires_at')
-      .single();
+    try {
+      const { data, error } = await client
+        .from('sos_alerts')
+        .insert({
+          plate_hash,
+          owner_proof_hash,
+          message_text,
+          location_hint: cleanHint,
+          status: 'active',
+          created_at,
+          expires_at,
+        })
+        .select('id, plate_hash, message_text, location_hint, status, created_at, expires_at')
+        .single();
 
-    if (!error && data) {
-      const mapped = mapSosRow(data as SupabaseSosPublicRow);
-      saveSentSosRecord(mapped);
-      return mapped;
-    }
+      if (!error && data) {
+        const mapped = mapSosRow(data as SupabaseSosPublicRow);
+        saveSentSosRecord(mapped);
+        return mapped;
+      }
 
-    if (error && !isMissingSosTableError(error)) {
-      throw new Error(error.message || 'Failed to send SOS alert.');
+      if (error && !isMissingSosTableError(error)) {
+        throw new Error(extractErrorMessage(error) || 'Failed to send SOS alert.');
+      }
+    } catch (err: unknown) {
+      if (err instanceof Error) throw err;
+      throw new Error(extractErrorMessage(err) || 'Failed to send SOS alert.');
     }
   }
 
@@ -263,27 +282,32 @@ export async function fetchActiveSosAlerts(): Promise<SosAlert[]> {
     return localActive;
   }
 
-  const { data, error } = await client
-    .from('active_sos_alerts_public')
-    .select('id, plate_hash, message_text, location_hint, status, created_at, expires_at')
-    .gt('expires_at', nowIso)
-    .order('created_at', { ascending: false })
-    .limit(100);
+  try {
+    const { data, error } = await client
+      .from('active_sos_alerts_public')
+      .select('id, plate_hash, message_text, location_hint, status, created_at, expires_at')
+      .gt('expires_at', nowIso)
+      .order('created_at', { ascending: false })
+      .limit(100);
 
-  if (error) {
-    if (isMissingSosTableError(error)) {
-      return localActive;
+    if (error) {
+      if (isMissingSosTableError(error)) {
+        return localActive;
+      }
+      throw new Error(extractErrorMessage(error) || 'Failed to load SOS alerts.');
     }
-    throw new Error(error.message || 'Failed to load SOS alerts.');
-  }
 
-  const remote = ((data ?? []) as SupabaseSosPublicRow[]).map(mapSosRow);
-  const byId = new Map<string, SosAlert>();
-  for (const item of localActive) byId.set(item.id, item);
-  for (const item of remote) byId.set(item.id, item);
-  return [...byId.values()].sort(
-    (a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
-  );
+    const remote = ((data ?? []) as SupabaseSosPublicRow[]).map(mapSosRow);
+    const byId = new Map<string, SosAlert>();
+    for (const item of localActive) byId.set(item.id, item);
+    for (const item of remote) byId.set(item.id, item);
+    return [...byId.values()].sort(
+      (a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
+    );
+  } catch (err: unknown) {
+    if (err instanceof Error) throw err;
+    throw new Error(extractErrorMessage(err) || 'Failed to load SOS alerts.');
+  }
 }
 
 export async function fetchPublicSosAlertById(alertId: string): Promise<SosAlert | null> {
@@ -293,20 +317,24 @@ export async function fetchPublicSosAlertById(alertId: string): Promise<SosAlert
     return localMatch ? toPublicSosAlert(localMatch) : null;
   }
 
-  const { data, error } = await client
-    .from('active_sos_alerts_public')
-    .select('id, plate_hash, message_text, location_hint, status, created_at, expires_at')
-    .eq('id', alertId)
-    .maybeSingle();
+  try {
+    const { data, error } = await client
+      .from('active_sos_alerts_public')
+      .select('id, plate_hash, message_text, location_hint, status, created_at, expires_at')
+      .eq('id', alertId)
+      .maybeSingle();
 
-  if (error) {
-    if (isMissingSosTableError(error)) {
+    if (error) {
+      if (isMissingSosTableError(error)) {
+        return localMatch ? toPublicSosAlert(localMatch) : null;
+      }
       return localMatch ? toPublicSosAlert(localMatch) : null;
     }
-    return null;
-  }
 
-  return data ? mapSosRow(data as SupabaseSosPublicRow) : null;
+    return data ? mapSosRow(data as SupabaseSosPublicRow) : null;
+  } catch {
+    return localMatch ? toPublicSosAlert(localMatch) : null;
+  }
 }
 
 export async function fetchSosAlertsByIds(ids: string[]): Promise<SosAlert[]> {
@@ -320,20 +348,24 @@ export async function fetchSosAlertsByIds(ids: string[]): Promise<SosAlert[]> {
     return localMatches;
   }
 
-  const { data, error } = await client
-    .from('sos_alerts')
-    .select('id, plate_hash, message_text, location_hint, status, created_at, expires_at')
-    .in('id', ids);
+  try {
+    const { data, error } = await client
+      .from('sos_alerts')
+      .select('id, plate_hash, message_text, location_hint, status, created_at, expires_at')
+      .in('id', ids);
 
-  if (error) {
+    if (error) {
+      return localMatches;
+    }
+
+    const remote = ((data ?? []) as SupabaseSosPublicRow[]).map(mapSosRow);
+    const byId = new Map<string, SosAlert>();
+    for (const item of localMatches) byId.set(item.id, item);
+    for (const item of remote) byId.set(item.id, item);
+    return [...byId.values()];
+  } catch {
     return localMatches;
   }
-
-  const remote = ((data ?? []) as SupabaseSosPublicRow[]).map(mapSosRow);
-  const byId = new Map<string, SosAlert>();
-  for (const item of localMatches) byId.set(item.id, item);
-  for (const item of remote) byId.set(item.id, item);
-  return [...byId.values()];
 }
 
 export async function respondToSosAlert(params: {
@@ -348,22 +380,27 @@ export async function respondToSosAlert(params: {
 
   const client = supabase;
   if (isSupabaseConfigured && client) {
-    const { data, error } = await client.rpc('respond_to_sos_alert', {
-      p_alert_id: params.alertId,
-      p_owner_proof_hash: proof,
-      p_new_status: params.newStatus,
-    });
+    try {
+      const { data, error } = await client.rpc('respond_to_sos_alert', {
+        p_alert_id: params.alertId,
+        p_owner_proof_hash: proof,
+        p_new_status: params.newStatus,
+      });
 
-    if (!error) {
-      const ok = data === true;
-      if (ok) {
-        updateLocalSentSosStatus(params.alertId, params.newStatus);
+      if (!error) {
+        const ok = data === true;
+        if (ok) {
+          updateLocalSentSosStatus(params.alertId, params.newStatus);
+        }
+        return ok;
       }
-      return ok;
-    }
 
-    if (!isMissingSosTableError(error)) {
-      throw new Error(error.message || 'Failed to update SOS status.');
+      if (!isMissingSosTableError(error)) {
+        throw new Error(extractErrorMessage(error) || 'Failed to update SOS status.');
+      }
+    } catch (err: unknown) {
+      if (err instanceof Error) throw err;
+      throw new Error(extractErrorMessage(err) || 'Failed to update SOS status.');
     }
   }
 

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLanguage } from '../i18n/LanguageContext';
 import { isSupabaseConfigured, supabase } from '../lib/supabase';
 import type { SpotMessage } from '../types/parking';
+import { getFriendlyErrorMessage, toFriendlyError } from '../utils/networkError';
 import { addMyMessageId, readMyMessageIds } from '../utils/session';
 
 const LOCAL_MESSAGES_KEY = 'parkingsabac_local_spot_messages_v1';
@@ -125,7 +126,11 @@ export function useSpotMessages(spotId: string, enabled: boolean) {
           setMessages(localForSpot);
           return;
         }
-        throw new Error(error.message || tRef.current.hooks.msgLoadFailed);
+        throw toFriendlyError(
+          error,
+          tRef.current.hooks.networkError,
+          tRef.current.hooks.msgLoadFailed
+        );
       }
 
       const remoteMapped = ((data ?? []) as SupabaseMessageRow[]).map(mapRow);
@@ -138,7 +143,13 @@ export function useSpotMessages(spotId: string, enabled: boolean) {
       );
       setMessages(merged);
     } catch (err: unknown) {
-      setMessageError(err instanceof Error ? err.message : tRef.current.hooks.msgLoadFailed);
+      setMessageError(
+        getFriendlyErrorMessage(
+          err,
+          tRef.current.hooks.networkError,
+          tRef.current.hooks.msgLoadFailed
+        )
+      );
     } finally {
       setIsLoading(false);
     }
@@ -179,7 +190,7 @@ export function useSpotMessages(spotId: string, enabled: boolean) {
       .subscribe();
 
     return () => {
-      void client.removeChannel(channel);
+      void client.removeChannel(channel).catch(() => {});
     };
   }, [enabled, spotId, upsertMessage]);
 
@@ -213,7 +224,11 @@ export function useSpotMessages(spotId: string, enabled: boolean) {
 
           if (error) {
             if (!isMissingMessagesTableError(error)) {
-              throw new Error(error.message || tRef.current.hooks.msgSendFailed);
+              throw toFriendlyError(
+                error,
+                tRef.current.hooks.networkError,
+                tRef.current.hooks.msgSendFailed
+              );
             }
           } else if (data) {
             savedMsg = mapRow(data as SupabaseMessageRow);
@@ -238,9 +253,13 @@ export function useSpotMessages(spotId: string, enabled: boolean) {
         upsertMessage(savedMsg);
         return savedMsg;
       } catch (err: unknown) {
-        const msg = err instanceof Error ? err.message : tRef.current.hooks.msgSendFailed;
-        setMessageError(msg);
-        throw err;
+        const friendlyErr = toFriendlyError(
+          err,
+          tRef.current.hooks.networkError,
+          tRef.current.hooks.msgSendFailed
+        );
+        setMessageError(friendlyErr.message);
+        throw friendlyErr;
       } finally {
         setIsSending(false);
       }
@@ -276,7 +295,11 @@ export function useSpotMessages(spotId: string, enabled: boolean) {
 
           if (error) {
             if (!isMissingMessagesTableError(error)) {
-              throw new Error(error.message || tRef.current.hooks.replyFailed);
+              throw toFriendlyError(
+                error,
+                tRef.current.hooks.networkError,
+                tRef.current.hooks.replyFailed
+              );
             }
           } else if (data) {
             updatedMsg = mapRow(data as SupabaseMessageRow);
@@ -306,9 +329,13 @@ export function useSpotMessages(spotId: string, enabled: boolean) {
         upsertMessage(updatedMsg);
         return updatedMsg;
       } catch (err: unknown) {
-        const msg = err instanceof Error ? err.message : tRef.current.hooks.replyFailed;
-        setMessageError(msg);
-        throw err;
+        const friendlyErr = toFriendlyError(
+          err,
+          tRef.current.hooks.networkError,
+          tRef.current.hooks.replyFailed
+        );
+        setMessageError(friendlyErr.message);
+        throw friendlyErr;
       } finally {
         setIsSending(false);
       }

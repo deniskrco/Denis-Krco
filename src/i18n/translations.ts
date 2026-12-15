@@ -133,20 +133,22 @@ export interface TranslationDictionary {
       venueUpdatedToast: (available: number, capacity: number) => string;
       offerUpdated: string;
       offerRemoved: string;
-      privateFreeToast: string;
-      privateTakenToast: string;
-      spotDeletedToast: string;
+        privateFreeToast: string;
+        privateTakenToast: string;
+        spotDeletedToast: string;
+        adminDeletedSpot: string;
+      };
+      errors: {
+        savePin: string;
+        confirmPin: string;
+        updatePin: string;
+        updateVenueCount: string;
+        updateOffer: string;
+        updatePrivateStatus: string;
+        deleteSpot: string;
+        adminDeleteFailed: string;
+      };
     };
-    errors: {
-      savePin: string;
-      confirmPin: string;
-      updatePin: string;
-      updateVenueCount: string;
-      updateOffer: string;
-      updatePrivateStatus: string;
-      deleteSpot: string;
-    };
-  };
   createSheet: {
     titleAlert: string;
     titleVenue: string;
@@ -312,6 +314,7 @@ export interface TranslationDictionary {
     myCarMarkerBadge: string;
   };
   hooks: {
+    networkError: string;
     rateLimitError: string;
     cooldownError: (mins: number) => string;
     duplicateError: string;
@@ -435,6 +438,57 @@ export interface TranslationDictionary {
         trustNote: string;
       };
     };
+  };
+  admin: {
+    triggerBtn: string;
+    triggerAria: string;
+    activeBadge: string;
+    logoutBtn: string;
+    modalTitle: string;
+    modalSubtitle: string;
+    closeAria: string;
+    pinLabel: string;
+    pinPlaceholder: string;
+    unlockBtn: string;
+    verifyingBtn: string;
+    cancelBtn: string;
+    invalidPinError: string;
+    verifyFailedError: string;
+    unlockedNotice: string;
+    deleteBtn: string;
+    deletingBtn: string;
+    confirmPinDelete: string;
+    confirmSosDelete: string;
+    confirmBtn: string;
+    cancelDeleteBtn: string;
+    activeSosHeading: string;
+    loadingSos: string;
+    noActiveSos: string;
+    sosDeletedToast: string;
+    sosDeleteFailed: string;
+  };
+  notifications: {
+    triggerBtn: string;
+    triggerAria: string;
+    panelTitle: string;
+    panelSubtitle: string;
+    closeAria: string;
+    enableBtn: string;
+    disableBtn: string;
+    enablingBtn: string;
+    statusOn: string;
+    statusOff: string;
+    statusBlocked: string;
+    statusUnsupported: string;
+    includeSpotsLabel: string;
+    iosHintTitle: string;
+    iosHintBody: string;
+    sosTitleMatched: string;
+    sosTitlePublic: string;
+    sosPlateMatched: (plate: string) => string;
+    sosPlateHash: (shortHash: string) => string;
+    spotTitle: (statusLabel: string) => string;
+    spotBodyFallback: string;
   };
 }
 
@@ -600,6 +654,7 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
         privateFreeToast: 'Privatno mesto označeno kao slobodno.',
         privateTakenToast: 'Privatno mesto označeno kao zauzeto.',
         spotDeletedToast: 'Objava privatnog mesta je obrisana.',
+        adminDeletedSpot: 'Pin je obrisan (Admin).',
       },
       errors: {
         savePin: 'Nije uspelo čuvanje pina.',
@@ -609,6 +664,7 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
         updateOffer: 'Nije uspela izmena dnevne ponude.',
         updatePrivateStatus: 'Nije uspela izmena statusa privatnog mesta.',
         deleteSpot: 'Nije uspelo brisanje objave.',
+        adminDeleteFailed: 'Admin brisanje nije uspelo. Proverite Admin PIN.',
       },
     },
     createSheet: {
@@ -797,6 +853,7 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
       myCarMarkerBadge: 'MOJ AUTO',
     },
     hooks: {
+      networkError: 'Nema veze sa serverom. Proverite internet ili pokušajte ponovo.',
       rateLimitError: 'Polako — previše izmena u poslednjih 10 minuta.',
       cooldownError: (mins) =>
         `Već ste poslali proveru za ovu lokaciju. Pokušajte ponovo za ${mins} min.`,
@@ -980,6 +1037,58 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
         },
       },
     },
+    admin: {
+      triggerBtn: 'Admin',
+      triggerAria: 'Otvori Admin PIN prijavu',
+      activeBadge: 'Admin aktivan',
+      logoutBtn: 'Zaključaj admin',
+      modalTitle: 'Admin režim',
+      modalSubtitle: 'Brisanje parking pinova i aktivnih SOS poziva',
+      closeAria: 'Zatvori Admin prozor',
+      pinLabel: 'Unesite Admin PIN',
+      pinPlaceholder: 'Unesite Admin PIN...',
+      unlockBtn: 'Otključaj',
+      verifyingBtn: 'Provera...',
+      cancelBtn: 'Otkaži',
+      invalidPinError: 'Pogrešan Admin PIN.',
+      verifyFailedError: 'Provera Admin PIN-a nije uspela.',
+      unlockedNotice: 'Admin režim je otključan na ovom uređaju.',
+      deleteBtn: 'Obriši (Admin)',
+      deletingBtn: 'Brisanje...',
+      confirmPinDelete: 'Obrisati ovaj pin trajno?',
+      confirmSosDelete: 'Obrisati ovaj SOS poziv?',
+      confirmBtn: 'Potvrdi',
+      cancelDeleteBtn: 'Otkaži',
+      activeSosHeading: 'Aktivni SOS pozivi (Admin)',
+      loadingSos: 'Učitavanje aktivnih SOS poziva...',
+      noActiveSos: 'Nema aktivnih SOS poziva.',
+      sosDeletedToast: 'SOS poziv je obrisan (Admin).',
+      sosDeleteFailed: 'Brisanje SOS poziva nije uspelo. Proverite Admin PIN.',
+    },
+    notifications: {
+      triggerBtn: 'Obaveštenja',
+      triggerAria: 'Podešavanja obaveštenja uživo',
+      panelTitle: 'Obaveštenja uživo',
+      panelSubtitle: 'Instant upozorenja za SOS pozive i nove parking pinove',
+      closeAria: 'Zatvori podešavanja obaveštenja',
+      enableBtn: 'Uključi obaveštenja',
+      disableBtn: 'Isključi obaveštenja',
+      enablingBtn: 'Odobravanje...',
+      statusOn: 'Obaveštenja su uključena na ovom uređaju.',
+      statusOff: 'Obaveštenja su isključena.',
+      statusBlocked: 'Obaveštenja su blokirana u podešavanjima pregledača.',
+      statusUnsupported: 'Ovaj pregledač ili prozor ne podržava obaveštenja.',
+      includeSpotsLabel: 'Obaveštavaj i o novim parking mestima',
+      iosHintTitle: 'Obaveštenja na iPhone-u',
+      iosHintBody:
+        'Na iPhone uređajima je potrebno da prvo dodate Parkingsabac na početni ekran (Deli → Dodaj na početni ekran) da bi obaveštenja radila.',
+      sosTitleMatched: 'SOS: Tvoje vozilo blokira izlaz!',
+      sosTitlePublic: 'Novi SOS poziv u Šapcu',
+      sosPlateMatched: (plate) => `Tablica ${plate}`,
+      sosPlateHash: (shortHash) => `Šifra tablice #${shortHash}`,
+      spotTitle: (statusLabel) => `Novi pin: ${statusLabel}`,
+      spotBodyFallback: 'Dodato je novo parking mesto na mapi u Šapcu.',
+    },
   },
   en: {
     meta: {
@@ -1142,6 +1251,7 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
         privateFreeToast: 'Private spot marked as available.',
         privateTakenToast: 'Private spot marked as taken.',
         spotDeletedToast: 'Private spot listing deleted.',
+        adminDeletedSpot: 'Pin deleted (Admin).',
       },
       errors: {
         savePin: 'Unable to save pin.',
@@ -1151,6 +1261,7 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
         updateOffer: 'Unable to update daily offer.',
         updatePrivateStatus: 'Unable to update private spot status.',
         deleteSpot: 'Unable to delete listing.',
+        adminDeleteFailed: 'Admin delete failed. Check your Admin PIN.',
       },
     },
     createSheet: {
@@ -1339,6 +1450,8 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
       myCarMarkerBadge: 'MY CAR',
     },
     hooks: {
+      networkError:
+        'No connection to the server. Check your internet connection or try again.',
       rateLimitError: 'Slow down a bit — too many updates in the last 10 minutes.',
       cooldownError: (mins) =>
         `You already verified this location recently. Try again in ${mins} min.`,
@@ -1521,6 +1634,58 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
             'All plate matching and car location storage happen exclusively in your browser.',
         },
       },
+    },
+    admin: {
+      triggerBtn: 'Admin',
+      triggerAria: 'Open Admin PIN unlock modal',
+      activeBadge: 'Admin active',
+      logoutBtn: 'Lock admin',
+      modalTitle: 'Admin Mode',
+      modalSubtitle: 'Moderate parking pins and active SOS alerts',
+      closeAria: 'Close Admin modal',
+      pinLabel: 'Enter Admin PIN',
+      pinPlaceholder: 'Enter Admin PIN...',
+      unlockBtn: 'Unlock',
+      verifyingBtn: 'Verifying...',
+      cancelBtn: 'Cancel',
+      invalidPinError: 'Incorrect Admin PIN.',
+      verifyFailedError: 'Admin PIN verification failed.',
+      unlockedNotice: 'Admin mode is unlocked on this device.',
+      deleteBtn: 'Obriši (Admin)',
+      deletingBtn: 'Deleting...',
+      confirmPinDelete: 'Permanently delete this pin?',
+      confirmSosDelete: 'Delete this SOS alert?',
+      confirmBtn: 'Confirm',
+      cancelDeleteBtn: 'Cancel',
+      activeSosHeading: 'Active SOS Alerts (Admin)',
+      loadingSos: 'Loading active SOS alerts...',
+      noActiveSos: 'No active SOS alerts.',
+      sosDeletedToast: 'SOS alert deleted (Admin).',
+      sosDeleteFailed: 'Failed to delete SOS alert. Check your Admin PIN.',
+    },
+    notifications: {
+      triggerBtn: 'Notifications',
+      triggerAria: 'Live notification settings',
+      panelTitle: 'Live Notifications',
+      panelSubtitle: 'Instant alerts for new SOS calls and newly posted spots',
+      closeAria: 'Close notification settings',
+      enableBtn: 'Enable notifications',
+      disableBtn: 'Turn off notifications',
+      enablingBtn: 'Requesting...',
+      statusOn: 'Notifications are enabled on this device.',
+      statusOff: 'Notifications are turned off.',
+      statusBlocked: 'Notifications are blocked in your browser settings.',
+      statusUnsupported: 'This browser or window does not support notifications.',
+      includeSpotsLabel: 'Also notify about new parking spots',
+      iosHintTitle: 'Notifications on iPhone',
+      iosHintBody:
+        'To receive notifications on iPhone, first add Parkingsabac to your Home Screen (Share → Add to Home Screen).',
+      sosTitleMatched: 'SOS: Your vehicle is blocking someone!',
+      sosTitlePublic: 'New SOS alert in Šabac',
+      sosPlateMatched: (plate) => `Plate ${plate}`,
+      sosPlateHash: (shortHash) => `Plate hash #${shortHash}`,
+      spotTitle: (statusLabel) => `New pin: ${statusLabel}`,
+      spotBodyFallback: 'A new parking spot was added to the Šabac map.',
     },
   },
 };

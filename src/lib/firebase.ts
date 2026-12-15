@@ -61,5 +61,10 @@ export async function authFetch(input: string, init: RequestInit = {}): Promise<
   if (typeof init.body === 'string' && !headers.has('Content-Type')) {
     headers.set('Content-Type', 'application/json');
   }
-  return fetch(input, { ...init, headers });
+  try {
+    return await fetch(input, { ...init, headers });
+  } catch (err: unknown) {
+    if (err instanceof Error) throw err;
+    throw new Error('Network request failed.');
+  }
 }

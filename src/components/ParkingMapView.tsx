@@ -29,6 +29,7 @@ import {
 } from 'lucide-react';
 import { getSpotExpiresAtIso } from '../hooks/useParkingSpots';
 import { useLanguage } from '../i18n/LanguageContext';
+import { getFriendlyErrorMessage } from '../utils/networkError';
 import {
   isAlertStatus,
   type CreateSpotPayload,
@@ -64,6 +65,7 @@ interface ParkingMapViewProps {
   onUpdateVenueOffer: (spotId: string, nextOffer: string | null) => Promise<ParkingSpot>;
   onTogglePrivateAvailability: (spotId: string, nextFree: boolean) => Promise<ParkingSpot>;
   onDeleteSpot: (spotId: string) => Promise<void>;
+  onAdminDeleteSpot: (spotId: string) => Promise<boolean>;
 }
 
 // Default center: Šabac, Serbia
@@ -107,6 +109,7 @@ export const ParkingMapView: React.FC<ParkingMapViewProps> = ({
   onUpdateVenueOffer,
   onTogglePrivateAvailability,
   onDeleteSpot,
+  onAdminDeleteSpot,
 }) => {
   const { t } = useLanguage();
   const tRef = useRef(t);
@@ -389,7 +392,13 @@ export const ParkingMapView: React.FC<ParkingMapViewProps> = ({
           markerRefs.current[created.id]?.openPopup();
         }, 180);
       } catch (err: unknown) {
-        setFormError(err instanceof Error ? err.message : tRef.current.map.errors.savePin);
+        setFormError(
+          getFriendlyErrorMessage(
+            err,
+            tRef.current.hooks.networkError,
+            tRef.current.map.errors.savePin
+          )
+        );
       } finally {
         setIsSubmitting(false);
       }
@@ -420,7 +429,13 @@ export const ParkingMapView: React.FC<ParkingMapViewProps> = ({
           showToast(toasts.confirmedFreeNow);
         }
       } catch (err: unknown) {
-        setActionError(err instanceof Error ? err.message : tRef.current.map.errors.confirmPin);
+        setActionError(
+          getFriendlyErrorMessage(
+            err,
+            tRef.current.hooks.networkError,
+            tRef.current.map.errors.confirmPin
+          )
+        );
       } finally {
         setIsUpdating(false);
       }
@@ -446,7 +461,13 @@ export const ParkingMapView: React.FC<ParkingMapViewProps> = ({
           showToast(wasAlert ? toasts.alertResolved : toasts.markedTaken);
         }
       } catch (err: unknown) {
-        setActionError(err instanceof Error ? err.message : tRef.current.map.errors.updatePin);
+        setActionError(
+          getFriendlyErrorMessage(
+            err,
+            tRef.current.hooks.networkError,
+            tRef.current.map.errors.updatePin
+          )
+        );
       } finally {
         setIsUpdating(false);
       }
@@ -466,7 +487,11 @@ export const ParkingMapView: React.FC<ParkingMapViewProps> = ({
         showToast(avail === 0 ? toasts.venueFullToast : toasts.venueUpdatedToast(avail, cap));
       } catch (err: unknown) {
         setActionError(
-          err instanceof Error ? err.message : tRef.current.map.errors.updateVenueCount
+          getFriendlyErrorMessage(
+            err,
+            tRef.current.hooks.networkError,
+            tRef.current.map.errors.updateVenueCount
+          )
         );
       } finally {
         setIsUpdating(false);
@@ -484,7 +509,13 @@ export const ParkingMapView: React.FC<ParkingMapViewProps> = ({
         const toasts = tRef.current.map.toasts;
         showToast(nextOffer ? toasts.offerUpdated : toasts.offerRemoved);
       } catch (err: unknown) {
-        setActionError(err instanceof Error ? err.message : tRef.current.map.errors.updateOffer);
+        setActionError(
+          getFriendlyErrorMessage(
+            err,
+            tRef.current.hooks.networkError,
+            tRef.current.map.errors.updateOffer
+          )
+        );
       } finally {
         setIsUpdating(false);
       }
@@ -502,7 +533,11 @@ export const ParkingMapView: React.FC<ParkingMapViewProps> = ({
         showToast(nextFree ? toasts.privateFreeToast : toasts.privateTakenToast);
       } catch (err: unknown) {
         setActionError(
-          err instanceof Error ? err.message : tRef.current.map.errors.updatePrivateStatus
+          getFriendlyErrorMessage(
+            err,
+            tRef.current.hooks.networkError,
+            tRef.current.map.errors.updatePrivateStatus
+          )
         );
       } finally {
         setIsUpdating(false);
@@ -520,12 +555,47 @@ export const ParkingMapView: React.FC<ParkingMapViewProps> = ({
         setSelectedSpotId((curr) => (curr === spotId ? null : curr));
         showToast(tRef.current.map.toasts.spotDeletedToast);
       } catch (err: unknown) {
-        setActionError(err instanceof Error ? err.message : tRef.current.map.errors.deleteSpot);
+        setActionError(
+          getFriendlyErrorMessage(
+            err,
+            tRef.current.hooks.networkError,
+            tRef.current.map.errors.deleteSpot
+          )
+        );
       } finally {
         setIsUpdating(false);
       }
     },
     [onDeleteSpot, showToast]
+  );
+
+  const handleAdminDeleteSpot = useCallback(
+    async (spotId: string): Promise<boolean> => {
+      setIsUpdating(true);
+      setActionError(null);
+      try {
+        const ok = await onAdminDeleteSpot(spotId);
+        if (!ok) {
+          setActionError(tRef.current.map.errors.adminDeleteFailed);
+          return false;
+        }
+        setSelectedSpotId((curr) => (curr === spotId ? null : curr));
+        showToast(tRef.current.map.toasts.adminDeletedSpot);
+        return true;
+      } catch (err: unknown) {
+        setActionError(
+          getFriendlyErrorMessage(
+            err,
+            tRef.current.hooks.networkError,
+            tRef.current.map.errors.adminDeleteFailed
+          )
+        );
+        return false;
+      } finally {
+        setIsUpdating(false);
+      }
+    },
+    [onAdminDeleteSpot, showToast]
   );
 
   const counts = useMemo(() => {
@@ -698,12 +768,16 @@ export const ParkingMapView: React.FC<ParkingMapViewProps> = ({
         </div>
 
         <div className="flex-1 overflow-y-auto divide-y divide-slate-100">
-          {isLoading ? (
-            <div className="p-6 text-center text-sm text-slate-500">{t.map.loading}</div>
-          ) : serverError ? (
-            <div className="m-4 rounded-xl border border-rose-200 bg-rose-50 p-3.5 text-xs text-rose-800">
+          {serverError && (
+            <div
+              role="alert"
+              className="m-3 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs font-medium text-rose-800"
+            >
               {serverError}
             </div>
+          )}
+          {isLoading && filteredSpots.length === 0 ? (
+            <div className="p-6 text-center text-sm text-slate-500">{t.map.loading}</div>
           ) : filteredSpots.length === 0 ? (
             <div className="p-6 text-center">
               <p className="text-sm font-semibold text-slate-800">
@@ -957,6 +1031,7 @@ export const ParkingMapView: React.FC<ParkingMapViewProps> = ({
               onUpdateVenueOffer={handleUpdateVenueOffer}
               onTogglePrivateAvailability={handleTogglePrivateAvailability}
               onDeleteSpot={handleDeleteSpot}
+              onAdminDeleteSpot={handleAdminDeleteSpot}
             />
           ))}
 

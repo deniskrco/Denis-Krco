@@ -23,6 +23,7 @@ import {
   Trash2,
   Unlock,
 } from 'lucide-react';
+import { useAdmin } from '../context/AdminContext';
 import {
   getSpotCooldownRemainingMs,
   getSpotExpiresAtIso,
@@ -61,6 +62,7 @@ interface ParkingPinProps {
   onUpdateVenueOffer: (spotId: string, nextOffer: string | null) => Promise<void>;
   onTogglePrivateAvailability: (spotId: string, nextFree: boolean) => Promise<void>;
   onDeleteSpot: (spotId: string) => Promise<void>;
+  onAdminDeleteSpot: (spotId: string) => Promise<boolean>;
 }
 
 const CHECK_SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>`;
@@ -93,8 +95,10 @@ export const ParkingPin: React.FC<ParkingPinProps> = ({
   onUpdateVenueOffer,
   onTogglePrivateAvailability,
   onDeleteSpot,
+  onAdminDeleteSpot,
 }) => {
   const { t } = useLanguage();
+  const { isAdmin } = useAdmin();
   const [pinInput, setPinInput] = useState('');
   const [pinError, setPinError] = useState<string | null>(null);
   const [isPinUnlocked, setIsPinUnlocked] = useState<boolean>(() => isVenuePinUnlocked(spot.id));
@@ -107,6 +111,7 @@ export const ParkingPin: React.FC<ParkingPinProps> = ({
   const [sentNotice, setSentNotice] = useState<string | null>(null);
   const [replyDrafts, setReplyDrafts] = useState<Record<string, string>>({});
   const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
+  const [adminConfirmOpen, setAdminConfirmOpen] = useState(false);
 
   useEffect(() => {
     setOfferDraft(spot.daily_offer ?? '');
@@ -361,9 +366,13 @@ export const ParkingPin: React.FC<ParkingPinProps> = ({
   const handleSaveOffer = async (e: React.FormEvent) => {
     e.preventDefault();
     e.stopPropagation();
-    await onUpdateVenueOffer(spot.id, offerDraft.trim() || null);
-    setIsOfferSavedMsg(true);
-    setTimeout(() => setIsOfferSavedMsg(false), 2000);
+    try {
+      await onUpdateVenueOffer(spot.id, offerDraft.trim() || null);
+      setIsOfferSavedMsg(true);
+      setTimeout(() => setIsOfferSavedMsg(false), 2000);
+    } catch {
+      // actionError handled in ParkingMapView
+    }
   };
 
   const handleSendMessageSubmit = async (e: React.FormEvent) => {
@@ -384,8 +393,12 @@ export const ParkingPin: React.FC<ParkingPinProps> = ({
     e.stopPropagation();
     const text = replyDrafts[msgId] ?? '';
     if (!text.trim()) return;
-    await replyToMessage(msgId, text);
-    setReplyDrafts((prev) => ({ ...prev, [msgId]: '' }));
+    try {
+      await replyToMessage(msgId, text);
+      setReplyDrafts((prev) => ({ ...prev, [msgId]: '' }));
+    } catch {
+      // messageError handled in useSpotMessages
+    }
   };
 
   return (
@@ -418,10 +431,14 @@ export const ParkingPin: React.FC<ParkingPinProps> = ({
           setPinError(null);
           setSentNotice(null);
           setConfirmDeleteOpen(false);
+          setAdminConfirmOpen(false);
           setOfferDraft(spot.daily_offer ?? '');
           onSelect(spot);
         },
-        popupclose: () => onPopupClose(spot.id),
+        popupclose: () => {
+          setAdminConfirmOpen(false);
+          onPopupClose(spot.id);
+        },
       }}
     >
       <Popup
@@ -1095,6 +1112,57 @@ export const ParkingPin: React.FC<ParkingPinProps> = ({
                     </p>
                   )}
                 </form>
+              )}
+            </div>
+          )}
+
+          {isAdmin && (
+            <div className="mt-3 border-t border-slate-200 pt-2.5">
+              {!adminConfirmOpen ? (
+                <button
+                  type="button"
+                  disabled={isUpdating}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setAdminConfirmOpen(true);
+                  }}
+                  className="flex w-full min-h-[36px] items-center justify-center gap-1.5 rounded-xl border border-rose-300 bg-rose-50 px-3 py-1.5 text-xs font-extrabold text-rose-800 transition-colors hover:bg-rose-100 disabled:opacity-50 cursor-pointer"
+                >
+                  <Trash2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                  {t.admin.deleteBtn}
+                </button>
+              ) : (
+                <div className="rounded-xl border border-rose-200 bg-rose-50/90 p-2 space-y-1.5">
+                  <p className="text-[11px] font-bold text-rose-900">
+                    {t.admin.confirmPinDelete}
+                  </p>
+                  <div className="grid grid-cols-2 gap-1.5">
+                    <button
+                      type="button"
+                      disabled={isUpdating}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        void onAdminDeleteSpot(spot.id).then((ok) => {
+                          if (ok) setAdminConfirmOpen(false);
+                        });
+                      }}
+                      className="min-h-[32px] rounded-lg bg-rose-600 px-2.5 py-1 text-xs font-bold text-white hover:bg-rose-700 disabled:opacity-50 cursor-pointer"
+                    >
+                      {isUpdating ? t.admin.deletingBtn : t.admin.confirmBtn}
+                    </button>
+                    <button
+                      type="button"
+                      disabled={isUpdating}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setAdminConfirmOpen(false);
+                      }}
+                      className="min-h-[32px] rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer"
+                    >
+                      {t.admin.cancelDeleteBtn}
+                    </button>
+                  </div>
+                </div>
               )}
             </div>
           )}
