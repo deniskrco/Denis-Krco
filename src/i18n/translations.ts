@@ -322,6 +322,109 @@ export interface TranslationDictionary {
     replyNotFound: string;
     replyFailed: string;
   };
+  sos: {
+    triggerBtn: string;
+    triggerAria: string;
+    modalTitle: string;
+    closeAria: string;
+    tabs: {
+      send: string;
+      myPlates: string;
+    };
+    sendTab: {
+      privacyNote: string;
+      plateLabel: string;
+      platePlaceholder: string;
+      normalizedPreview: string;
+      locationLabel: string;
+      locationPlaceholder: string;
+      presetsLabel: string;
+      presets: string[];
+      messageLabel: string;
+      messagePlaceholder: string;
+      charCount: (len: number, max: number) => string;
+      submitBtn: string;
+      submittingBtn: string;
+      sentSuccessToast: string;
+      validationPlate: string;
+      validationMessage: string;
+      sendFailed: string;
+      activeTrackingTitle: string;
+      clearTrackingAria: string;
+      statusActive: string;
+      statusAcknowledged: string;
+      statusResolved: string;
+    };
+    myPlatesTab: {
+      privacyBadge: string;
+      addLabel: string;
+      addPlaceholder: string;
+      addBtn: string;
+      limitReached: (max: number) => string;
+      savedCount: (count: number, max: number) => string;
+      emptyState: string;
+      removeAria: (plate: string) => string;
+      localHashPrefix: string;
+      invalidPlate: string;
+      duplicatePlate: string;
+    };
+    listener: {
+      alertTitle: (plate: string) => string;
+      comingIn2MinBtn: string;
+      acknowledgedBadge: string;
+      movedCarBtn: string;
+      updatingBtn: string;
+      closeBannerAria: string;
+      updateFailed: string;
+      proofRejected: string;
+      globalToastTitle: string;
+      thatsMyCarBtn: string;
+      enterPlateLabel: string;
+      enterPlatePlaceholder: string;
+      cancelClaimBtn: string;
+      invalidPlate: string;
+      wrongPlateError: string;
+    };
+  };
+  howItWorks: {
+    triggerBtn: string;
+    triggerAria: string;
+    modalTitle: string;
+    modalSubtitle: string;
+    closeAria: string;
+    gotItBtn: string;
+    tabs: {
+      main: string;
+      venues: string;
+      private: string;
+      privacy: string;
+    };
+    tabContent: {
+      main: {
+        heading: string;
+        intro: string;
+        bullets: Array<{ title: string; body: string }>;
+      };
+      venues: {
+        heading: string;
+        intro: string;
+        bullets: Array<{ title: string; body: string }>;
+      };
+      private: {
+        heading: string;
+        intro: string;
+        bullets: Array<{ title: string; body: string }>;
+        disclaimerTitle: string;
+        disclaimerBody: string;
+      };
+      privacy: {
+        heading: string;
+        intro: string;
+        bullets: Array<{ title: string; body: string }>;
+        trustNote: string;
+      };
+    };
+  };
 }
 
 export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
@@ -694,6 +797,166 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
       replyNotFound: 'Poruka nije pronađena.',
       replyFailed: 'Slanje odgovora nije uspelo.',
     },
+    sos: {
+      triggerBtn: 'SOS / Blokiran sam',
+      triggerAria: 'Otvori SOS poziv za blokiran auto ili zaštitu tablice',
+      modalTitle: 'SOS / Blokiran sam',
+      closeAria: 'Zatvori SOS prozor',
+      tabs: {
+        send: 'Pozovi vozača',
+        myPlates: 'Moja tablica (Zaštita)',
+      },
+      sendTab: {
+        privacyNote:
+          'Tablica se pretvara u SHA-256 šifru direktno na tvom uređaju i nikada se ne šalje u bazu.',
+        plateLabel: 'Tablica vozila koje te blokira',
+        platePlaceholder: 'npr. ŠA-123-AB',
+        normalizedPreview: 'Format za pretragu:',
+        locationLabel: 'Kratka lokacija (opcionalno)',
+        locationPlaceholder: 'npr. Kod pijace / ulaz u dvorište',
+        presetsLabel: 'Brze poruke:',
+        presets: [
+          'Blokiran mi je izlaz, molim te pomeri auto',
+          'Zagrađen prilaz dvorištu',
+          'Hitno moram da krenem, molim te pomeri vozilo',
+        ],
+        messageLabel: 'Poruka vozaču',
+        messagePlaceholder: 'Napišite kratku poruku (do 160 karaktera)...',
+        charCount: (len, max) => `${len}/${max}`,
+        submitBtn: 'Pošalji SOS upozorenje',
+        submittingBtn: 'Šifrovanje i slanje...',
+        sentSuccessToast: 'SOS upozorenje je poslato anonimno.',
+        validationPlate: 'Unesite ispravnu registarsku tablicu (najmanje 3 znaka).',
+        validationMessage: 'Unesite poruku za vozača (do 160 karaktera).',
+        sendFailed: 'Slanje SOS upozorenja nije uspelo.',
+        activeTrackingTitle: 'Poslati SOS pozivi (uživo)',
+        clearTrackingAria: 'Ukloni praćenje SOS poziva',
+        statusActive: 'Čeka se odgovor vlasnika...',
+        statusAcknowledged: 'Vlasnik je video poziv: Stižem za 2 min!',
+        statusResolved: 'Vlasnik je označio da je pomerio auto.',
+      },
+      myPlatesTab: {
+        privacyBadge:
+          'Tvoja tablica ostaje isključivo u memoriji tvog telefona i nikada se ne šalje na server.',
+        addLabel: 'Dodaj svoju tablicu za SOS zaštitu',
+        addPlaceholder: 'npr. ŠA-123-AB',
+        addBtn: 'Sačuvaj',
+        limitReached: (max) => `Dostignut maksimum od ${max} sačuvane tablice.`,
+        savedCount: (count, max) => `Sačuvano tablica: ${count}/${max}`,
+        emptyState:
+          'Još nemate sačuvanu tablicu. Dodajte je da biste odmah dobili upozorenje ako nekoga zagradite.',
+        removeAria: (plate) => `Ukloni tablicu ${plate}`,
+        localHashPrefix: 'Lokalni SHA-256:',
+        invalidPlate: 'Unesite važeću tablicu (najmanje 3 znaka).',
+        duplicatePlate: 'Ova tablica je već sačuvana.',
+      },
+      listener: {
+        alertTitle: (plate) => `SOS Upozorenje za ${plate}:`,
+        comingIn2MinBtn: 'Stižem za 2 min',
+        acknowledgedBadge: 'Potvrđeno: Stižem za 2 min',
+        movedCarBtn: 'Pomerio sam auto',
+        updatingBtn: 'Ažuriram...',
+        closeBannerAria: 'Sakrij obaveštenje',
+        updateFailed: 'Nije uspelo ažuriranje SOS statusa.',
+        proofRejected: 'Potvrda vlasništva nad tablicom nije uspela.',
+        globalToastTitle: 'Novi SOS poziv u blizini:',
+        thatsMyCarBtn: 'To je auto koji vozim',
+        enterPlateLabel: 'Unesite tablicu vozila koje vozite da biste odgovorili:',
+        enterPlatePlaceholder: 'npr. ŠA-123-AB',
+        cancelClaimBtn: 'Otkaži',
+        invalidPlate: 'Unesite ispravnu tablicu (najmanje 3 znaka).',
+        wrongPlateError: 'Uneta tablica se ne poklapa sa ovim SOS pozivom.',
+      },
+    },
+    howItWorks: {
+      triggerBtn: 'Kako radi',
+      triggerAria: 'Otvori uputstvo Kako radi Parkingsabac',
+      modalTitle: 'Kako radi Parkingsabac',
+      modalSubtitle: 'Brzi vodič za vozače, lokale i vlasnike privatnih mesta',
+      closeAria: 'Zatvori uputstvo',
+      gotItBtn: 'Razumem',
+      tabs: {
+        main: 'Glavna opcija',
+        venues: 'Lokali',
+        private: 'Privatna lica',
+        privacy: 'Privatnost i bezbednost',
+      },
+      tabContent: {
+        main: {
+          heading: 'Mapa uživo, lokator auta i SOS',
+          intro: 'Sve što vam treba za brže parkiranje u Šapcu na jednom mestu:',
+          bullets: [
+            {
+              title: 'Mapa zajednice u realnom vremenu',
+              body: 'Prikazuje slobodna ulična mesta, mesta za invalide, zabrane parkiranja, radove na putu i policijske patrole uživo.',
+            },
+            {
+              title: 'Potvrda zajednice ("Potvrdi tačnost")',
+              body: 'Vozači jednim dodirom potvrđuju da je mesto još slobodno ili upozorenje aktivno, pa uvek vidite sveže statuse.',
+            },
+            {
+              title: 'Lokator vozila ("Sačuvaj moj auto")',
+              body: 'Čuva GPS lokaciju parkiranog auta isključivo u memoriji vašeg telefona (localStorage) — nikada se ne šalje na server.',
+            },
+            {
+              title: '"SOS / Blokiran sam"',
+              body: 'Unesite tablicu auta koji vas blokira da pošaljete anoniman 30-minutni SOS poziv. Ako sačuvate svoju tablicu lokalno u telefonu, dobićete upozorenje kada neko treba da prođe — bez čuvanja tablica ili praćenja na serveru.',
+            },
+          ],
+        },
+        venues: {
+          heading: 'Za kafiće, restorane i firme',
+          intro: 'Pomozite gostima da odmah pronađu vaš parking i vidite trenutnu popunjenost:',
+          bullets: [
+            {
+              title: 'Pin lokala sa kapacitetom i napomenama',
+              body: 'Postavite parking svog lokala sa ukupnim brojem mesta, trenutnim brojem slobodnih mesta, napomenom za ulaz i opcionalnom dnevnom ponudom.',
+            },
+            {
+              title: 'Zaštita 4-cifrenim PIN kodom',
+              body: 'Samo osoblje sa vašim 4-cifrenim PIN-om može jednim dodirom da menja status (slobodno/popunjeno), broj mesta ili dnevnu ponudu.',
+            },
+          ],
+        },
+        private: {
+          heading: 'Za vlasnike dvorišta i prilaza',
+          intro: 'Podelite slobodno privatno mesto bez ostavljanja broja telefona:',
+          bullets: [
+            {
+              title: 'Objava mesta uz sate i PIN zaštitu',
+              body: 'Označite dvorište ili prilaz kao privatno mesto, navedite kada je slobodno i zaključajte upravljanje svojim 4-cifrenim PIN-om.',
+            },
+            {
+              title: 'Poruke direktno na sajtu',
+              body: 'Vozači vam pišu anonimno unutar aplikacije — bez prikazivanja broja telefona, Vibera ili WhatsApp-a.',
+            },
+          ],
+          disclaimerTitle: 'Važna napomena',
+          disclaimerBody:
+            'Platforma je isključivo informativnog karaktera, ne posreduje u naplati niti plaćanjima, i svi korisnici se dogovaraju direktno i na sopstvenu odgovornost.',
+        },
+        privacy: {
+          heading: 'Privatnost na prvom mestu',
+          intro: 'Dizajnirano tako da vaši lični podaci nikada ne napuste vaš uređaj:',
+          bullets: [
+            {
+              title: 'Bez naloga i praćenja kretanja',
+              body: 'Nema obavezne registracije, nema profila korisnika, nema praćenja GPS istorije niti kretanja vašeg vozila.',
+            },
+            {
+              title: 'Podaci ostaju u vašem telefonu',
+              body: 'Sačuvane tablice i lokacija parkiranog auta čuvaju se 100% lokalno u vašem pregledaču (localStorage).',
+            },
+            {
+              title: 'SHA-256 kriptografska zaštita za SOS',
+              body: 'Registarske tablice se pretvaraju u nepovratni SHA-256 digitalni otisak pre slanja — sirova tablica se nikada ne čuva u bazi.',
+            },
+          ],
+          trustNote:
+            'Sve provere SOS tablica i lokacija automobila izvršavaju se lokalno u vašem pregledaču.',
+        },
+      },
+    },
   },
   en: {
     meta: {
@@ -1063,6 +1326,166 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
       replyValidation: 'Please enter a reply.',
       replyNotFound: 'Message not found.',
       replyFailed: 'Could not send reply.',
+    },
+    sos: {
+      triggerBtn: 'SOS / Blocked In',
+      triggerAria: 'Open SOS alert for a blocked car or manage protected plates',
+      modalTitle: 'SOS / Blocked In',
+      closeAria: 'Close SOS modal',
+      tabs: {
+        send: 'Alert Driver',
+        myPlates: 'My Plate (Protection)',
+      },
+      sendTab: {
+        privacyNote:
+          'The plate is hashed with SHA-256 on your device and the raw plate is never stored on the server.',
+        plateLabel: 'Blocking car license plate',
+        platePlaceholder: 'e.g., ŠA-123-AB',
+        normalizedPreview: 'Match format:',
+        locationLabel: 'Short location hint (optional)',
+        locationPlaceholder: 'e.g., Near market / driveway entrance',
+        presetsLabel: 'Quick messages:',
+        presets: [
+          'My exit is blocked, please move your car',
+          'Driveway entrance is blocked',
+          'Urgent — need to leave now, please move your vehicle',
+        ],
+        messageLabel: 'Message to driver',
+        messagePlaceholder: 'Write a short message (up to 160 chars)...',
+        charCount: (len, max) => `${len}/${max}`,
+        submitBtn: 'Send SOS Alert',
+        submittingBtn: 'Hashing & sending...',
+        sentSuccessToast: 'SOS alert sent privately.',
+        validationPlate: 'Please enter a valid license plate (at least 3 characters).',
+        validationMessage: 'Please enter a message for the driver (up to 160 chars).',
+        sendFailed: 'Could not send SOS alert.',
+        activeTrackingTitle: 'Sent SOS Alerts (Live)',
+        clearTrackingAria: 'Dismiss SOS tracking card',
+        statusActive: 'Waiting for owner response...',
+        statusAcknowledged: 'Owner saw your alert: Coming in 2 min!',
+        statusResolved: 'Owner marked their car as moved.',
+      },
+      myPlatesTab: {
+        privacyBadge:
+          'Your license plate stays strictly in your device storage and is never sent to the server.',
+        addLabel: 'Add your plate for SOS watch',
+        addPlaceholder: 'e.g., ŠA-123-AB',
+        addBtn: 'Save',
+        limitReached: (max) => `Maximum of ${max} saved plates reached.`,
+        savedCount: (count, max) => `Saved plates: ${count}/${max}`,
+        emptyState:
+          'No plates saved yet. Add your plate to receive instant alerts if you accidentally block someone.',
+        removeAria: (plate) => `Remove plate ${plate}`,
+        localHashPrefix: 'Local SHA-256:',
+        invalidPlate: 'Please enter a valid plate (at least 3 characters).',
+        duplicatePlate: 'This plate is already saved.',
+      },
+      listener: {
+        alertTitle: (plate) => `SOS Alert for ${plate}:`,
+        comingIn2MinBtn: 'Coming in 2 min',
+        acknowledgedBadge: 'Confirmed: Coming in 2 min',
+        movedCarBtn: 'I moved my car',
+        updatingBtn: 'Updating...',
+        closeBannerAria: 'Dismiss notification',
+        updateFailed: 'Failed to update SOS status.',
+        proofRejected: 'Could not verify ownership of this license plate.',
+        globalToastTitle: 'New nearby SOS alert:',
+        thatsMyCarBtn: "That's the car I'm driving",
+        enterPlateLabel: 'Enter the plate of the car you are driving to respond:',
+        enterPlatePlaceholder: 'e.g., ŠA-123-AB',
+        cancelClaimBtn: 'Cancel',
+        invalidPlate: 'Please enter a valid plate (at least 3 characters).',
+        wrongPlateError: 'That plate does not match this SOS alert.',
+      },
+    },
+    howItWorks: {
+      triggerBtn: 'How it works',
+      triggerAria: 'Open How Parkingsabac works guide',
+      modalTitle: 'How Parkingsabac Works',
+      modalSubtitle: 'Quick guide for drivers, venues, and private hosts',
+      closeAria: 'Close guide',
+      gotItBtn: 'Got it',
+      tabs: {
+        main: 'Main Guide',
+        venues: 'Venues',
+        private: 'Private Hosts',
+        privacy: 'Privacy & Security',
+      },
+      tabContent: {
+        main: {
+          heading: 'Live Map, Car Locator & SOS',
+          intro: 'Everything you need to park faster in Šabac in one place:',
+          bullets: [
+            {
+              title: 'Real-time community map',
+              body: 'See live free street spots, accessible spaces, parking restrictions, roadworks, and police alerts across Šabac.',
+            },
+            {
+              title: 'Community verification ("Confirm Accurate")',
+              body: 'Drivers verify active pins with one tap so everyone sees fresh, reliable availability and alerts.',
+            },
+            {
+              title: 'Car Locator ("Save My Car")',
+              body: 'Saves your parked GPS location strictly on your phone (localStorage) — never sent to any server.',
+            },
+            {
+              title: '"SOS / Blocked In"',
+              body: 'Enter a blocking car’s plate to send an anonymous 30-minute SOS alert. Saving your own plate locally in localStorage alerts you if someone needs you to move — zero raw plates or tracking on the server.',
+            },
+          ],
+        },
+        venues: {
+          heading: 'For Cafes, Restaurants & Businesses',
+          intro: 'Help guests find your lot quickly and share live availability:',
+          bullets: [
+            {
+              title: 'Venue parking pin with capacity & notes',
+              body: 'Publish your venue’s parking pin with total capacity, current free spots, entrance directions, and an optional daily offer.',
+            },
+            {
+              title: 'Protected by a 4-digit PIN',
+              body: 'Only staff with your 4-digit PIN can update free/full status, spot counts, or daily offers with a single tap.',
+            },
+          ],
+        },
+        private: {
+          heading: 'For Private Yards & Driveways',
+          intro: 'Share an available private space without exposing personal contact info:',
+          bullets: [
+            {
+              title: 'Post availability hours with owner PIN',
+              body: 'Pin an available yard or driveway spot with access hours/notes and lock management behind your 4-digit owner PIN.',
+            },
+            {
+              title: 'On-site direct messaging',
+              body: 'Drivers message you directly on the website — no phone numbers, Viber, or WhatsApp are ever shared.',
+            },
+          ],
+          disclaimerTitle: 'Important Notice',
+          disclaimerBody:
+            'This platform is strictly informational, does not mediate payments or transactions, and users make any arrangements directly at their own discretion.',
+        },
+        privacy: {
+          heading: 'Privacy & Security First',
+          intro: 'Built so your personal data never leaves your device:',
+          bullets: [
+            {
+              title: 'No accounts, no GPS tracking',
+              body: 'No required sign-up, no user tracking profiles, and no stored GPS movement history.',
+            },
+            {
+              title: '100% on-device local storage',
+              body: 'Your saved license plates and parked car location stay strictly on your device in localStorage.',
+            },
+            {
+              title: 'SHA-256 cryptographic SOS verification',
+              body: 'License plates are converted into one-way SHA-256 hashes before transmission — raw plates are never stored in the database.',
+            },
+          ],
+          trustNote:
+            'All plate matching and car location storage happen exclusively in your browser.',
+        },
+      },
     },
   },
 };

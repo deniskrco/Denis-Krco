@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { onAuthStateChanged, type User } from 'firebase/auth';
-import { LogOut, User as UserIcon } from 'lucide-react';
+import { HelpCircle, LogOut, User as UserIcon } from 'lucide-react';
 import { useLanguage } from './i18n/LanguageContext';
 import {
   auth,
@@ -12,11 +12,14 @@ import { useParkingSpots } from './hooks/useParkingSpots';
 import { ParkingMapView } from './components/ParkingMapView';
 import { PWAInstallButton } from './components/PWAInstallButton';
 import { OfflineIndicator } from './components/OfflineIndicator';
+import { SosAlertListener } from './components/SosAlertListener';
+import { HowItWorksModal } from './components/HowItWorksModal';
 
 export default function App() {
   const { lang, setLang, t } = useLanguage();
   const [user, setUser] = useState<User | null>(null);
   const [authError, setAuthError] = useState<string | null>(null);
+  const [isGuideOpen, setIsGuideOpen] = useState(false);
 
   const {
     spots,
@@ -52,6 +55,7 @@ export default function App() {
   return (
     <div className="flex h-dvh w-full flex-col overflow-hidden bg-slate-50 text-slate-900">
       <OfflineIndicator />
+      <SosAlertListener />
 
       {/* Three-Zone Top Bar */}
       <header className="flex h-14 shrink-0 items-center justify-between gap-4 border-b border-slate-200 bg-white px-4 lg:px-6 z-[1150]">
@@ -75,6 +79,16 @@ export default function App() {
         </nav>
 
         <div className="flex items-center gap-2 shrink-0">
+          <button
+            type="button"
+            onClick={() => setIsGuideOpen(true)}
+            aria-label={t.howItWorks.triggerAria}
+            className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-bold text-slate-700 transition-colors hover:bg-slate-50 hover:text-slate-900 whitespace-nowrap shrink-0 cursor-pointer"
+          >
+            <HelpCircle className="h-3.5 w-3.5 text-emerald-600 shrink-0" aria-hidden="true" />
+            <span>{t.howItWorks.triggerBtn}</span>
+          </button>
+
           <div
             role="group"
             aria-label={t.header.langToggleAria}
@@ -156,6 +170,8 @@ export default function App() {
         onTogglePrivateAvailability={togglePrivateAvailability}
         onDeleteSpot={deleteSpot}
       />
+
+      <HowItWorksModal isOpen={isGuideOpen} onClose={() => setIsGuideOpen(false)} />
     </div>
   );
 }

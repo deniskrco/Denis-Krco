@@ -21,6 +21,7 @@ import {
   Navigation,
   OctagonAlert,
   ShieldAlert,
+  Siren,
   Store,
   Tag,
   Trash2,
@@ -49,6 +50,7 @@ import {
 } from '../utils/session';
 import { DraftSpotPin, ParkingPin, SavedCarPin, UserLocationBeacon } from './ParkingPin';
 import { CreateSpotSheet } from './CreateSpotSheet';
+import { SosPlateModal } from './SosPlateModal';
 
 interface ParkingMapViewProps {
   spots: ParkingSpot[];
@@ -134,6 +136,7 @@ export const ParkingMapView: React.FC<ParkingMapViewProps> = ({
   const [isUpdating, setIsUpdating] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const [isSosModalOpen, setIsSosModalOpen] = useState(false);
 
   const hasCenteredOnUserRef = useRef(false);
 
@@ -1004,7 +1007,7 @@ export const ParkingMapView: React.FC<ParkingMapViewProps> = ({
 
         {/* Mobile Supabase / Query Error Notice */}
         {serverError && (
-          <div className="pointer-events-none absolute inset-x-3 top-16 z-[1001] lg:hidden">
+          <div className="pointer-events-none absolute inset-x-3 top-28 z-[1001] lg:hidden">
             <div className="pointer-events-auto rounded-xl border border-rose-200 bg-rose-50/95 px-3.5 py-2 text-xs font-medium text-rose-800 shadow-md backdrop-blur-md">
               {serverError}
             </div>
@@ -1018,8 +1021,18 @@ export const ParkingMapView: React.FC<ParkingMapViewProps> = ({
           </div>
         </div>
 
-        {/* Feature A: Compact Floating "Gde sam parkirao" Action Button */}
-        <div className="pointer-events-none absolute top-16 right-3 z-[1001] lg:top-4 lg:right-4">
+        {/* Floating Quick Actions: SOS / Blokiran sam + Gde sam parkirao */}
+        <div className="pointer-events-none absolute top-16 right-3 left-3 z-[1001] flex flex-wrap items-center justify-end gap-2 lg:left-auto lg:top-4 lg:right-4">
+          <button
+            type="button"
+            onClick={() => setIsSosModalOpen(true)}
+            aria-label={t.sos.triggerAria}
+            className="pointer-events-auto inline-flex min-h-[42px] items-center gap-2 rounded-2xl border border-rose-700 bg-rose-600 px-3.5 py-2 text-xs font-extrabold text-white shadow-lg transition-all hover:bg-rose-700 active:scale-95 cursor-pointer"
+          >
+            <Siren className="h-4 w-4 shrink-0" aria-hidden="true" />
+            <span>{t.sos.triggerBtn}</span>
+          </button>
+
           <button
             type="button"
             disabled={isSavingCar}
@@ -1152,6 +1165,13 @@ export const ParkingMapView: React.FC<ParkingMapViewProps> = ({
             onSubmit={handleCreateSubmit}
           />
         )}
+
+        {/* Privacy-first SOS / Blokiran sam Modal */}
+        <SosPlateModal
+          isOpen={isSosModalOpen}
+          onClose={() => setIsSosModalOpen(false)}
+          onToast={showToast}
+        />
       </div>
     </div>
   );

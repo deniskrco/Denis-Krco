@@ -97,3 +97,16 @@ export interface ContributorStats {
   spotsReported: number;
   confirmations: number;
 }
+
+export type SosAlertStatus = 'active' | 'acknowledged' | 'resolved';
+
+export interface SosAlert {
+  id: string;
+  plate_hash: string;
+  message_text: string;
+  location_hint: string | null;
+  status: SosAlertStatus;
+  created_at: string;
+  expires_at: string;
+}
+

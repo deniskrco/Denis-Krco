@@ -1,0 +1,623 @@
+import React, { useCallback, useEffect, useState } from 'react';
+import {
+  CheckCircle2,
+  Clock,
+  Lock,
+  MapPin,
+  Plus,
+  Send,
+  ShieldCheck,
+  Siren,
+  Trash2,
+  X,
+} from 'lucide-react';
+import { useLanguage } from '../i18n/LanguageContext';
+import { isSupabaseConfigured, supabase } from '../lib/supabase';
+import {
+  getSavedPlates,
+  hashOwnerProof,
+  hashPlate,
+  MAX_SAVED_PLATES,
+  normalizePlate,
+  removePlate,
+  savePlate,
+} from '../utils/plateHash';
+import {
+  createSosAlert,
+  fetchSosAlertsByIds,
+  getSentSosRecords,
+  mapSosRow,
+  removeSentSosRecord,
+  SOS_LOCAL_CHANNEL_NAME,
+  SOS_LOCAL_EVENT,
+  updateLocalSentSosStatus,
+  type SentSosRecord,
+} from '../utils/sosAlerts';
+import type { SosAlert } from '../types/parking';
+import { formatElapsedTime } from '../utils/session';
+
+interface SosPlateModalProps {
+  isOpen: boolean;
+  onClose: () => void;
+  onToast?: (message: string) => void;
+}
+
+type SosTab = 'send' | 'myPlates';
+
+export const SosPlateModal: React.FC<SosPlateModalProps> = ({ isOpen, onClose, onToast }) => {
+  const { t } = useLanguage();
+  const [activeTab, setActiveTab] = useState<SosTab>('send');
+
+  // Tab 1: Alert Driver
+  const [plateInput, setPlateInput] = useState('');
+  const [locationHint, setLocationHint] = useState('');
+  const [messageText, setMessageText] = useState('');
+  const [isSending, setIsSending] = useState(false);
+  const [sendError, setSendError] = useState<string | null>(null);
+  const [sentAlerts, setSentAlerts] = useState<SentSosRecord[]>(() => getSentSosRecords());
+  const [nowMs, setNowMs] = useState(() => Date.now());
+
+  // Tab 2: My Plate (Protection)
+  const [savedPlates, setSavedPlates] = useState<string[]>(() => getSavedPlates());
+  const [plateHashes, setPlateHashes] = useState<Record<string, string>>({});
+  const [myPlateInput, setMyPlateInput] = useState('');
+  const [myPlateError, setMyPlateError] = useState<string | null>(null);
+
+  const normalizedTargetPlate = normalizePlate(plateInput);
+
+  // Sync saved plates & hashes locally
+  useEffect(() => {
+    let cancelled = false;
+    const computeHashes = async () => {
+      const next: Record<string, string> = {};
+      for (const p of savedPlates) {
+        try {
+          next[p] = await hashPlate(p);
+        } catch {
+          // Ignore unavailable Web Crypto edge cases
+        }
+      }
+      if (!cancelled) {
+        setPlateHashes(next);
+      }
+    };
+    void computeHashes();
+    return () => {
+      cancelled = true;
+    };
+  }, [savedPlates]);
+
+  const refreshSentAlerts = useCallback(async () => {
+    const localRecords = getSentSosRecords();
+    setSentAlerts(localRecords);
+    if (localRecords.length === 0) return;
+
+    const remoteRows = await fetchSosAlertsByIds(localRecords.map((r) => r.id));
+    if (remoteRows.length === 0) return;
+
+    const byId = new Map(remoteRows.map((row) => [row.id, row]));
+    let updatedRecords = localRecords;
+    for (const rec of localRecords) {
+      const fresh = byId.get(rec.id);
+      if (fresh && fresh.status !== rec.status) {
+        updatedRecords = updateLocalSentSosStatus(rec.id, fresh.status);
+      }
+    }
+    setSentAlerts(updatedRecords);
+  }, []);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    setSavedPlates(getSavedPlates());
+    void refreshSentAlerts();
+    setNowMs(Date.now());
+    const timer = setInterval(() => setNowMs(Date.now()), 30000);
+    return () => clearInterval(timer);
+  }, [isOpen, refreshSentAlerts]);
+
+  // Subscribe to Realtime updates for sent SOS alert IDs so blocked driver sees "Stižem za 2 min"
+  useEffect(() => {
+    const trackedIds = sentAlerts.map((r) => r.id);
+    if (!isOpen || trackedIds.length === 0) return;
+
+    const trackedSet = new Set(trackedIds);
+
+    const handleLocalUpdate = (incoming: SosAlert) => {
+      if (!trackedSet.has(incoming.id)) return;
+      const next = updateLocalSentSosStatus(incoming.id, incoming.status);
+      setSentAlerts(next);
+    };
+
+    const onCustomEvent = (e: Event) => {
+      const detail = (e as CustomEvent<SosAlert>).detail;
+      if (detail) handleLocalUpdate(detail);
+    };
+    window.addEventListener(SOS_LOCAL_EVENT, onCustomEvent);
+
+    let bc: BroadcastChannel | null = null;
+    if (typeof BroadcastChannel !== 'undefined') {
+      try {
+        bc = new BroadcastChannel(SOS_LOCAL_CHANNEL_NAME);
+        bc.onmessage = (event) => {
+          if (event.data && typeof event.data === 'object') {
+            handleLocalUpdate(event.data as SosAlert);
+          }
+        };
+      } catch {
+        // Ignore BroadcastChannel issues
+      }
+    }
+
+    const client = supabase;
+    if (!isSupabaseConfigured || !client) {
+      return () => {
+        window.removeEventListener(SOS_LOCAL_EVENT, onCustomEvent);
+        bc?.close();
+      };
+    }
+
+    const channels = trackedIds.map((id) =>
+      client
+        .channel(`sos_sent_${id}`)
+        .on(
+          'postgres_changes',
+          {
+            event: 'UPDATE',
+            schema: 'public',
+            table: 'sos_alerts',
+            filter: `id=eq.${id}`,
+          },
+          (payload) => {
+            if (payload.new && typeof payload.new === 'object') {
+              const mapped = mapSosRow(
+                payload.new as {
+                  id: string | number;
+                  plate_hash: string;
+                  message_text: string;
+                  location_hint: string | null;
+                  status: string;
+                  created_at: string;
+                  expires_at: string;
+                }
+              );
+              setSentAlerts(updateLocalSentSosStatus(mapped.id, mapped.status));
+            }
+          }
+        )
+        .subscribe()
+    );
+
+    return () => {
+      window.removeEventListener(SOS_LOCAL_EVENT, onCustomEvent);
+      bc?.close();
+      for (const ch of channels) {
+        void client.removeChannel(ch);
+      }
+    };
+  }, [isOpen, sentAlerts.map((r) => r.id).join(',')]);
+
+  if (!isOpen) return null;
+
+  const handleSendSos = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSendError(null);
+
+    if (normalizedTargetPlate.length < 3) {
+      setSendError(t.sos.sendTab.validationPlate);
+      return;
+    }
+
+    const cleanMessage = messageText.trim().slice(0, 160);
+    if (!cleanMessage) {
+      setSendError(t.sos.sendTab.validationMessage);
+      return;
+    }
+
+    setIsSending(true);
+    try {
+      const [plateHash, ownerProofHash] = await Promise.all([
+        hashPlate(normalizedTargetPlate),
+        hashOwnerProof(normalizedTargetPlate),
+      ]);
+      await createSosAlert({
+        plateHash,
+        ownerProofHash,
+        messageText: cleanMessage,
+        locationHint: locationHint.trim() || undefined,
+      });
+
+      setSentAlerts(getSentSosRecords());
+      setPlateInput('');
+      setLocationHint('');
+      setMessageText('');
+      onToast?.(t.sos.sendTab.sentSuccessToast);
+    } catch (err: unknown) {
+      setSendError(err instanceof Error ? err.message : t.sos.sendTab.sendFailed);
+    } finally {
+      setIsSending(false);
+    }
+  };
+
+  const handleDismissSent = (id: string) => {
+    setSentAlerts(removeSentSosRecord(id));
+  };
+
+  const handleAddMyPlate = (e: React.FormEvent) => {
+    e.preventDefault();
+    setMyPlateError(null);
+
+    if (savedPlates.length >= MAX_SAVED_PLATES) {
+      setMyPlateError(t.sos.myPlatesTab.limitReached(MAX_SAVED_PLATES));
+      return;
+    }
+
+    const normalized = normalizePlate(myPlateInput);
+    if (normalized.length < 3) {
+      setMyPlateError(t.sos.myPlatesTab.invalidPlate);
+      return;
+    }
+
+    if (savedPlates.includes(normalized)) {
+      setMyPlateError(t.sos.myPlatesTab.duplicatePlate);
+      return;
+    }
+
+    const next = savePlate(normalized);
+    setSavedPlates(next);
+    setMyPlateInput('');
+  };
+
+  const handleRemoveMyPlate = (plate: string) => {
+    setMyPlateError(null);
+    setSavedPlates(removePlate(plate));
+  };
+
+  return (
+    <div
+      className="fixed inset-0 z-[1250] flex items-end justify-center bg-slate-950/50 backdrop-blur-[2px] sm:items-center sm:p-4"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="sos-modal-title"
+    >
+      <div className="flex max-h-[90dvh] w-full flex-col overflow-hidden rounded-t-3xl border border-slate-200 bg-white shadow-2xl sm:max-w-lg sm:rounded-2xl">
+        {/* Header */}
+        <div className="flex items-center justify-between border-b border-slate-100 px-5 py-4">
+          <div className="flex items-center gap-2.5">
+            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-rose-600 text-white shadow-xs">
+              <Siren className="h-5 w-5" aria-hidden="true" />
+            </div>
+            <h2 id="sos-modal-title" className="text-base font-extrabold text-slate-900">
+              {t.sos.modalTitle}
+            </h2>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label={t.sos.closeAria}
+            className="flex h-9 w-9 items-center justify-center rounded-full text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-900 cursor-pointer"
+          >
+            <X className="h-5 w-5" />
+          </button>
+        </div>
+
+        {/* Tabs */}
+        <div className="border-b border-slate-100 bg-slate-50/70 px-5 py-2.5">
+          <div className="grid grid-cols-2 gap-1.5 rounded-xl bg-slate-200/70 p-1" role="tablist">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeTab === 'send'}
+              onClick={() => setActiveTab('send')}
+              className={`min-h-[38px] rounded-lg px-3 py-1.5 text-xs font-bold transition-colors cursor-pointer ${
+                activeTab === 'send'
+                  ? 'bg-white text-rose-700 shadow-xs'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              {t.sos.tabs.send}
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeTab === 'myPlates'}
+              onClick={() => setActiveTab('myPlates')}
+              className={`min-h-[38px] rounded-lg px-3 py-1.5 text-xs font-bold transition-colors cursor-pointer ${
+                activeTab === 'myPlates'
+                  ? 'bg-white text-slate-900 shadow-xs'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              {t.sos.tabs.myPlates} ({savedPlates.length}/{MAX_SAVED_PLATES})
+            </button>
+          </div>
+        </div>
+
+        {/* Body */}
+        <div className="flex-1 overflow-y-auto px-5 py-4 space-y-4">
+          {activeTab === 'send' ? (
+            <>
+              {/* Privacy reassurance */}
+              <div className="flex items-start gap-2.5 rounded-xl border border-emerald-200 bg-emerald-50/80 p-3 text-xs text-emerald-900">
+                <Lock className="mt-0.5 h-4 w-4 shrink-0 text-emerald-700" aria-hidden="true" />
+                <p className="leading-relaxed font-medium">{t.sos.sendTab.privacyNote}</p>
+              </div>
+
+              <form onSubmit={(e) => void handleSendSos(e)} className="space-y-3.5">
+                <div>
+                  <label
+                    htmlFor="sos-target-plate"
+                    className="block text-xs font-bold text-slate-700"
+                  >
+                    {t.sos.sendTab.plateLabel}
+                  </label>
+                  <div className="mt-1.5 flex items-center gap-2">
+                    <input
+                      id="sos-target-plate"
+                      type="text"
+                      value={plateInput}
+                      onChange={(e) => setPlateInput(e.target.value)}
+                      placeholder={t.sos.sendTab.platePlaceholder}
+                      maxLength={20}
+                      autoComplete="off"
+                      className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 font-mono text-sm font-bold uppercase tracking-wider text-slate-900 placeholder:font-sans placeholder:font-normal placeholder:normal-case placeholder:tracking-normal placeholder:text-slate-400 focus:border-rose-500 focus:outline-none focus:ring-2 focus:ring-rose-500/20"
+                    />
+                  </div>
+                  {normalizedTargetPlate && (
+                    <p className="mt-1 text-[11px] font-medium text-slate-500">
+                      {t.sos.sendTab.normalizedPreview}{' '}
+                      <span className="font-mono font-bold text-slate-800">
+                        {normalizedTargetPlate}
+                      </span>
+                    </p>
+                  )}
+                </div>
+
+                <div>
+                  <label
+                    htmlFor="sos-location-hint"
+                    className="block text-xs font-bold text-slate-700"
+                  >
+                    {t.sos.sendTab.locationLabel}
+                  </label>
+                  <div className="relative mt-1.5">
+                    <MapPin
+                      className="pointer-events-none absolute top-3 left-3 h-4 w-4 text-slate-400"
+                      aria-hidden="true"
+                    />
+                    <input
+                      id="sos-location-hint"
+                      type="text"
+                      value={locationHint}
+                      onChange={(e) => setLocationHint(e.target.value)}
+                      placeholder={t.sos.sendTab.locationPlaceholder}
+                      maxLength={120}
+                      className="w-full rounded-xl border border-slate-300 bg-white py-2.5 pr-3.5 pl-9 text-sm text-slate-900 placeholder:text-slate-400 focus:border-rose-500 focus:outline-none focus:ring-2 focus:ring-rose-500/20"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <span className="block text-xs font-bold text-slate-700">
+                    {t.sos.sendTab.presetsLabel}
+                  </span>
+                  <div className="mt-1.5 flex flex-wrap gap-1.5">
+                    {t.sos.sendTab.presets.map((preset) => (
+                      <button
+                        key={preset}
+                        type="button"
+                        onClick={() => setMessageText(preset.slice(0, 160))}
+                        className={`rounded-lg border px-2.5 py-1.5 text-left text-[11px] font-semibold transition-colors cursor-pointer ${
+                          messageText === preset
+                            ? 'border-rose-300 bg-rose-50 text-rose-800'
+                            : 'border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100'
+                        }`}
+                      >
+                        {preset}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div>
+                  <div className="flex items-center justify-between">
+                    <label
+                      htmlFor="sos-message-text"
+                      className="block text-xs font-bold text-slate-700"
+                    >
+                      {t.sos.sendTab.messageLabel}
+                    </label>
+                    <span className="font-mono text-[11px] font-medium text-slate-400">
+                      {t.sos.sendTab.charCount(messageText.length, 160)}
+                    </span>
+                  </div>
+                  <textarea
+                    id="sos-message-text"
+                    rows={2}
+                    value={messageText}
+                    onChange={(e) => setMessageText(e.target.value.slice(0, 160))}
+                    placeholder={t.sos.sendTab.messagePlaceholder}
+                    maxLength={160}
+                    className="mt-1.5 w-full resize-none rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-rose-500 focus:outline-none focus:ring-2 focus:ring-rose-500/20"
+                  />
+                </div>
+
+                {sendError && (
+                  <div className="rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2 text-xs font-semibold text-rose-800">
+                    {sendError}
+                  </div>
+                )}
+
+                <button
+                  type="submit"
+                  disabled={isSending}
+                  className="flex w-full min-h-[46px] items-center justify-center gap-2 rounded-xl bg-rose-600 px-4 py-2.5 text-sm font-bold text-white shadow-sm transition-colors hover:bg-rose-700 disabled:opacity-60 cursor-pointer"
+                >
+                  <Send className="h-4 w-4" aria-hidden="true" />
+                  {isSending ? t.sos.sendTab.submittingBtn : t.sos.sendTab.submitBtn}
+                </button>
+              </form>
+
+              {/* Live status of sent SOS alerts */}
+              {sentAlerts.length > 0 && (
+                <div className="space-y-2 border-t border-slate-100 pt-3">
+                  <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500">
+                    {t.sos.sendTab.activeTrackingTitle}
+                  </h3>
+                  <div className="space-y-2">
+                    {sentAlerts.map((item) => {
+                      const isAck = item.status === 'acknowledged';
+                      const isResolved = item.status === 'resolved';
+                      return (
+                        <div
+                          key={item.id}
+                          className={`rounded-xl border p-3 text-xs ${
+                            isAck
+                              ? 'border-amber-300 bg-amber-50 text-amber-950'
+                              : isResolved
+                                ? 'border-emerald-300 bg-emerald-50 text-emerald-950'
+                                : 'border-slate-200 bg-slate-50 text-slate-800'
+                          }`}
+                        >
+                          <div className="flex items-start justify-between gap-2">
+                            <div className="min-w-0 flex-1 space-y-1">
+                              <p className="font-semibold text-slate-900">{item.message_text}</p>
+                              {item.location_hint && (
+                                <p className="text-[11px] text-slate-600">{item.location_hint}</p>
+                              )}
+                              <div className="flex flex-wrap items-center gap-2 pt-0.5">
+                                <span
+                                  className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[11px] font-bold ${
+                                    isAck
+                                      ? 'bg-amber-200/80 text-amber-950'
+                                      : isResolved
+                                        ? 'bg-emerald-200/80 text-emerald-950'
+                                        : 'bg-slate-200 text-slate-700'
+                                  }`}
+                                >
+                                  {isAck || isResolved ? (
+                                    <CheckCircle2 className="h-3 w-3 shrink-0" aria-hidden="true" />
+                                  ) : (
+                                    <Clock className="h-3 w-3 shrink-0" aria-hidden="true" />
+                                  )}
+                                  {isAck
+                                    ? t.sos.sendTab.statusAcknowledged
+                                    : isResolved
+                                      ? t.sos.sendTab.statusResolved
+                                      : t.sos.sendTab.statusActive}
+                                </span>
+                                <span className="text-[11px] text-slate-500">
+                                  {formatElapsedTime(new Date(item.created_at).getTime(), nowMs, t.time)}
+                                </span>
+                              </div>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => handleDismissSent(item.id)}
+                              aria-label={t.sos.sendTab.clearTrackingAria}
+                              className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-slate-400 hover:bg-white/80 hover:text-slate-700 cursor-pointer"
+                            >
+                              <X className="h-3.5 w-3.5" />
+                            </button>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+            </>
+          ) : (
+            <>
+              {/* Privacy Badge */}
+              <div className="flex items-start gap-2.5 rounded-xl border border-emerald-200 bg-emerald-50 p-3.5 text-xs text-emerald-950">
+                <ShieldCheck
+                  className="mt-0.5 h-5 w-5 shrink-0 text-emerald-700"
+                  aria-hidden="true"
+                />
+                <p className="font-semibold leading-relaxed">{t.sos.myPlatesTab.privacyBadge}</p>
+              </div>
+
+              <form onSubmit={handleAddMyPlate} className="space-y-2.5">
+                <label
+                  htmlFor="sos-my-plate-input"
+                  className="block text-xs font-bold text-slate-700"
+                >
+                  {t.sos.myPlatesTab.addLabel}
+                </label>
+                <div className="flex gap-2">
+                  <input
+                    id="sos-my-plate-input"
+                    type="text"
+                    value={myPlateInput}
+                    onChange={(e) => setMyPlateInput(e.target.value)}
+                    placeholder={t.sos.myPlatesTab.addPlaceholder}
+                    maxLength={20}
+                    disabled={savedPlates.length >= MAX_SAVED_PLATES}
+                    autoComplete="off"
+                    className="flex-1 rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 font-mono text-sm font-bold uppercase tracking-wider text-slate-900 placeholder:font-sans placeholder:font-normal placeholder:normal-case placeholder:tracking-normal placeholder:text-slate-400 focus:border-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/15 disabled:bg-slate-100"
+                  />
+                  <button
+                    type="submit"
+                    disabled={savedPlates.length >= MAX_SAVED_PLATES}
+                    className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl bg-slate-900 px-4 py-2 text-xs font-bold text-white transition-colors hover:bg-slate-800 disabled:opacity-50 cursor-pointer shrink-0"
+                  >
+                    <Plus className="h-4 w-4" aria-hidden="true" />
+                    {t.sos.myPlatesTab.addBtn}
+                  </button>
+                </div>
+                {savedPlates.length >= MAX_SAVED_PLATES && (
+                  <p className="text-[11px] font-medium text-amber-700">
+                    {t.sos.myPlatesTab.limitReached(MAX_SAVED_PLATES)}
+                  </p>
+                )}
+                {myPlateError && (
+                  <p className="text-xs font-semibold text-rose-700">{myPlateError}</p>
+                )}
+              </form>
+
+              <div className="space-y-2 pt-1">
+                <div className="flex items-center justify-between text-xs font-bold text-slate-500">
+                  <span>{t.sos.myPlatesTab.savedCount(savedPlates.length, MAX_SAVED_PLATES)}</span>
+                </div>
+
+                {savedPlates.length === 0 ? (
+                  <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50 p-4 text-center text-xs leading-relaxed text-slate-500">
+                    {t.sos.myPlatesTab.emptyState}
+                  </div>
+                ) : (
+                  <div className="space-y-2">
+                    {savedPlates.map((plate) => (
+                      <div
+                        key={plate}
+                        className="flex items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5"
+                      >
+                        <div className="min-w-0">
+                          <p className="font-mono text-sm font-extrabold tracking-wider text-slate-900">
+                            {plate}
+                          </p>
+                          {plateHashes[plate] && (
+                            <p className="mt-0.5 truncate font-mono text-[10px] text-slate-500">
+                              {t.sos.myPlatesTab.localHashPrefix} {plateHashes[plate].slice(0, 12)}...
+                            </p>
+                          )}
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => handleRemoveMyPlate(plate)}
+                          aria-label={t.sos.myPlatesTab.removeAria(plate)}
+                          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-rose-200 bg-white text-rose-600 transition-colors hover:bg-rose-50 cursor-pointer"
+                        >
+                          <Trash2 className="h-4 w-4" aria-hidden="true" />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+};
