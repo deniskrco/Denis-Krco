@@ -1,5 +1,5 @@
 // Self-contained Supabase Edge Function: send-sos-push
-// Zero external imports — ready to paste directly into the Supabase Dashboard Edge Functions Editor.
+// Zero external imports — ready to paste directly into Supabase Dashboard -> Edge Functions -> Via Editor.
 // Implements RFC 8292 (VAPID ES256 JWT) and RFC 8291 (aes128gcm Web Push encryption) using Web Crypto.
 
 const corsHeaders: Record<string, string> = {
@@ -21,10 +21,24 @@ interface SendSosPushBody {
 }
 
 interface PushSubscriptionRow {
+  endpoint?: unknown;
+  p256dh?: unknown;
+  auth?: unknown;
+  platform?: unknown;
+}
+
+interface ValidatedSubscription {
   endpoint: string;
+  endpointHost: string;
   p256dh: string;
   auth: string;
-  platform?: string | null;
+}
+
+interface PushItemError {
+  endpoint_host: string;
+  step: string;
+  status: number | null;
+  error: string;
 }
 
 function jsonResponse(payload: unknown, status = 200): Response {
@@ -35,6 +49,14 @@ function jsonResponse(payload: unknown, status = 200): Response {
       'Content-Type': 'application/json',
     },
   });
+}
+
+function cleanSecret(raw: string | undefined): string {
+  return (raw ?? '').trim().replace(/^["']|["']$/g, '').trim();
+}
+
+function cleanBase64Secret(raw: string | undefined): string {
+  return cleanSecret(raw).replace(/\s+/g, '');
 }
 
 function sanitizeUrl(raw: unknown): string {
@@ -53,6 +75,14 @@ function sanitizeUrl(raw: unknown): string {
   return '/';
 }
 
+function getEndpointHost(endpoint: string): string {
+  try {
+    return new URL(endpoint).host;
+  } catch {
+    return 'invalid-endpoint';
+  }
+}
+
 function bytesToBase64Url(bytes: Uint8Array): string {
   let binary = '';
   for (let i = 0; i < bytes.length; i += 1) {
@@ -61,22 +91,27 @@ function bytesToBase64Url(bytes: Uint8Array): string {
   return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/g, '');
 }
 
-function base64UrlToBytes(input: string): Uint8Array {
-  const cleaned = input.trim();
+function base64UrlToBytes(input: string): Uint8Array<ArrayBuffer> {
+  const cleaned = input.trim().replace(/\s+/g, '');
+  if (!cleaned) {
+    throw new Error('Empty base64url string.');
+  }
   const padding = '='.repeat((4 - (cleaned.length % 4)) % 4);
   const base64 = (cleaned + padding).replace(/-/g, '+').replace(/_/g, '/');
   const binary = atob(base64);
-  const out = new Uint8Array(binary.length);
+  const buffer = new ArrayBuffer(binary.length);
+  const out = new Uint8Array(buffer);
   for (let i = 0; i < binary.length; i += 1) {
     out[i] = binary.charCodeAt(i);
   }
   return out;
 }
 
-function concatBytes(...arrays: Uint8Array[]): Uint8Array {
+function concatBytes(...arrays: Uint8Array[]): Uint8Array<ArrayBuffer> {
   let total = 0;
   for (const arr of arrays) total += arr.length;
-  const out = new Uint8Array(total);
+  const buffer = new ArrayBuffer(total);
+  const out = new Uint8Array(buffer);
   let offset = 0;
   for (const arr of arrays) {
     out.set(arr, offset);
@@ -85,7 +120,10 @@ function concatBytes(...arrays: Uint8Array[]): Uint8Array {
   return out;
 }
 
-async function hmacSha256(key: Uint8Array, data: Uint8Array): Promise<Uint8Array> {
+async function hmacSha256(
+  key: Uint8Array<ArrayBuffer>,
+  data: Uint8Array<ArrayBuffer>
+): Promise<Uint8Array<ArrayBuffer>> {
   const cryptoKey = await crypto.subtle.importKey(
     'raw',
     key,
@@ -98,15 +136,129 @@ async function hmacSha256(key: Uint8Array, data: Uint8Array): Promise<Uint8Array
 }
 
 async function hkdfSha256(
-  salt: Uint8Array,
-  ikm: Uint8Array,
-  info: Uint8Array,
+  salt: Uint8Array<ArrayBuffer>,
+  ikm: Uint8Array<ArrayBuffer>,
+  info: Uint8Array<ArrayBuffer>,
   length: number
-): Promise<Uint8Array> {
+): Promise<Uint8Array<ArrayBuffer>> {
   const prk = await hmacSha256(salt, ikm);
   const infoWithCounter = concatBytes(info, new Uint8Array([1]));
   const okm = await hmacSha256(prk, infoWithCounter);
   return okm.slice(0, length);
+}
+
+function validateSubscriptionRow(
+  row: PushSubscriptionRow
+): { valid: ValidatedSubscription } | { error: PushItemError } {
+  const rawEndpoint = typeof row.endpoint === 'string' ? row.endpoint.trim() : '';
+  if (!rawEndpoint) {
+    return {
+      error: {
+        endpoint_host: 'missing-endpoint',
+        step: 'validate_row',
+        status: null,
+        error: 'Subscription row missing endpoint string.',
+      },
+    };
+  }
+
+  let parsedUrl: URL;
+  try {
+    parsedUrl = new URL(rawEndpoint);
+    if (parsedUrl.protocol !== 'https:' && parsedUrl.protocol !== 'http:') {
+      throw new Error(`Unsupported endpoint protocol: ${parsedUrl.protocol}`);
+    }
+  } catch (err) {
+    return {
+      error: {
+        endpoint_host: 'invalid-endpoint',
+        step: 'validate_row',
+        status: null,
+        error: `Invalid endpoint URL: ${err instanceof Error ? err.message : String(err)}`,
+      },
+    };
+  }
+
+  const endpointHost = parsedUrl.host;
+  const rawP256dh = typeof row.p256dh === 'string' ? row.p256dh.trim() : '';
+  const rawAuth = typeof row.auth === 'string' ? row.auth.trim() : '';
+
+  if (!rawP256dh) {
+    return {
+      error: {
+        endpoint_host: endpointHost,
+        step: 'validate_row',
+        status: null,
+        error: 'Subscription row missing p256dh key.',
+      },
+    };
+  }
+
+  if (!rawAuth) {
+    return {
+      error: {
+        endpoint_host: endpointHost,
+        step: 'validate_row',
+        status: null,
+        error: 'Subscription row missing auth secret.',
+      },
+    };
+  }
+
+  try {
+    const p256dhBytes = base64UrlToBytes(rawP256dh);
+    if (p256dhBytes.length !== 65 || p256dhBytes[0] !== 0x04) {
+      return {
+        error: {
+          endpoint_host: endpointHost,
+          step: 'validate_row',
+          status: null,
+          error: `Invalid p256dh key (decoded ${p256dhBytes.length} bytes, expected 65 uncompressed P-256 bytes starting with 0x04).`,
+        },
+      };
+    }
+  } catch (err) {
+    return {
+      error: {
+        endpoint_host: endpointHost,
+        step: 'validate_row',
+        status: null,
+        error: `Invalid p256dh base64url: ${err instanceof Error ? err.message : String(err)}`,
+      },
+    };
+  }
+
+  try {
+    const authBytes = base64UrlToBytes(rawAuth);
+    if (authBytes.length !== 16) {
+      return {
+        error: {
+          endpoint_host: endpointHost,
+          step: 'validate_row',
+          status: null,
+          error: `Invalid auth secret (decoded ${authBytes.length} bytes, expected 16).`,
+        },
+      };
+    }
+  } catch (err) {
+    return {
+      error: {
+        endpoint_host: endpointHost,
+        step: 'validate_row',
+        status: null,
+        error: `Invalid auth base64url: ${err instanceof Error ? err.message : String(err)}`,
+      },
+    };
+  }
+
+  return {
+    valid: {
+      endpoint: rawEndpoint,
+      endpointHost,
+      p256dh: rawP256dh,
+      auth: rawAuth,
+    },
+  };
 }
 
 async function importVapidPrivateKey(
@@ -115,11 +267,15 @@ async function importVapidPrivateKey(
 ): Promise<CryptoKey> {
   const pubBytes = base64UrlToBytes(vapidPublicKey);
   if (pubBytes.length !== 65 || pubBytes[0] !== 0x04) {
-    throw new Error('VAPID_PUBLIC_KEY must be a 65-byte uncompressed P-256 point (base64url).');
+    throw new Error(
+      `VAPID_PUBLIC_KEY decoded to ${pubBytes.length} bytes (expected 65-byte uncompressed P-256 point starting with 0x04).`
+    );
   }
   const privBytes = base64UrlToBytes(vapidPrivateKey);
   if (privBytes.length !== 32) {
-    throw new Error('VAPID_PRIVATE_KEY must be a 32-byte raw P-256 scalar (base64url).');
+    throw new Error(
+      `VAPID_PRIVATE_KEY decoded to ${privBytes.length} bytes (expected 32-byte raw P-256 scalar).`
+    );
   }
 
   const jwk: JsonWebKey = {
@@ -172,16 +328,9 @@ async function encryptWebPushPayload(
   payloadJson: string,
   p256dhBase64Url: string,
   authBase64Url: string
-): Promise<Uint8Array> {
+): Promise<Uint8Array<ArrayBuffer>> {
   const uaPublicBytes = base64UrlToBytes(p256dhBase64Url);
   const authSecret = base64UrlToBytes(authBase64Url);
-
-  if (uaPublicBytes.length !== 65 || uaPublicBytes[0] !== 0x04) {
-    throw new Error('Invalid subscription p256dh key.');
-  }
-  if (authSecret.length !== 16) {
-    throw new Error('Invalid subscription auth secret.');
-  }
 
   const uaPublicKey = await crypto.subtle.importKey(
     'raw',
@@ -246,232 +395,400 @@ async function encryptWebPushPayload(
 }
 
 async function sendWebPush(params: {
-  subscription: PushSubscriptionRow;
+  subscription: ValidatedSubscription;
   payloadJson: string;
   vapidPublicKey: string;
   vapidSubject: string;
   vapidSigningKey: CryptoKey;
-}): Promise<{ ok: boolean; status: number; error?: string }> {
-  const endpointUrl = new URL(params.subscription.endpoint);
-  const audience = endpointUrl.origin;
+}): Promise<{ ok: boolean; step: string; status: number | null; error?: string }> {
+  let audience: string;
+  try {
+    audience = new URL(params.subscription.endpoint).origin;
+  } catch (err) {
+    return {
+      ok: false,
+      step: 'parse_endpoint',
+      status: null,
+      error: err instanceof Error ? err.message : String(err),
+    };
+  }
 
-  const [jwt, encryptedBody] = await Promise.all([
-    createVapidJwt({
+  let jwt: string;
+  try {
+    jwt = await createVapidJwt({
       audience,
       subject: params.vapidSubject,
       signingKey: params.vapidSigningKey,
-    }),
-    encryptWebPushPayload(
+    });
+  } catch (err) {
+    return {
+      ok: false,
+      step: 'vapid_sign',
+      status: null,
+      error: err instanceof Error ? err.message : String(err),
+    };
+  }
+
+  let encryptedBody: Uint8Array<ArrayBuffer>;
+  try {
+    encryptedBody = await encryptWebPushPayload(
       params.payloadJson,
       params.subscription.p256dh,
       params.subscription.auth
-    ),
-  ]);
+    );
+  } catch (err) {
+    return {
+      ok: false,
+      step: 'encrypt_payload',
+      status: null,
+      error: err instanceof Error ? err.message : String(err),
+    };
+  }
 
-  const response = await fetch(params.subscription.endpoint, {
-    method: 'POST',
-    headers: {
-      Authorization: `vapid t=${jwt}, k=${params.vapidPublicKey}`,
-      'Content-Encoding': 'aes128gcm',
-      'Content-Type': 'application/octet-stream',
-      TTL: '3600',
-      Urgency: 'high',
-      'Content-Length': String(encryptedBody.byteLength),
-    },
-    body: encryptedBody,
-  });
+  let response: Response;
+  try {
+    response = await fetch(params.subscription.endpoint, {
+      method: 'POST',
+      headers: {
+        Authorization: `vapid t=${jwt}, k=${params.vapidPublicKey}`,
+        'Content-Encoding': 'aes128gcm',
+        'Content-Type': 'application/octet-stream',
+        TTL: '3600',
+        Urgency: 'high',
+        'Content-Length': String(encryptedBody.byteLength),
+      },
+      body: encryptedBody,
+    });
+  } catch (err) {
+    return {
+      ok: false,
+      step: 'push_fetch',
+      status: null,
+      error: err instanceof Error ? err.message : String(err),
+    };
+  }
 
   if (response.ok) {
-    return { ok: true, status: response.status };
+    return { ok: true, step: 'sent', status: response.status };
   }
 
   let bodyText = '';
   try {
-    bodyText = (await response.text()).trim().slice(0, 200);
+    bodyText = (await response.text()).trim().slice(0, 240);
   } catch {
     bodyText = '';
   }
 
   return {
     ok: false,
+    step: 'push_response',
     status: response.status,
     error: bodyText || response.statusText || `HTTP ${response.status}`,
   };
 }
 
 Deno.serve(async (req: Request): Promise<Response> => {
-  if (req.method === 'OPTIONS') {
-    return new Response(null, { status: 204, headers: corsHeaders });
-  }
-
-  if (req.method !== 'POST') {
-    return jsonResponse({ error: 'Method not allowed. Use POST.' }, 405);
-  }
-
-  const vapidPublicKey = Deno.env.get('VAPID_PUBLIC_KEY')?.trim() ?? '';
-  const vapidPrivateKey = Deno.env.get('VAPID_PRIVATE_KEY')?.trim() ?? '';
-  const vapidSubject = Deno.env.get('VAPID_SUBJECT')?.trim() ?? '';
-  const supabaseUrl = (Deno.env.get('SUPABASE_URL')?.trim() ?? '').replace(/\/+$/, '');
-  const serviceRoleKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')?.trim() ?? '';
-
-  const missingEnv: string[] = [];
-  if (!vapidPublicKey) missingEnv.push('VAPID_PUBLIC_KEY');
-  if (!vapidPrivateKey) missingEnv.push('VAPID_PRIVATE_KEY');
-  if (!vapidSubject) missingEnv.push('VAPID_SUBJECT');
-  if (!supabaseUrl) missingEnv.push('SUPABASE_URL');
-  if (!serviceRoleKey) missingEnv.push('SUPABASE_SERVICE_ROLE_KEY');
-
-  if (missingEnv.length > 0) {
-    return jsonResponse(
-      {
-        error: `Missing required environment variable(s): ${missingEnv.join(', ')}`,
-        sent: 0,
-        failed: 0,
-        removed: 0,
-      },
-      500
-    );
-  }
-
-  let body: SendSosPushBody;
+  let step = 'init';
   try {
-    body = (await req.json()) as SendSosPushBody;
-  } catch {
-    return jsonResponse({ error: 'Invalid JSON request body.' }, 400);
-  }
+    if (req.method === 'OPTIONS') {
+      return new Response(null, { status: 204, headers: corsHeaders });
+    }
 
-  const plateHash = String(body.plate_hash ?? '').trim().toLowerCase();
-  if (!/^[a-f0-9]{64}$/.test(plateHash)) {
-    return jsonResponse(
-      { error: 'Invalid or missing plate_hash (expected 64-char lowercase hex SHA-256).' },
-      400
-    );
-  }
+    if (req.method !== 'POST') {
+      return jsonResponse({ ok: false, step: 'method_check', error: 'Method not allowed. Use POST.' }, 405);
+    }
 
-  let vapidSigningKey: CryptoKey;
-  try {
-    vapidSigningKey = await importVapidPrivateKey(vapidPublicKey, vapidPrivateKey);
-  } catch (err) {
-    return jsonResponse(
-      {
-        error: `Invalid VAPID key configuration: ${err instanceof Error ? err.message : String(err)}`,
+    step = 'env_check';
+    const vapidPublicKey = cleanBase64Secret(Deno.env.get('VAPID_PUBLIC_KEY'));
+    const vapidPrivateKey = cleanBase64Secret(Deno.env.get('VAPID_PRIVATE_KEY'));
+    let vapidSubject = cleanSecret(Deno.env.get('VAPID_SUBJECT'));
+    const supabaseUrl = cleanSecret(Deno.env.get('SUPABASE_URL')).replace(/\/+$/, '');
+    const serviceRoleKey = cleanSecret(Deno.env.get('SUPABASE_SERVICE_ROLE_KEY'));
+
+    const missingEnv: string[] = [];
+    if (!vapidPublicKey) missingEnv.push('VAPID_PUBLIC_KEY');
+    if (!vapidPrivateKey) missingEnv.push('VAPID_PRIVATE_KEY');
+    if (!vapidSubject) missingEnv.push('VAPID_SUBJECT');
+    if (!supabaseUrl) missingEnv.push('SUPABASE_URL');
+    if (!serviceRoleKey) missingEnv.push('SUPABASE_SERVICE_ROLE_KEY');
+
+    if (missingEnv.length > 0) {
+      console.error('[send-sos-push] Missing required env keys:', missingEnv);
+      return jsonResponse(
+        {
+          ok: false,
+          step: 'env_check',
+          error: `Missing required environment variable(s): ${missingEnv.join(', ')}`,
+          missing_env: missingEnv,
+          sent: 0,
+          failed: 0,
+          removed: 0,
+        },
+        500
+      );
+    }
+
+    // Ensure VAPID_SUBJECT complies with RFC 8292 (mailto: or https://)
+    if (!vapidSubject.startsWith('mailto:') && !vapidSubject.startsWith('https://') && !vapidSubject.startsWith('http://')) {
+      if (vapidSubject.includes('@')) {
+        vapidSubject = `mailto:${vapidSubject}`;
+      } else {
+        return jsonResponse(
+          {
+            ok: false,
+            step: 'env_check',
+            error: 'VAPID_SUBJECT must start with "mailto:" or "https://".',
+            sent: 0,
+            failed: 0,
+            removed: 0,
+          },
+          500
+        );
+      }
+    }
+
+    step = 'parse_body';
+    let body: SendSosPushBody;
+    try {
+      body = (await req.json()) as SendSosPushBody;
+    } catch (err) {
+      return jsonResponse(
+        {
+          ok: false,
+          step: 'parse_body',
+          error: `Invalid JSON request body: ${err instanceof Error ? err.message : String(err)}`,
+        },
+        400
+      );
+    }
+
+    step = 'validate_input';
+    const plateHash = String(body.plate_hash ?? '').trim().toLowerCase();
+    if (!/^[a-f0-9]{64}$/.test(plateHash)) {
+      return jsonResponse(
+        {
+          ok: false,
+          step: 'validate_input',
+          error: 'Invalid or missing plate_hash (expected 64-char lowercase hex SHA-256).',
+        },
+        400
+      );
+    }
+
+    step = 'vapid_import';
+    let vapidSigningKey: CryptoKey;
+    try {
+      vapidSigningKey = await importVapidPrivateKey(vapidPublicKey, vapidPrivateKey);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      console.error('[send-sos-push] VAPID import failed:', msg);
+      return jsonResponse(
+        {
+          ok: false,
+          step: 'vapid_import',
+          error: `Invalid VAPID key configuration: ${msg}`,
+          sent: 0,
+          failed: 0,
+          removed: 0,
+        },
+        500
+      );
+    }
+
+    step = 'db_query';
+    const dbHeaders: Record<string, string> = {
+      apikey: serviceRoleKey,
+      Authorization: `Bearer ${serviceRoleKey}`,
+      Accept: 'application/json',
+    };
+
+    const queryUrl = `${supabaseUrl}/rest/v1/push_subscriptions?select=endpoint,p256dh,auth,platform&plate_hash=eq.${encodeURIComponent(plateHash)}`;
+    const queryRes = await fetch(queryUrl, { method: 'GET', headers: dbHeaders });
+
+    if (!queryRes.ok) {
+      const errText = (await queryRes.text().catch(() => '')).trim().slice(0, 300);
+      console.error('[send-sos-push] DB query failed:', queryRes.status, errText);
+      return jsonResponse(
+        {
+          ok: false,
+          step: 'db_query',
+          error: `Failed to query push_subscriptions (HTTP ${queryRes.status}): ${errText || queryRes.statusText}`,
+          sent: 0,
+          failed: 0,
+          removed: 0,
+        },
+        500
+      );
+    }
+
+    step = 'db_parse';
+    const rawRows = ((await queryRes.json()) ?? []) as PushSubscriptionRow[];
+    const rows = Array.isArray(rawRows) ? rawRows : [];
+
+    const validSubscriptions: ValidatedSubscription[] = [];
+    const errors: PushItemError[] = [];
+
+    step = 'validate_rows';
+    for (const row of rows) {
+      const check = validateSubscriptionRow(row ?? {});
+      if ('valid' in check) {
+        validSubscriptions.push(check.valid);
+      } else {
+        errors.push(check.error);
+      }
+    }
+
+    if (body.dry_run === true) {
+      return jsonResponse({
+        ok: true,
+        dry_run: true,
+        plate_hash: plateHash,
+        matched_subscriptions: rows.length,
+        valid_subscriptions: validSubscriptions.length,
+        invalid_subscriptions: errors.length,
+        vapid_configured: true,
         sent: 0,
         failed: 0,
         removed: 0,
-      },
-      500
-    );
-  }
+        ...(errors.length > 0 ? { errors: errors.slice(0, 10) } : {}),
+      });
+    }
 
-  const dbHeaders: Record<string, string> = {
-    apikey: serviceRoleKey,
-    Authorization: `Bearer ${serviceRoleKey}`,
-    Accept: 'application/json',
-  };
-
-  const queryUrl = `${supabaseUrl}/rest/v1/push_subscriptions?select=endpoint,p256dh,auth,platform&plate_hash=eq.${encodeURIComponent(plateHash)}`;
-  const queryRes = await fetch(queryUrl, { method: 'GET', headers: dbHeaders });
-
-  if (!queryRes.ok) {
-    const errText = (await queryRes.text().catch(() => '')).trim().slice(0, 300);
-    return jsonResponse(
-      {
-        error: `Failed to query push_subscriptions (HTTP ${queryRes.status}): ${errText || queryRes.statusText}`,
+    if (validSubscriptions.length === 0) {
+      return jsonResponse({
+        ok: errors.length === 0,
         sent: 0,
-        failed: 0,
+        failed: errors.length,
         removed: 0,
-      },
-      500
+        ...(errors.length > 0 ? { errors: errors.slice(0, 10) } : {}),
+      });
+    }
+
+    step = 'build_payload';
+    const alertId =
+      typeof body.alert_id === 'string' && body.alert_id.trim()
+        ? body.alert_id.trim().slice(0, 128)
+        : undefined;
+    const messageText =
+      typeof body.message === 'string' && body.message.trim()
+        ? body.message.trim().slice(0, 200)
+        : 'Neko je poslao SOS obaveštenje za vaše parkirano vozilo.';
+    const title =
+      typeof body.title === 'string' && body.title.trim()
+        ? body.title.trim().slice(0, 100)
+        : 'SOS upozorenje — Parkingsabac';
+    const url = sanitizeUrl(body.url);
+    const plate =
+      typeof body.plate === 'string' && body.plate.trim()
+        ? body.plate.trim().slice(0, 32)
+        : undefined;
+
+    const payloadJson = JSON.stringify({
+      title,
+      body: messageText,
+      url,
+      ...(plate ? { plate } : {}),
+      ...(alertId ? { alert_id: alertId } : {}),
+    });
+
+    step = 'send_batch';
+    let sent = 0;
+    let failed = errors.length;
+    let removed = 0;
+
+    const results = await Promise.allSettled(
+      validSubscriptions.map((sub) =>
+        sendWebPush({
+          subscription: sub,
+          payloadJson,
+          vapidPublicKey,
+          vapidSubject,
+          vapidSigningKey,
+        })
+      )
     );
-  }
 
-  const subscriptions = ((await queryRes.json()) ?? []) as PushSubscriptionRow[];
+    for (let i = 0; i < results.length; i += 1) {
+      const result = results[i];
+      const sub = validSubscriptions[i];
 
-  if (body.dry_run === true) {
+      if (result.status === 'fulfilled' && result.value.ok) {
+        sent += 1;
+        continue;
+      }
+
+      if (result.status === 'rejected') {
+        failed += 1;
+        errors.push({
+          endpoint_host: sub.endpointHost,
+          step: 'send_rejected',
+          status: null,
+          error: result.reason instanceof Error ? result.reason.message : String(result.reason),
+        });
+        continue;
+      }
+
+      const fail = result.value;
+      if (fail.status === 410 || fail.status === 404) {
+        try {
+          const deleteUrl = `${supabaseUrl}/rest/v1/push_subscriptions?endpoint=eq.${encodeURIComponent(sub.endpoint)}&plate_hash=eq.${encodeURIComponent(plateHash)}`;
+          const deleteRes = await fetch(deleteUrl, { method: 'DELETE', headers: dbHeaders });
+          if (deleteRes.ok) {
+            removed += 1;
+          } else {
+            failed += 1;
+            errors.push({
+              endpoint_host: sub.endpointHost,
+              step: 'delete_stale',
+              status: deleteRes.status,
+              error: `Failed to delete ${fail.status} subscription: HTTP ${deleteRes.status}`,
+            });
+          }
+        } catch (err) {
+          failed += 1;
+          errors.push({
+            endpoint_host: sub.endpointHost,
+            step: 'delete_stale',
+            status: fail.status,
+            error: err instanceof Error ? err.message : String(err),
+          });
+        }
+        continue;
+      }
+
+      failed += 1;
+      errors.push({
+        endpoint_host: sub.endpointHost,
+        step: fail.step,
+        status: fail.status,
+        error: fail.error || 'Unknown push error',
+      });
+    }
+
+    if (errors.length > 0) {
+      console.error('[send-sos-push] Delivery errors:', errors.slice(0, 10));
+    }
+
     return jsonResponse({
       ok: true,
-      dry_run: true,
-      plate_hash: plateHash,
-      matched_subscriptions: subscriptions.length,
-      vapid_configured: true,
-      sent: 0,
-      failed: 0,
-      removed: 0,
+      sent,
+      failed,
+      removed,
+      ...(errors.length > 0 ? { errors: errors.slice(0, 10) } : {}),
     });
+  } catch (err) {
+    const errorMessage = err instanceof Error ? `${err.name}: ${err.message}` : String(err);
+    console.error(`[send-sos-push] Unhandled error at step="${step}":`, errorMessage);
+    return jsonResponse(
+      {
+        ok: false,
+        step,
+        error: errorMessage,
+        sent: 0,
+        failed: 0,
+        removed: 0,
+      },
+      500
+    );
   }
-
-  if (subscriptions.length === 0) {
-    return jsonResponse({ sent: 0, failed: 0, removed: 0 });
-  }
-
-  const alertId =
-    typeof body.alert_id === 'string' && body.alert_id.trim()
-      ? body.alert_id.trim().slice(0, 128)
-      : undefined;
-  const messageText =
-    typeof body.message === 'string' && body.message.trim()
-      ? body.message.trim().slice(0, 200)
-      : 'Neko je poslao SOS obaveštenje za vaše parkirano vozilo.';
-  const title =
-    typeof body.title === 'string' && body.title.trim()
-      ? body.title.trim().slice(0, 100)
-      : 'SOS upozorenje — Parkingsabac';
-  const url = sanitizeUrl(body.url);
-  const plate =
-    typeof body.plate === 'string' && body.plate.trim()
-      ? body.plate.trim().slice(0, 32)
-      : undefined;
-
-  const payloadJson = JSON.stringify({
-    title,
-    body: messageText,
-    url,
-    ...(plate ? { plate } : {}),
-    ...(alertId ? { alert_id: alertId } : {}),
-  });
-
-  let sent = 0;
-  let failed = 0;
-  let removed = 0;
-
-  const results = await Promise.allSettled(
-    subscriptions.map((sub) =>
-      sendWebPush({
-        subscription: sub,
-        payloadJson,
-        vapidPublicKey,
-        vapidSubject,
-        vapidSigningKey,
-      })
-    )
-  );
-
-  for (let i = 0; i < results.length; i += 1) {
-    const result = results[i];
-    const sub = subscriptions[i];
-
-    if (result.status === 'fulfilled' && result.value.ok) {
-      sent += 1;
-      continue;
-    }
-
-    const status = result.status === 'fulfilled' ? result.value.status : 0;
-
-    if (status === 410 || status === 404) {
-      const deleteUrl = `${supabaseUrl}/rest/v1/push_subscriptions?endpoint=eq.${encodeURIComponent(sub.endpoint)}&plate_hash=eq.${encodeURIComponent(plateHash)}`;
-      const deleteRes = await fetch(deleteUrl, { method: 'DELETE', headers: dbHeaders }).catch(
-        () => null
-      );
-      if (deleteRes?.ok) {
-        removed += 1;
-      } else {
-        failed += 1;
-      }
-      continue;
-    }
-
-    failed += 1;
-  }
-
-  return jsonResponse({ sent, failed, removed });
 });
