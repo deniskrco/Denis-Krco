@@ -36,6 +36,8 @@ export interface SosDiagnosticsSnapshot {
   lastPollCount: number;
   savedPlatesCount: number;
   allowSelfNotify: boolean;
+  swPushReceivedCount: number;
+  lastSwPushAt: number | null;
   pushPipeline: PushPipelineStatus;
   logs: SosDiagnosticLogEntry[];
 }
@@ -60,6 +62,8 @@ const state: SosDiagnosticsSnapshot = {
   lastPollCount: 0,
   savedPlatesCount: 0,
   allowSelfNotify: getAllowSelfSosNotify(),
+  swPushReceivedCount: 0,
+  lastSwPushAt: null,
   pushPipeline: {
     vapid: initialVapidConfigured ? 'VAPID_OK' : 'VAPID_MISSING',
     sw: 'SW_IDLE',
@@ -109,6 +113,23 @@ export function updatePushPipelineStatus(partial: Partial<PushPipelineStatus>): 
     lastUpdatedAt: Date.now(),
   };
   emitDiagnosticsChange();
+}
+
+export function recordSwPushReceived(info: {
+  timestamp?: number;
+  rawFormat?: string;
+  title?: string;
+  plate?: string | null;
+  shown?: boolean;
+  error?: string | null;
+}): void {
+  state.swPushReceivedCount += 1;
+  state.lastSwPushAt = info.timestamp ?? Date.now();
+  const statusTag = info.shown ? 'SHOWN' : 'SHOW_ERR';
+  addSosDiagnosticLog(
+    info.shown ? 'match' : 'warn',
+    `[sw-push #${state.swPushReceivedCount}] ${statusTag} fmt=${info.rawFormat ?? '?'}${info.plate ? ` plate=${info.plate}` : ''}${info.error ? ` err=${info.error}` : ''}`
+  );
 }
 
 export function getSosDiagnosticsSnapshot(): SosDiagnosticsSnapshot {

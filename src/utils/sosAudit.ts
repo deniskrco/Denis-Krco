@@ -39,11 +39,13 @@ export interface PlateVariantAuditRow {
 export interface BackendPushProbeResult {
   endpointHost: string;
   endpointPath: string;
+  dryRun: boolean;
   status: number | null;
   statusText: string | null;
   is410Gone: boolean;
   hasVapidHint: boolean;
   responseSummary: string;
+  rawResponseJson: string;
 }
 
 export interface SosAuditReport {
@@ -79,8 +81,10 @@ function extractHostSafe(rawUrl: string): string {
 }
 
 export async function runSosPlateDryRunAudit(
-  rawPlate: string = DEFAULT_AUDIT_PLATE
+  rawPlate: string = DEFAULT_AUDIT_PLATE,
+  options?: { dryRun?: boolean }
 ): Promise<SosAuditReport> {
+  const dryRun = options?.dryRun ?? true;
   const canonicalNormalized = normalizePlate(rawPlate || DEFAULT_AUDIT_PLATE);
   let canonicalHash: string | null = null;
   const variants: PlateVariantAuditRow[] = [];
@@ -186,25 +190,29 @@ export async function runSosPlateDryRunAudit(
     }
   }
 
-  // Probe Supabase Edge Function `send-sos-push` in dry-run mode (never sends real pushes)
   const endpointPath = '/functions/v1/send-sos-push';
   let backendPushProbe: BackendPushProbeResult = {
     endpointHost: host,
     endpointPath,
+    dryRun,
     status: null,
     statusText: null,
     is410Gone: false,
     hasVapidHint: false,
     responseSummary: 'Supabase is not configured.',
+    rawResponseJson: JSON.stringify({ error: 'Supabase is not configured.' }, null, 2),
   };
 
   if (isSupabaseConfigured && supabase) {
     try {
       const invokeRes = await supabase.functions.invoke('send-sos-push', {
         body: {
-          dry_run: true,
+          dry_run: dryRun,
           plate: canonicalNormalized,
           plate_hash: canonicalHash,
+          message: dryRun
+            ? undefined
+            : `Test SOS push za ${canonicalNormalized} (${new Date().toLocaleTimeString()})`,
           allow_self_notify: allowSelfNotify,
         },
       });
@@ -214,7 +222,7 @@ export async function runSosPlateDryRunAudit(
       const statusText = maybeResponse?.statusText ?? null;
 
       if (invokeRes.error) {
-        let bodySnippet = '';
+        let bodyRaw = '';
         const ctx = (invokeRes.error as { context?: unknown }).context;
         let ctxStatus: number | null = status;
         let ctxStatusText: string | null = statusText;
@@ -224,38 +232,63 @@ export async function runSosPlateDryRunAudit(
           ctxStatusText = typeof resp.statusText === 'string' ? resp.statusText : ctxStatusText;
           if (typeof resp.clone === 'function') {
             try {
-              bodySnippet = (await resp.clone().text()).trim().slice(0, 260);
+              bodyRaw = (await resp.clone().text()).trim();
             } catch {
-              bodySnippet = '';
+              bodyRaw = '';
             }
           }
         }
+        let prettyRaw = bodyRaw;
+        if (bodyRaw) {
+          try {
+            prettyRaw = JSON.stringify(JSON.parse(bodyRaw), null, 2);
+          } catch {
+            prettyRaw = bodyRaw;
+          }
+        } else {
+          prettyRaw = JSON.stringify(
+            { status: ctxStatus, error: extractErrorMessage(invokeRes.error) },
+            null,
+            2
+          );
+        }
         const errMsg = extractErrorMessage(invokeRes.error);
-        const combined = `${errMsg} ${bodySnippet}`.trim();
+        const combined = `${errMsg} ${bodyRaw}`.trim();
         const lower = combined.toLowerCase();
         backendPushProbe = {
           endpointHost: host,
           endpointPath,
+          dryRun,
           status: ctxStatus,
           statusText: ctxStatusText,
           is410Gone: ctxStatus === 410 || lower.includes('410') || lower.includes('gone'),
-          hasVapidHint: lower.includes('vapid') || lower.includes('public key') || lower.includes('unauthorized'),
-          responseSummary: combined || 'Edge Function invoke error (no response body).',
+          hasVapidHint:
+            lower.includes('vapid') || lower.includes('public key') || lower.includes('unauthorized'),
+          responseSummary: combined.slice(0, 260) || 'Edge Function invoke error (no response body).',
+          rawResponseJson: prettyRaw,
         };
       } else {
-        const serialized =
+        const prettyRaw =
           typeof invokeRes.data === 'string'
-            ? invokeRes.data
-            : JSON.stringify(invokeRes.data ?? {});
-        const lower = serialized.toLowerCase();
+            ? (() => {
+                try {
+                  return JSON.stringify(JSON.parse(invokeRes.data), null, 2);
+                } catch {
+                  return invokeRes.data;
+                }
+              })()
+            : JSON.stringify(invokeRes.data ?? {}, null, 2);
+        const lower = prettyRaw.toLowerCase();
         backendPushProbe = {
           endpointHost: host,
           endpointPath,
+          dryRun,
           status: status ?? 200,
           statusText: statusText || 'OK',
           is410Gone: status === 410 || lower.includes('410') || lower.includes('gone'),
           hasVapidHint: lower.includes('vapid'),
-          responseSummary: serialized.slice(0, 260),
+          responseSummary: prettyRaw.replace(/\s+/g, ' ').slice(0, 260),
+          rawResponseJson: prettyRaw,
         };
       }
     } catch (err: unknown) {
@@ -264,11 +297,13 @@ export async function runSosPlateDryRunAudit(
       backendPushProbe = {
         endpointHost: host,
         endpointPath,
+        dryRun,
         status: null,
         statusText: null,
         is410Gone: lower.includes('410') || lower.includes('gone'),
         hasVapidHint: lower.includes('vapid'),
         responseSummary: `EXCEPTION: ${msg}`,
+        rawResponseJson: JSON.stringify({ error: msg }, null, 2),
       };
     }
   }

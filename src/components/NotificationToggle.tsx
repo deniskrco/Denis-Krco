@@ -205,11 +205,12 @@ export const NotificationToggle: React.FC<NotificationToggleProps> = ({
     setDiagnostics(getSosDiagnosticsSnapshot());
   };
 
-  const handleRunSa123baAudit = async () => {
+  const handleRunSa123baAudit = async (dryRun: boolean = true) => {
     setIsAuditing(true);
     try {
-      const report = await runSosPlateDryRunAudit(DEFAULT_AUDIT_PLATE);
+      const report = await runSosPlateDryRunAudit(DEFAULT_AUDIT_PLATE, { dryRun });
       setAuditReport(report);
+      setDiagnostics(getSosDiagnosticsSnapshot());
     } finally {
       setIsAuditing(false);
     }
@@ -372,6 +373,17 @@ export const NotificationToggle: React.FC<NotificationToggleProps> = ({
               <span className="font-mono font-bold text-slate-900 text-right">
                 {diagnostics.savedPlatesCount}
               </span>
+              <span className="text-slate-500">{t.notifications.diagnosticsSwPushCount}</span>
+              <span className="font-mono font-bold text-slate-900 text-right">
+                {diagnostics.swPushReceivedCount}
+                {diagnostics.lastSwPushAt
+                  ? ` (${new Date(diagnostics.lastSwPushAt).toLocaleTimeString([], {
+                      hour: '2-digit',
+                      minute: '2-digit',
+                      second: '2-digit',
+                    })})`
+                  : ''}
+              </span>
             </div>
 
             {/* Live Web Push Step Pipeline Status */}
@@ -508,11 +520,23 @@ export const NotificationToggle: React.FC<NotificationToggleProps> = ({
               <button
                 type="button"
                 disabled={isAuditing}
-                onClick={() => void handleRunSa123baAudit()}
+                onClick={() => void handleRunSa123baAudit(true)}
                 className="flex w-full min-h-[30px] items-center justify-center gap-1.5 rounded-lg border border-amber-300 bg-amber-50 px-2.5 py-1 text-[10px] font-extrabold text-amber-950 transition-colors hover:bg-amber-100 disabled:opacity-60 cursor-pointer"
               >
                 <Activity className="h-3 w-3 shrink-0" aria-hidden="true" />
                 {isAuditing ? t.notifications.diagnosticsAuditRunning : t.notifications.diagnosticsAuditBtn}
+              </button>
+
+              <button
+                type="button"
+                disabled={isAuditing}
+                onClick={() => void handleRunSa123baAudit(false)}
+                className="flex w-full min-h-[30px] items-center justify-center gap-1.5 rounded-lg border border-blue-300 bg-blue-50 px-2.5 py-1 text-[10px] font-extrabold text-blue-950 transition-colors hover:bg-blue-100 disabled:opacity-60 cursor-pointer"
+              >
+                <Send className="h-3 w-3 shrink-0" aria-hidden="true" />
+                {isAuditing
+                  ? t.notifications.diagnosticsSendingLivePush
+                  : t.notifications.diagnosticsSendLivePushBtn}
               </button>
 
               <p className="text-[10px] leading-snug text-amber-900">
@@ -553,13 +577,21 @@ export const NotificationToggle: React.FC<NotificationToggleProps> = ({
                   </div>
                   <div>
                     <span className="font-bold">
-                      Push ({auditReport.backendPushProbe.endpointHost}
+                      Push ({auditReport.backendPushProbe.dryRun ? 'dry-run' : 'LIVE'} ·{' '}
+                      {auditReport.backendPushProbe.endpointHost}
                       {auditReport.backendPushProbe.endpointPath}):
                     </span>{' '}
                     status={auditReport.backendPushProbe.status ?? 'ERR'}
                     {auditReport.backendPushProbe.is410Gone ? ' [410 GONE]' : ''}
-                    {auditReport.backendPushProbe.hasVapidHint ? ' [VAPID/AUTH]' : ''} —{' '}
-                    {auditReport.backendPushProbe.responseSummary}
+                    {auditReport.backendPushProbe.hasVapidHint ? ' [VAPID/AUTH]' : ''}
+                  </div>
+                  <div>
+                    <span className="font-bold text-slate-600">
+                      {t.notifications.diagnosticsRawJsonTitle}:
+                    </span>
+                    <pre className="mt-1 max-h-40 overflow-auto rounded border border-slate-200 bg-slate-950 p-1.5 text-[9px] leading-tight text-emerald-300 whitespace-pre-wrap break-all">
+                      {auditReport.backendPushProbe.rawResponseJson}
+                    </pre>
                   </div>
                 </div>
               )}

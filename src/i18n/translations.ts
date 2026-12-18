@@ -528,6 +528,10 @@ export interface TranslationDictionary {
     diagnosticsPipelineTitle: string;
     diagnosticsForceSubscribeBtn: string;
     diagnosticsForceSubscribing: string;
+    diagnosticsSwPushCount: string;
+    diagnosticsSendLivePushBtn: string;
+    diagnosticsSendingLivePush: string;
+    diagnosticsRawJsonTitle: string;
   };
   taxi: {
     triggerBtn: string;
@@ -1239,6 +1243,10 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
       diagnosticsPipelineTitle: 'Status Web Push koraka',
       diagnosticsForceSubscribeBtn: 'Forsiraj pretplatu i sačuvaj: SA123BA',
       diagnosticsForceSubscribing: 'Pretplata SA123BA...',
+      diagnosticsSwPushCount: 'Primljeni SW push:',
+      diagnosticsSendLivePushBtn: 'Pošalji stvarni test push: SA123BA',
+      diagnosticsSendingLivePush: 'Slanje push SA123BA...',
+      diagnosticsRawJsonTitle: 'Raw JSON odgovor (send-sos-push)',
     },
     taxi: {
       triggerBtn: 'Taksi',
@@ -1953,6 +1961,10 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
       diagnosticsPipelineTitle: 'Web Push pipeline status',
       diagnosticsForceSubscribeBtn: 'Force subscribe & save: SA123BA',
       diagnosticsForceSubscribing: 'Subscribing SA123BA...',
+      diagnosticsSwPushCount: 'SW pushes received:',
+      diagnosticsSendLivePushBtn: 'Send real test push: SA123BA',
+      diagnosticsSendingLivePush: 'Sending push SA123BA...',
+      diagnosticsRawJsonTitle: 'Raw JSON response (send-sos-push)',
     },
     taxi: {
       triggerBtn: 'Taxi',

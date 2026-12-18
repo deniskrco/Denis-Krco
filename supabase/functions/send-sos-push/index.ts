@@ -32,6 +32,7 @@ interface ValidatedSubscription {
   endpointHost: string;
   p256dh: string;
   auth: string;
+  platform: string | null;
 }
 
 interface PushItemError {
@@ -39,6 +40,17 @@ interface PushItemError {
   step: string;
   status: number | null;
   error: string;
+}
+
+interface PushSubscriptionResult {
+  endpoint_host: string;
+  platform: string | null;
+  ok: boolean;
+  step: string;
+  status: number | null;
+  response_text: string | null;
+  deleted: boolean;
+  error: string | null;
 }
 
 function jsonResponse(payload: unknown, status = 200): Response {
@@ -257,6 +269,7 @@ function validateSubscriptionRow(
       endpointHost,
       p256dh: rawP256dh,
       auth: rawAuth,
+      platform: typeof row.platform === 'string' ? row.platform.trim() || null : null,
     },
   };
 }
@@ -421,11 +434,13 @@ async function sendWebPush(params: {
       signingKey: params.vapidSigningKey,
     });
   } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err);
+    console.error('[send-sos-push] VAPID sign failed:', params.subscription.endpointHost, msg);
     return {
       ok: false,
       step: 'vapid_sign',
       status: null,
-      error: err instanceof Error ? err.message : String(err),
+      error: msg,
     };
   }
 
@@ -437,11 +452,13 @@ async function sendWebPush(params: {
       params.subscription.auth
     );
   } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err);
+    console.error('[send-sos-push] Payload encryption failed:', params.subscription.endpointHost, msg);
     return {
       ok: false,
       step: 'encrypt_payload',
       status: null,
-      error: err instanceof Error ? err.message : String(err),
+      error: msg,
     };
   }
 
@@ -460,25 +477,37 @@ async function sendWebPush(params: {
       body: encryptedBody,
     });
   } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err);
+    console.error('[send-sos-push] Push fetch failed:', params.subscription.endpointHost, msg);
     return {
       ok: false,
       step: 'push_fetch',
       status: null,
-      error: err instanceof Error ? err.message : String(err),
+      error: msg,
     };
-  }
-
-  if (response.ok) {
-    return { ok: true, step: 'sent', status: response.status };
   }
 
   let bodyText = '';
   try {
-    bodyText = (await response.text()).trim().slice(0, 240);
+    bodyText = (await response.text()).trim().slice(0, 300);
   } catch {
     bodyText = '';
   }
 
+  if (response.ok) {
+    return {
+      ok: true,
+      step: 'sent',
+      status: response.status,
+      error: bodyText || undefined,
+    };
+  }
+
+  console.error(
+    `[send-sos-push] Push endpoint rejected (${response.status}):`,
+    params.subscription.endpointHost,
+    bodyText || response.statusText
+  );
   return {
     ok: false,
     step: 'push_response',
@@ -639,6 +668,28 @@ Deno.serve(async (req: Request): Promise<Response> => {
     }
 
     if (body.dry_run === true) {
+      const dryRunResults: PushSubscriptionResult[] = [
+        ...validSubscriptions.map((sub) => ({
+          endpoint_host: sub.endpointHost,
+          platform: sub.platform,
+          ok: true,
+          step: 'dry_run_ready',
+          status: null,
+          response_text: null,
+          deleted: false,
+          error: null,
+        })),
+        ...errors.map((e) => ({
+          endpoint_host: e.endpoint_host,
+          platform: null,
+          ok: false,
+          step: e.step,
+          status: e.status,
+          response_text: null,
+          deleted: false,
+          error: e.error,
+        })),
+      ];
       return jsonResponse({
         ok: true,
         dry_run: true,
@@ -650,16 +701,31 @@ Deno.serve(async (req: Request): Promise<Response> => {
         sent: 0,
         failed: 0,
         removed: 0,
+        results: dryRunResults,
         ...(errors.length > 0 ? { errors: errors.slice(0, 10) } : {}),
       });
     }
 
     if (validSubscriptions.length === 0) {
+      const invalidResults: PushSubscriptionResult[] = errors.map((e) => ({
+        endpoint_host: e.endpoint_host,
+        platform: null,
+        ok: false,
+        step: e.step,
+        status: e.status,
+        response_text: null,
+        deleted: false,
+        error: e.error,
+      }));
       return jsonResponse({
         ok: errors.length === 0,
+        dry_run: false,
+        plate_hash: plateHash,
+        matched_subscriptions: rows.length,
         sent: 0,
         failed: errors.length,
         removed: 0,
+        results: invalidResults,
         ...(errors.length > 0 ? { errors: errors.slice(0, 10) } : {}),
       });
     }
@@ -695,8 +761,18 @@ Deno.serve(async (req: Request): Promise<Response> => {
     let sent = 0;
     let failed = errors.length;
     let removed = 0;
+    const detailedResults: PushSubscriptionResult[] = errors.map((e) => ({
+      endpoint_host: e.endpoint_host,
+      platform: null,
+      ok: false,
+      step: e.step,
+      status: e.status,
+      response_text: null,
+      deleted: false,
+      error: e.error,
+    }));
 
-    const results = await Promise.allSettled(
+    const settled = await Promise.allSettled(
       validSubscriptions.map((sub) =>
         sendWebPush({
           subscription: sub,
@@ -708,60 +784,107 @@ Deno.serve(async (req: Request): Promise<Response> => {
       )
     );
 
-    for (let i = 0; i < results.length; i += 1) {
-      const result = results[i];
+    for (let i = 0; i < settled.length; i += 1) {
+      const result = settled[i];
       const sub = validSubscriptions[i];
 
       if (result.status === 'fulfilled' && result.value.ok) {
         sent += 1;
+        detailedResults.push({
+          endpoint_host: sub.endpointHost,
+          platform: sub.platform,
+          ok: true,
+          step: 'sent',
+          status: result.value.status,
+          response_text: result.value.error ?? null,
+          deleted: false,
+          error: null,
+        });
         continue;
       }
 
       if (result.status === 'rejected') {
+        const errMsg = result.reason instanceof Error ? result.reason.message : String(result.reason);
         failed += 1;
         errors.push({
           endpoint_host: sub.endpointHost,
           step: 'send_rejected',
           status: null,
-          error: result.reason instanceof Error ? result.reason.message : String(result.reason),
+          error: errMsg,
+        });
+        detailedResults.push({
+          endpoint_host: sub.endpointHost,
+          platform: sub.platform,
+          ok: false,
+          step: 'send_rejected',
+          status: null,
+          response_text: null,
+          deleted: false,
+          error: errMsg,
         });
         continue;
       }
 
       const fail = result.value;
       if (fail.status === 410 || fail.status === 404) {
+        let deleted = false;
+        let delError: string | null = null;
         try {
           const deleteUrl = `${supabaseUrl}/rest/v1/push_subscriptions?endpoint=eq.${encodeURIComponent(sub.endpoint)}&plate_hash=eq.${encodeURIComponent(plateHash)}`;
           const deleteRes = await fetch(deleteUrl, { method: 'DELETE', headers: dbHeaders });
           if (deleteRes.ok) {
             removed += 1;
+            deleted = true;
           } else {
             failed += 1;
+            delError = `Failed to delete ${fail.status} subscription: HTTP ${deleteRes.status}`;
             errors.push({
               endpoint_host: sub.endpointHost,
               step: 'delete_stale',
               status: deleteRes.status,
-              error: `Failed to delete ${fail.status} subscription: HTTP ${deleteRes.status}`,
+              error: delError,
             });
           }
         } catch (err) {
           failed += 1;
+          delError = err instanceof Error ? err.message : String(err);
           errors.push({
             endpoint_host: sub.endpointHost,
             step: 'delete_stale',
             status: fail.status,
-            error: err instanceof Error ? err.message : String(err),
+            error: delError,
           });
         }
+        detailedResults.push({
+          endpoint_host: sub.endpointHost,
+          platform: sub.platform,
+          ok: false,
+          step: deleted ? 'deleted_stale' : 'delete_stale',
+          status: fail.status,
+          response_text: fail.error ?? null,
+          deleted,
+          error: delError ?? fail.error ?? `HTTP ${fail.status}`,
+        });
         continue;
       }
 
       failed += 1;
+      const errMsg = fail.error || 'Unknown push error';
       errors.push({
         endpoint_host: sub.endpointHost,
         step: fail.step,
         status: fail.status,
-        error: fail.error || 'Unknown push error',
+        error: errMsg,
+      });
+      detailedResults.push({
+        endpoint_host: sub.endpointHost,
+        platform: sub.platform,
+        ok: false,
+        step: fail.step,
+        status: fail.status,
+        response_text: fail.error ?? null,
+        deleted: false,
+        error: errMsg,
       });
     }
 
@@ -771,9 +894,13 @@ Deno.serve(async (req: Request): Promise<Response> => {
 
     return jsonResponse({
       ok: true,
+      dry_run: false,
+      plate_hash: plateHash,
+      matched_subscriptions: rows.length,
       sent,
       failed,
       removed,
+      results: detailedResults,
       ...(errors.length > 0 ? { errors: errors.slice(0, 10) } : {}),
     });
   } catch (err) {

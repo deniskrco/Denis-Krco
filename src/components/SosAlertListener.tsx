@@ -29,6 +29,7 @@ import {
   addSosDiagnosticLog,
   getAllowSelfSosNotify,
   type RealtimeChannelState,
+  recordSwPushReceived,
   updateSosDiagnosticsStatus,
 } from '../utils/sosDiagnostics';
 import {
@@ -213,8 +214,8 @@ export const SosAlertListener: React.FC = () => {
           });
           addSosDiagnosticLog(
             notifResult.ok ? 'match' : 'warn',
-            `[${source}] #${shortHash} matched saved plate → notify: ${
-              notifResult.ok ? notifResult.via : notifResult.via
+            `[${source}] #${shortHash} matched saved plate → notify: ${notifResult.via}${
+              notifResult.error ? ` err=${notifResult.error}` : ''
             }`
           );
         }
@@ -380,13 +381,38 @@ export const SosAlertListener: React.FC = () => {
       void syncPushSubscriptionsForSavedPlates();
     };
 
+    const handleSwMessage = (event: MessageEvent) => {
+      if (
+        event.data &&
+        typeof event.data === 'object' &&
+        (event.data as { type?: string }).type === 'SW_PUSH_RECEIVED'
+      ) {
+        recordSwPushReceived(
+          event.data as {
+            timestamp?: number;
+            rawFormat?: string;
+            title?: string;
+            plate?: string | null;
+            shown?: boolean;
+            error?: string | null;
+          }
+        );
+      }
+    };
+
     window.addEventListener(PLATES_CHANGED_EVENT, handlePlatesChange);
     window.addEventListener('storage', handleStorage);
     window.addEventListener(NOTIFICATIONS_CHANGED_EVENT, handleNotificationsChange);
+    if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
+      navigator.serviceWorker.addEventListener('message', handleSwMessage);
+    }
     return () => {
       window.removeEventListener(PLATES_CHANGED_EVENT, handlePlatesChange);
       window.removeEventListener('storage', handleStorage);
       window.removeEventListener(NOTIFICATIONS_CHANGED_EVENT, handleNotificationsChange);
+      if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
+        navigator.serviceWorker.removeEventListener('message', handleSwMessage);
+      }
     };
   }, []);
 

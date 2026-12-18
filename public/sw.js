@@ -84,14 +84,19 @@ self.addEventListener('fetch', (event) => {
 
 self.addEventListener('push', (event) => {
   let payload = {};
+  let rawFormat = 'empty';
   if (event.data) {
     try {
-      payload = event.data.json() || {};
+      const parsed = event.data.json();
+      payload = parsed && typeof parsed === 'object' ? parsed : { body: String(parsed) };
+      rawFormat = 'json';
     } catch {
       try {
         payload = { body: event.data.text() };
+        rawFormat = 'text';
       } catch {
         payload = {};
+        rawFormat = 'unreadable';
       }
     }
   }
@@ -119,10 +124,24 @@ self.addEventListener('push', (event) => {
       ? `sos-push-${payload.alert_id.trim()}`
       : plate
         ? `sos-push-${plate}`
-        : 'sos-push';
+        : `sos-push-${Date.now()}`;
 
-  event.waitUntil(
-    self.registration.showNotification(title, {
+  const notifyClients = (info) =>
+    self.clients
+      .matchAll({ type: 'window', includeUncontrolled: true })
+      .then((clients) => {
+        for (const client of clients) {
+          try {
+            client.postMessage({ type: 'SW_PUSH_RECEIVED', ...info });
+          } catch {
+            // Ignore postMessage issues
+          }
+        }
+      })
+      .catch(() => undefined);
+
+  const showPromise = self.registration
+    .showNotification(title, {
       body,
       icon: '/icons/icon-192.png',
       badge: '/icons/icon-192.png',
@@ -133,7 +152,43 @@ self.addEventListener('push', (event) => {
         plate,
       },
     })
-  );
+    .then(() =>
+      notifyClients({
+        timestamp: Date.now(),
+        rawFormat,
+        title,
+        plate,
+        shown: true,
+        error: null,
+      })
+    )
+    .catch((primaryErr) =>
+      // Minimal fallback in case Samsung/Android browser rejects an optional field
+      self.registration
+        .showNotification(title, { body })
+        .then(() =>
+          notifyClients({
+            timestamp: Date.now(),
+            rawFormat,
+            title,
+            plate,
+            shown: true,
+            error: `fallback used: ${primaryErr instanceof Error ? primaryErr.message : String(primaryErr)}`,
+          })
+        )
+        .catch((fallbackErr) =>
+          notifyClients({
+            timestamp: Date.now(),
+            rawFormat,
+            title,
+            plate,
+            shown: false,
+            error: fallbackErr instanceof Error ? fallbackErr.message : String(fallbackErr),
+          })
+        )
+    );
+
+  event.waitUntil(showPromise);
 });
 
 self.addEventListener('notificationclick', (event) => {
