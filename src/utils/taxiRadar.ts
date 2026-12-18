@@ -169,7 +169,9 @@ export function isMissingTaxiSchemaError(
   return (
     msg.includes('could not find the function') ||
     msg.includes('could not find the table') ||
-    (msg.includes('relation') && msg.includes('taxi_locations') && msg.includes('does not exist')) ||
+    (msg.includes('relation') &&
+      (msg.includes('taxi_drivers') || msg.includes('taxi_locations')) &&
+      msg.includes('does not exist')) ||
     (msg.includes('function') && msg.includes('upsert_taxi_location') && msg.includes('does not exist'))
   );
 }
@@ -177,6 +179,7 @@ export function isMissingTaxiSchemaError(
 export async function fetchActiveTaxis(): Promise<{
   taxis: TaxiDriverLocation[];
   schemaMissing: boolean;
+  errorInfo?: SupabaseErrorInfo;
 }> {
   const client = supabase;
   if (!isSupabaseConfigured || !client) {
@@ -186,7 +189,7 @@ export async function fetchActiveTaxis(): Promise<{
   const cutoffIso = new Date(Date.now() - TAXI_FRESHNESS_MS).toISOString();
   try {
     const { data, error } = await client
-      .from('taxi_locations')
+      .from('taxi_drivers')
       .select('driver_code, association, phone, lat, lng, is_active, updated_at')
       .eq('is_active', true)
       .gt('updated_at', cutoffIso)
@@ -194,10 +197,11 @@ export async function fetchActiveTaxis(): Promise<{
       .limit(100);
 
     if (error) {
-      if (isMissingTaxiSchemaError(error)) {
-        return { taxis: [], schemaMissing: true };
-      }
-      throw new Error(extractErrorMessage(error) || 'Failed to load taxis.');
+      return {
+        taxis: [],
+        schemaMissing: isMissingTaxiSchemaError(error),
+        errorInfo: extractSupabaseErrorInfo(error),
+      };
     }
 
     const mapped = ((data ?? []) as SupabaseTaxiRow[])
@@ -205,8 +209,11 @@ export async function fetchActiveTaxis(): Promise<{
       .filter((t) => Number.isFinite(t.lat) && Number.isFinite(t.lng) && t.driver_code.length > 0);
     return { taxis: mapped, schemaMissing: false };
   } catch (err: unknown) {
-    if (err instanceof Error) throw err;
-    throw new Error(extractErrorMessage(err) || 'Failed to load taxis.');
+    return {
+      taxis: [],
+      schemaMissing: false,
+      errorInfo: extractSupabaseErrorInfo(err),
+    };
   }
 }
 

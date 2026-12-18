@@ -2,11 +2,13 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLanguage } from '../i18n/LanguageContext';
 import { isSupabaseConfigured, supabase } from '../lib/supabase';
 import type { TaxiDriverLocation } from '../types/parking';
-import { getFriendlyErrorMessage } from '../utils/networkError';
+import { getFriendlyErrorMessage, isNetworkError } from '../utils/networkError';
 import {
+  extractSupabaseErrorInfo,
   fetchActiveTaxis,
   isTaxiFresh,
   mapTaxiRow,
+  type SupabaseErrorInfo,
   TAXI_REFRESH_INTERVAL_MS,
 } from '../utils/taxiRadar';
 
@@ -18,6 +20,7 @@ export function useActiveTaxis(nowMs: number) {
   const [rawTaxis, setRawTaxis] = useState<TaxiDriverLocation[]>([]);
   const [isLoading, setIsLoading] = useState<boolean>(isSupabaseConfigured);
   const [error, setError] = useState<string | null>(null);
+  const [errorInfo, setErrorInfo] = useState<SupabaseErrorInfo | null>(null);
   const [schemaMissing, setSchemaMissing] = useState(false);
 
   const refresh = useCallback(async () => {
@@ -28,10 +31,24 @@ export function useActiveTaxis(nowMs: number) {
 
     try {
       const result = await fetchActiveTaxis();
-      setRawTaxis(result.taxis);
-      setSchemaMissing(result.schemaMissing);
-      setError(null);
+      if (result.errorInfo) {
+        setSchemaMissing(result.schemaMissing);
+        setErrorInfo(result.errorInfo);
+        setError(
+          result.schemaMissing
+            ? tRef.current.taxi.nearest.schemaMissingNotice
+            : isNetworkError(result.errorInfo)
+              ? tRef.current.hooks.networkError
+              : tRef.current.taxi.loadFailed
+        );
+      } else {
+        setRawTaxis(result.taxis);
+        setSchemaMissing(false);
+        setError(null);
+        setErrorInfo(null);
+      }
     } catch (err: unknown) {
+      setErrorInfo(extractSupabaseErrorInfo(err));
       setError(
         getFriendlyErrorMessage(err, tRef.current.hooks.networkError, tRef.current.taxi.loadFailed)
       );
@@ -57,10 +74,10 @@ export function useActiveTaxis(nowMs: number) {
     if (!isSupabaseConfigured || !client) return;
 
     const channel = client
-      .channel('taxi_locations_live_radar')
+      .channel('taxi_drivers_live_radar')
       .on(
         'postgres_changes',
-        { event: '*', schema: 'public', table: 'taxi_locations' },
+        { event: '*', schema: 'public', table: 'taxi_drivers' },
         (payload) => {
           if (payload.eventType === 'DELETE') {
             const oldCode = (payload.old as { driver_code?: string } | null)?.driver_code;
@@ -127,6 +144,7 @@ export function useActiveTaxis(nowMs: number) {
     taxis,
     isLoading,
     error,
+    errorInfo,
     schemaMissing,
     refresh,
     applyLocalTaxiUpdate,

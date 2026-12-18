@@ -171,6 +171,7 @@ export const ParkingMapView: React.FC<ParkingMapViewProps> = ({
     taxis,
     isLoading: isLoadingTaxis,
     error: taxiError,
+    errorInfo: taxiErrorInfo,
     schemaMissing: taxiSchemaMissing,
     refresh: refreshTaxis,
     applyLocalTaxiUpdate,
@@ -1520,6 +1521,7 @@ export const ParkingMapView: React.FC<ParkingMapViewProps> = ({
           taxis={taxis}
           isLoading={isLoadingTaxis}
           error={taxiError}
+          errorInfo={taxiErrorInfo}
           schemaMissing={taxiSchemaMissing}
           showTaxiLayer={showTaxiLayer}
           userLocation={userLocation}

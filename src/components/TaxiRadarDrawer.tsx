@@ -38,6 +38,7 @@ interface TaxiRadarDrawerProps {
   taxis: TaxiDriverLocation[];
   isLoading: boolean;
   error: string | null;
+  errorInfo?: SupabaseErrorInfo | null;
   schemaMissing: boolean;
   showTaxiLayer: boolean;
   userLocation: { lat: number; lng: number } | null;
@@ -57,6 +58,7 @@ export const TaxiRadarDrawer: React.FC<TaxiRadarDrawerProps> = ({
   taxis,
   isLoading,
   error,
+  errorInfo = null,
   schemaMissing,
   showTaxiLayer,
   userLocation,
@@ -468,18 +470,56 @@ export const TaxiRadarDrawer: React.FC<TaxiRadarDrawerProps> = ({
                 </div>
               )}
 
-              {schemaMissing && (
-                <div className="rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs font-medium text-amber-900">
-                  {t.taxi.nearest.schemaMissingNotice}
-                </div>
-              )}
-
-              {error && (
+              {(error || schemaMissing) && (
                 <div
                   role="alert"
-                  className="rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs font-medium text-rose-800"
+                  className={`rounded-xl border px-3.5 py-2.5 text-xs space-y-1.5 ${
+                    schemaMissing
+                      ? 'border-amber-200 bg-amber-50 text-amber-950'
+                      : 'border-rose-200 bg-rose-50 text-rose-900'
+                  }`}
                 >
-                  {error}
+                  <p className="font-semibold">
+                    {error || t.taxi.nearest.schemaMissingNotice}
+                  </p>
+                  {errorInfo && (
+                    <div
+                      className={`rounded-lg border bg-white/80 px-2.5 py-2 font-mono text-[11px] leading-relaxed break-words space-y-0.5 ${
+                        schemaMissing
+                          ? 'border-amber-200/80 text-amber-950'
+                          : 'border-rose-200/80 text-rose-950'
+                      }`}
+                    >
+                      {errorInfo.code && (
+                        <div>
+                          <span className="font-bold">{t.taxi.driver.rpcErrorCodeLabel}:</span>{' '}
+                          {errorInfo.code}
+                        </div>
+                      )}
+                      {errorInfo.message && (
+                        <div>
+                          <span className="font-bold">{t.taxi.driver.rpcErrorMessageLabel}:</span>{' '}
+                          {errorInfo.message}
+                        </div>
+                      )}
+                      {errorInfo.details && (
+                        <div>
+                          <span className="font-bold">{t.taxi.driver.rpcErrorDetailsLabel}:</span>{' '}
+                          {errorInfo.details}
+                        </div>
+                      )}
+                      {errorInfo.hint && (
+                        <div>
+                          <span className="font-bold">{t.taxi.driver.rpcErrorHintLabel}:</span>{' '}
+                          {errorInfo.hint}
+                        </div>
+                      )}
+                      <div>
+                        <span className="font-bold">{t.taxi.driver.rpcErrorHostLabel}:</span>{' '}
+                        {errorInfo.host}
+                      </div>
+                    </div>
+                  )}
                 </div>
               )}
 
