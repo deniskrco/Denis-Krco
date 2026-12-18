@@ -27,7 +27,11 @@ import {
   showBrowserNotificationDetailed,
   type BrowserNotificationPermission,
 } from '../utils/browserNotifications';
-import { syncPushSubscriptionsForSavedPlates } from '../utils/webPush';
+import {
+  forceSubscribeAndSavePlate,
+  type ForceSubscribeResult,
+  syncPushSubscriptionsForSavedPlates,
+} from '../utils/webPush';
 import {
   DEFAULT_AUDIT_PLATE,
   runSosPlateDryRunAudit,
@@ -73,6 +77,8 @@ export const NotificationToggle: React.FC<NotificationToggleProps> = ({
   );
   const [isAuditing, setIsAuditing] = useState(false);
   const [auditReport, setAuditReport] = useState<SosAuditReport | null>(null);
+  const [isForceSubscribing, setIsForceSubscribing] = useState(false);
+  const [forceSubResult, setForceSubResult] = useState<ForceSubscribeResult | null>(null);
 
   const popoverRef = useRef<HTMLDivElement | null>(null);
   const needsIOSHomeScreen = isIOS && !isInstalled;
@@ -206,6 +212,18 @@ export const NotificationToggle: React.FC<NotificationToggleProps> = ({
       setAuditReport(report);
     } finally {
       setIsAuditing(false);
+    }
+  };
+
+  const handleForceSubscribeSa123ba = async () => {
+    setIsForceSubscribing(true);
+    setForceSubResult(null);
+    try {
+      const result = await forceSubscribeAndSavePlate(DEFAULT_AUDIT_PLATE);
+      setForceSubResult(result);
+      setDiagnostics(getSosDiagnosticsSnapshot());
+    } finally {
+      setIsForceSubscribing(false);
     }
   };
 
@@ -356,6 +374,79 @@ export const NotificationToggle: React.FC<NotificationToggleProps> = ({
               </span>
             </div>
 
+            {/* Live Web Push Step Pipeline Status */}
+            <div className="border-t border-slate-200/80 pt-1.5 space-y-1">
+              <p className="font-bold text-slate-600">{t.notifications.diagnosticsPipelineTitle}</p>
+              <div className="flex flex-wrap gap-1 font-mono text-[9px] font-bold">
+                <span
+                  className={`rounded px-1.5 py-0.5 border ${
+                    diagnostics.pushPipeline.vapid === 'VAPID_OK'
+                      ? 'border-emerald-200 bg-emerald-50 text-emerald-900'
+                      : 'border-rose-200 bg-rose-50 text-rose-900'
+                  }`}
+                >
+                  {diagnostics.pushPipeline.vapid}
+                </span>
+                <span
+                  className={`rounded px-1.5 py-0.5 border ${
+                    diagnostics.pushPipeline.sw === 'SW_READY'
+                      ? 'border-emerald-200 bg-emerald-50 text-emerald-900'
+                      : diagnostics.pushPipeline.sw === 'SW_ERR' ||
+                          diagnostics.pushPipeline.sw === 'SW_NOT_READY' ||
+                          diagnostics.pushPipeline.sw === 'SW_UNSUPPORTED'
+                        ? 'border-rose-200 bg-rose-50 text-rose-900'
+                        : 'border-slate-200 bg-white text-slate-700'
+                  }`}
+                >
+                  {diagnostics.pushPipeline.sw}
+                </span>
+                <span
+                  className={`rounded px-1.5 py-0.5 border ${
+                    diagnostics.pushPipeline.push === 'SUBSCRIBED'
+                      ? 'border-emerald-200 bg-emerald-50 text-emerald-900'
+                      : diagnostics.pushPipeline.push === 'SUB_ERR' ||
+                          diagnostics.pushPipeline.push === 'PUSH_UNSUPPORTED'
+                        ? 'border-rose-200 bg-rose-50 text-rose-900'
+                        : 'border-slate-200 bg-white text-slate-700'
+                  }`}
+                >
+                  {diagnostics.pushPipeline.push}
+                </span>
+                <span
+                  className={`rounded px-1.5 py-0.5 border ${
+                    diagnostics.pushPipeline.plate === 'PLATE_OK'
+                      ? 'border-emerald-200 bg-emerald-50 text-emerald-900'
+                      : diagnostics.pushPipeline.plate === 'PLATE_EMPTY'
+                        ? 'border-amber-200 bg-amber-50 text-amber-900'
+                        : 'border-slate-200 bg-white text-slate-700'
+                  }`}
+                >
+                  {diagnostics.pushPipeline.plate}
+                </span>
+                <span
+                  className={`rounded px-1.5 py-0.5 border ${
+                    diagnostics.pushPipeline.db === 'DB_UPSERT_OK'
+                      ? 'border-emerald-200 bg-emerald-50 text-emerald-900'
+                      : diagnostics.pushPipeline.db === 'DB_UPSERT_ERR'
+                        ? 'border-rose-200 bg-rose-50 text-rose-900'
+                        : 'border-slate-200 bg-white text-slate-700'
+                  }`}
+                >
+                  {diagnostics.pushPipeline.db}
+                </span>
+              </div>
+              {diagnostics.pushPipeline.endpointHost && (
+                <p className="font-mono text-[10px] text-slate-600 break-all">
+                  Endpoint: {diagnostics.pushPipeline.endpointHost}
+                </p>
+              )}
+              {diagnostics.pushPipeline.lastError && (
+                <p className="rounded border border-rose-200 bg-rose-50 px-1.5 py-1 font-mono text-[10px] text-rose-900 break-words">
+                  {diagnostics.pushPipeline.lastError}
+                </p>
+              )}
+            </div>
+
             <div className="border-t border-slate-200/80 pt-1.5 space-y-1.5">
               <label className="flex items-start gap-2 rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-[10px] font-semibold text-slate-800 cursor-pointer">
                 <input
@@ -371,6 +462,48 @@ export const NotificationToggle: React.FC<NotificationToggleProps> = ({
                   </span>
                 </span>
               </label>
+
+              <button
+                type="button"
+                disabled={isForceSubscribing}
+                onClick={() => void handleForceSubscribeSa123ba()}
+                className="flex w-full min-h-[30px] items-center justify-center gap-1.5 rounded-lg border border-emerald-300 bg-emerald-50 px-2.5 py-1 text-[10px] font-extrabold text-emerald-950 transition-colors hover:bg-emerald-100 disabled:opacity-60 cursor-pointer"
+              >
+                <BellRing className="h-3 w-3 shrink-0" aria-hidden="true" />
+                {isForceSubscribing
+                  ? t.notifications.diagnosticsForceSubscribing
+                  : t.notifications.diagnosticsForceSubscribeBtn}
+              </button>
+
+              {forceSubResult && (
+                <div
+                  className={`rounded-lg border px-2 py-1.5 font-mono text-[10px] leading-snug break-words ${
+                    forceSubResult.ok
+                      ? 'border-emerald-200 bg-emerald-50 text-emerald-950'
+                      : 'border-rose-200 bg-rose-50 text-rose-950'
+                  }`}
+                >
+                  <div>
+                    <span className="font-bold">Step:</span> {forceSubResult.step} ·{' '}
+                    <span className="font-bold">VAPID:</span> {forceSubResult.vapidStatus} ·{' '}
+                    <span className="font-bold">perm:</span> {forceSubResult.permission}
+                  </div>
+                  {forceSubResult.endpointHost && (
+                    <div>
+                      <span className="font-bold">Endpoint:</span> {forceSubResult.endpointHost}
+                    </div>
+                  )}
+                  {forceSubResult.plateHashPrefix && (
+                    <div>
+                      <span className="font-bold">Plate:</span> {forceSubResult.plate} (#
+                      {forceSubResult.plateHashPrefix})
+                    </div>
+                  )}
+                  {forceSubResult.error && (
+                    <div className="mt-0.5 font-semibold">{forceSubResult.error}</div>
+                  )}
+                </div>
+              )}
 
               <button
                 type="button"

@@ -525,6 +525,9 @@ export interface TranslationDictionary {
     diagnosticsAuditBtn: string;
     diagnosticsAuditRunning: string;
     diagnosticsAuditNoPushBackend: string;
+    diagnosticsPipelineTitle: string;
+    diagnosticsForceSubscribeBtn: string;
+    diagnosticsForceSubscribing: string;
   };
   taxi: {
     triggerBtn: string;
@@ -1233,6 +1236,9 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
       diagnosticsAuditRunning: 'Provera SA123BA...',
       diagnosticsAuditNoPushBackend:
         'Web Push je povezan (sw.js + send-sos-push): podesite VITE_VAPID_PUBLIC_KEY na frontendu i VAPID/service-role tajne na Supabase Edge funkciji.',
+      diagnosticsPipelineTitle: 'Status Web Push koraka',
+      diagnosticsForceSubscribeBtn: 'Forsiraj pretplatu i sačuvaj: SA123BA',
+      diagnosticsForceSubscribing: 'Pretplata SA123BA...',
     },
     taxi: {
       triggerBtn: 'Taksi',
@@ -1944,6 +1950,9 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
       diagnosticsAuditRunning: 'Auditing SA123BA...',
       diagnosticsAuditNoPushBackend:
         'Web Push is wired (sw.js + send-sos-push): configure VITE_VAPID_PUBLIC_KEY on the frontend and VAPID/service-role secrets in the Supabase Edge Function.',
+      diagnosticsPipelineTitle: 'Web Push pipeline status',
+      diagnosticsForceSubscribeBtn: 'Force subscribe & save: SA123BA',
+      diagnosticsForceSubscribing: 'Subscribing SA123BA...',
     },
     taxi: {
       triggerBtn: 'Taxi',

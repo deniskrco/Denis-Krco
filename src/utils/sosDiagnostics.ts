@@ -18,6 +18,17 @@ export interface SosDiagnosticLogEntry {
   message: string;
 }
 
+export interface PushPipelineStatus {
+  vapid: 'VAPID_OK' | 'VAPID_MISSING';
+  sw: 'SW_IDLE' | 'SW_REGISTERING' | 'SW_READY' | 'SW_NOT_READY' | 'SW_UNSUPPORTED' | 'SW_ERR';
+  push: 'SUB_IDLE' | 'SUBSCRIBED' | 'SUB_SKIPPED' | 'SUB_ERR' | 'PUSH_UNSUPPORTED';
+  plate: 'PLATE_IDLE' | 'PLATE_OK' | 'PLATE_EMPTY';
+  db: 'DB_IDLE' | 'DB_UPSERT_OK' | 'DB_UPSERT_ERR' | 'DB_SKIPPED';
+  endpointHost: string | null;
+  lastError: string | null;
+  lastUpdatedAt: number | null;
+}
+
 export interface SosDiagnosticsSnapshot {
   realtimePgStatus: RealtimeChannelState;
   realtimeBroadcastStatus: RealtimeChannelState;
@@ -25,6 +36,7 @@ export interface SosDiagnosticsSnapshot {
   lastPollCount: number;
   savedPlatesCount: number;
   allowSelfNotify: boolean;
+  pushPipeline: PushPipelineStatus;
   logs: SosDiagnosticLogEntry[];
 }
 
@@ -37,6 +49,10 @@ export function getAllowSelfSosNotify(): boolean {
   }
 }
 
+const initialVapidConfigured = Boolean(
+  ((import.meta.env.VITE_VAPID_PUBLIC_KEY as string | undefined) ?? '').trim()
+);
+
 const state: SosDiagnosticsSnapshot = {
   realtimePgStatus: 'idle',
   realtimeBroadcastStatus: 'idle',
@@ -44,6 +60,16 @@ const state: SosDiagnosticsSnapshot = {
   lastPollCount: 0,
   savedPlatesCount: 0,
   allowSelfNotify: getAllowSelfSosNotify(),
+  pushPipeline: {
+    vapid: initialVapidConfigured ? 'VAPID_OK' : 'VAPID_MISSING',
+    sw: 'SW_IDLE',
+    push: 'SUB_IDLE',
+    plate: 'PLATE_IDLE',
+    db: 'DB_IDLE',
+    endpointHost: null,
+    lastError: initialVapidConfigured ? null : 'VITE_VAPID_PUBLIC_KEY is empty in build env',
+    lastUpdatedAt: null,
+  },
   logs: [],
 };
 
@@ -76,10 +102,20 @@ export function setAllowSelfSosNotify(enabled: boolean): void {
   emitDiagnosticsChange();
 }
 
+export function updatePushPipelineStatus(partial: Partial<PushPipelineStatus>): void {
+  state.pushPipeline = {
+    ...state.pushPipeline,
+    ...partial,
+    lastUpdatedAt: Date.now(),
+  };
+  emitDiagnosticsChange();
+}
+
 export function getSosDiagnosticsSnapshot(): SosDiagnosticsSnapshot {
   return {
     ...state,
     allowSelfNotify: getAllowSelfSosNotify(),
+    pushPipeline: { ...state.pushPipeline },
     logs: [...state.logs],
   };
 }

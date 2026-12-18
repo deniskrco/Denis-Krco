@@ -3,10 +3,18 @@ import {
   getNotificationPermission,
   getNotificationsEnabledPreference,
   isNotificationSupported,
+  requestBrowserNotificationPermission,
+  setNotificationsEnabledPreference,
 } from './browserNotifications';
 import { extractErrorMessage } from './networkError';
-import { getSavedPlateHashes, normalizePlateHashHex, syncSavedPlateHashes } from './plateHash';
-import { addSosDiagnosticLog } from './sosDiagnostics';
+import {
+  getSavedPlateHashes,
+  hashPlate,
+  normalizePlate,
+  normalizePlateHashHex,
+  syncSavedPlateHashes,
+} from './plateHash';
+import { addSosDiagnosticLog, updatePushPipelineStatus } from './sosDiagnostics';
 
 const VAPID_PUBLIC_KEY = (
   (import.meta.env.VITE_VAPID_PUBLIC_KEY as string | undefined) ?? ''
@@ -78,7 +86,27 @@ function extractSubscriptionPayload(subscription: PushSubscription): {
   };
 }
 
-export async function ensurePushSubscription(): Promise<{
+function waitWithTimeout<T>(promise: Promise<T>, ms: number, timeoutMessage: string): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const timer = window.setTimeout(() => {
+      reject(new Error(timeoutMessage));
+    }, ms);
+    promise.then(
+      (value) => {
+        window.clearTimeout(timer);
+        resolve(value);
+      },
+      (err) => {
+        window.clearTimeout(timer);
+        reject(err);
+      }
+    );
+  });
+}
+
+export async function ensurePushSubscription(options?: {
+  bypassEnabledPref?: boolean;
+}): Promise<{
   subscription: PushSubscription | null;
   host: string | null;
   skippedReason?: string;
@@ -88,34 +116,82 @@ export async function ensurePushSubscription(): Promise<{
     return { subscription: null, host: null, skippedReason: 'no_browser_context' };
   }
   if (!isNotificationSupported()) {
+    updatePushPipelineStatus({
+      push: 'PUSH_UNSUPPORTED',
+      lastError: 'Notification API unsupported',
+    });
     return { subscription: null, host: null, skippedReason: 'notifications_unsupported' };
   }
-  if (getNotificationPermission() !== 'granted') {
+  const perm = getNotificationPermission();
+  if (perm !== 'granted') {
+    updatePushPipelineStatus({
+      push: 'SUB_SKIPPED',
+      lastError: `Notification.permission=${perm} (expected granted)`,
+    });
+    addSosDiagnosticLog('warn', `[push] SUB_SKIPPED: Notification.permission=${perm}`);
     return { subscription: null, host: null, skippedReason: 'permission_not_granted' };
   }
-  if (!getNotificationsEnabledPreference()) {
+  if (!options?.bypassEnabledPref && !getNotificationsEnabledPreference()) {
+    updatePushPipelineStatus({
+      push: 'SUB_SKIPPED',
+      lastError: 'parkingsabac_notifications_enabled is not "1"',
+    });
     return { subscription: null, host: null, skippedReason: 'notifications_disabled' };
   }
   if (!('serviceWorker' in navigator) || !('PushManager' in window)) {
+    updatePushPipelineStatus({
+      sw: 'serviceWorker' in navigator ? 'SW_IDLE' : 'SW_UNSUPPORTED',
+      push: 'PUSH_UNSUPPORTED',
+      lastError: 'ServiceWorker or PushManager unsupported in this browser',
+    });
+    addSosDiagnosticLog('warn', '[push] PUSH_UNSUPPORTED: missing serviceWorker/PushManager');
     return { subscription: null, host: null, skippedReason: 'push_manager_unsupported' };
   }
   if (!VAPID_PUBLIC_KEY) {
+    updatePushPipelineStatus({
+      vapid: 'VAPID_MISSING',
+      push: 'SUB_SKIPPED',
+      lastError: 'VITE_VAPID_PUBLIC_KEY is empty in build env',
+    });
     addSosDiagnosticLog(
       'warn',
-      '[push] VITE_VAPID_PUBLIC_KEY is missing — skipping PushManager subscription'
+      '[push] VAPID_MISSING: VITE_VAPID_PUBLIC_KEY is empty — skipping PushManager.subscribe'
     );
     return { subscription: null, host: null, skippedReason: 'missing_vapid_public_key' };
   }
 
+  updatePushPipelineStatus({ vapid: 'VAPID_OK', sw: 'SW_REGISTERING' });
+
+  let registration: ServiceWorkerRegistration | undefined;
   try {
-    let registration = await navigator.serviceWorker.getRegistration();
+    registration = await navigator.serviceWorker.getRegistration();
     if (!registration) {
       registration = await navigator.serviceWorker.register('/sw.js');
     }
     if (!registration.active) {
-      registration = await navigator.serviceWorker.ready;
+      registration = await waitWithTimeout(
+        navigator.serviceWorker.ready,
+        8000,
+        'SW ready timed out after 8s'
+      );
     }
+    updatePushPipelineStatus({ sw: 'SW_READY' });
+  } catch (err: unknown) {
+    const msg = extractErrorMessage(err);
+    const isTimeout = msg.toLowerCase().includes('timed out');
+    updatePushPipelineStatus({
+      sw: isTimeout ? 'SW_NOT_READY' : 'SW_ERR',
+      push: 'SUB_ERR',
+      lastError: `${isTimeout ? 'SW_NOT_READY' : 'SW_ERR'}: ${msg}`,
+    });
+    addSosDiagnosticLog(
+      'warn',
+      `[push] ${isTimeout ? 'SW_NOT_READY' : 'SW_ERR'}: ${msg}`
+    );
+    return { subscription: null, host: null, error: msg };
+  }
 
+  try {
     let subscription = await registration.pushManager.getSubscription();
     if (!subscription) {
       const applicationServerKey = urlBase64ToUint8Array(VAPID_PUBLIC_KEY);
@@ -126,11 +202,127 @@ export async function ensurePushSubscription(): Promise<{
     }
 
     const host = getPushEndpointHost(subscription.endpoint);
+    updatePushPipelineStatus({
+      push: 'SUBSCRIBED',
+      endpointHost: host,
+      lastError: null,
+    });
+    addSosDiagnosticLog('info', `[push] SUBSCRIBED endpoint=${host}`);
     return { subscription, host };
   } catch (err: unknown) {
     const msg = extractErrorMessage(err);
-    addSosDiagnosticLog('warn', `[push] PushManager subscribe failed: ${msg}`);
+    updatePushPipelineStatus({
+      push: 'SUB_ERR',
+      lastError: `SUB_ERR: ${msg}`,
+    });
+    addSosDiagnosticLog('warn', `[push] SUB_ERR: PushManager.subscribe failed: ${msg}`);
     return { subscription: null, host: null, error: msg };
+  }
+}
+
+async function upsertPushSubscriptionRow(params: {
+  plate_hash: string;
+  endpoint: string;
+  p256dh: string;
+  auth: string;
+  platform: string;
+  endpointHost: string | null;
+}): Promise<{ ok: boolean; error?: string }> {
+  const client = supabase;
+  if (!isSupabaseConfigured || !client) {
+    const err = 'Supabase is not configured';
+    updatePushPipelineStatus({ db: 'DB_UPSERT_ERR', lastError: err });
+    return { ok: false, error: err };
+  }
+
+  const updatedAt = new Date().toISOString();
+  const row = {
+    plate_hash: params.plate_hash,
+    endpoint: params.endpoint,
+    p256dh: params.p256dh,
+    auth: params.auth,
+    platform: params.platform,
+    updated_at: updatedAt,
+  };
+  const shortHash = params.plate_hash.slice(0, 8);
+
+  try {
+    const { error } = await client
+      .from('push_subscriptions')
+      .upsert(row, { onConflict: 'endpoint' });
+
+    if (!error) {
+      updatePushPipelineStatus({
+        db: 'DB_UPSERT_OK',
+        endpointHost: params.endpointHost,
+        lastError: null,
+      });
+      addSosDiagnosticLog(
+        'match',
+        `[push] DB_UPSERT_OK #${shortHash} endpoint=${params.endpointHost} platform=${params.platform}`
+      );
+      return { ok: true };
+    }
+
+    if (error.code === '42P10' || (error.message || '').toLowerCase().includes('on conflict')) {
+      const { data: existing, error: selErr } = await client
+        .from('push_subscriptions')
+        .select('endpoint')
+        .eq('endpoint', params.endpoint)
+        .eq('plate_hash', params.plate_hash)
+        .maybeSingle();
+
+      if (!selErr && existing) {
+        const { error: updErr } = await client
+          .from('push_subscriptions')
+          .update({
+            p256dh: params.p256dh,
+            auth: params.auth,
+            platform: params.platform,
+            updated_at: updatedAt,
+          })
+          .eq('endpoint', params.endpoint)
+          .eq('plate_hash', params.plate_hash);
+        if (!updErr) {
+          updatePushPipelineStatus({
+            db: 'DB_UPSERT_OK',
+            endpointHost: params.endpointHost,
+            lastError: null,
+          });
+          addSosDiagnosticLog('match', `[push] DB_UPSERT_OK (updated) #${shortHash}`);
+          return { ok: true };
+        }
+        const errText = `code=${updErr.code || 'none'} msg=${updErr.message}`;
+        updatePushPipelineStatus({ db: 'DB_UPSERT_ERR', lastError: errText });
+        addSosDiagnosticLog('warn', `[push] DB_UPSERT_ERR (update) #${shortHash} ${errText}`);
+        return { ok: false, error: errText };
+      }
+
+      const { error: insErr } = await client.from('push_subscriptions').insert(row);
+      if (!insErr) {
+        updatePushPipelineStatus({
+          db: 'DB_UPSERT_OK',
+          endpointHost: params.endpointHost,
+          lastError: null,
+        });
+        addSosDiagnosticLog('match', `[push] DB_UPSERT_OK (inserted) #${shortHash}`);
+        return { ok: true };
+      }
+      const errText = `code=${insErr.code || 'none'} msg=${insErr.message}`;
+      updatePushPipelineStatus({ db: 'DB_UPSERT_ERR', lastError: errText });
+      addSosDiagnosticLog('warn', `[push] DB_UPSERT_ERR (insert) #${shortHash} ${errText}`);
+      return { ok: false, error: errText };
+    }
+
+    const errText = `host=${supabaseHost || 'unknown'} code=${error.code || 'none'} msg=${error.message}${error.details ? ` details=${error.details}` : ''}`;
+    updatePushPipelineStatus({ db: 'DB_UPSERT_ERR', lastError: errText });
+    addSosDiagnosticLog('warn', `[push] DB_UPSERT_ERR #${shortHash} ${errText}`);
+    return { ok: false, error: errText };
+  } catch (err: unknown) {
+    const errText = extractErrorMessage(err);
+    updatePushPipelineStatus({ db: 'DB_UPSERT_ERR', lastError: errText });
+    addSosDiagnosticLog('warn', `[push] DB_UPSERT_ERR (exception) #${shortHash}: ${errText}`);
+    return { ok: false, error: errText };
   }
 }
 
@@ -139,6 +331,7 @@ export async function syncPushSubscriptionsForSavedPlates(
 ): Promise<{ synced: number; failed: number; endpointHost: string | null }> {
   const client = supabase;
   if (!isSupabaseConfigured || !client) {
+    updatePushPipelineStatus({ db: 'DB_SKIPPED', lastError: 'Supabase not configured' });
     return { synced: 0, failed: 0, endpointHost: null };
   }
 
@@ -149,7 +342,9 @@ export async function syncPushSubscriptionsForSavedPlates(
 
   const keys = extractSubscriptionPayload(subRes.subscription);
   if (!keys.endpoint || !keys.p256dh || !keys.auth) {
-    addSosDiagnosticLog('warn', '[push] PushSubscription missing p256dh/auth keys');
+    const msg = 'PushSubscription missing p256dh/auth keys';
+    updatePushPipelineStatus({ push: 'SUB_ERR', lastError: msg });
+    addSosDiagnosticLog('warn', `[push] ${msg}`);
     return { synced: 0, failed: 1, endpointHost: subRes.host };
   }
 
@@ -163,98 +358,163 @@ export async function syncPushSubscriptionsForSavedPlates(
   );
 
   if (uniqueHashes.length === 0) {
+    const msg = 'No saved plate_hash in parkingsabac_my_plate_hashes';
+    updatePushPipelineStatus({ plate: 'PLATE_EMPTY', db: 'DB_SKIPPED', lastError: msg });
+    addSosDiagnosticLog('warn', `[push] PLATE_EMPTY: ${msg} — save a plate to store push_subscriptions`);
     return { synced: 0, failed: 0, endpointHost: subRes.host };
   }
 
+  updatePushPipelineStatus({ plate: 'PLATE_OK' });
+
   const platform = detectPushPlatform();
-  const updatedAt = new Date().toISOString();
   let synced = 0;
   let failed = 0;
 
   for (const plate_hash of uniqueHashes) {
-    const row = {
+    const res = await upsertPushSubscriptionRow({
       plate_hash,
       endpoint: keys.endpoint,
       p256dh: keys.p256dh,
       auth: keys.auth,
       platform,
-      updated_at: updatedAt,
-    };
-
-    try {
-      const { error } = await client
-        .from('push_subscriptions')
-        .upsert(row, { onConflict: 'endpoint' });
-
-      if (!error) {
-        synced += 1;
-        addSosDiagnosticLog(
-          'info',
-          `[push] synced sub #${plate_hash.slice(0, 8)} endpoint=${subRes.host} platform=${platform}`
-        );
-        continue;
-      }
-
-      // If table has no UNIQUE constraint on `endpoint` alone (e.g. composite key), fall back to select -> update/insert
-      if (error.code === '42P10' || (error.message || '').toLowerCase().includes('on conflict')) {
-        const { data: existing, error: selErr } = await client
-          .from('push_subscriptions')
-          .select('endpoint')
-          .eq('endpoint', keys.endpoint)
-          .eq('plate_hash', plate_hash)
-          .maybeSingle();
-
-        if (!selErr && existing) {
-          const { error: updErr } = await client
-            .from('push_subscriptions')
-            .update({
-              p256dh: keys.p256dh,
-              auth: keys.auth,
-              platform,
-              updated_at: updatedAt,
-            })
-            .eq('endpoint', keys.endpoint)
-            .eq('plate_hash', plate_hash);
-          if (!updErr) {
-            synced += 1;
-            continue;
-          }
-          failed += 1;
-          addSosDiagnosticLog(
-            'warn',
-            `[push] update failed #${plate_hash.slice(0, 8)} code=${updErr.code || 'none'} msg=${updErr.message}`
-          );
-          continue;
-        }
-
-        const { error: insErr } = await client.from('push_subscriptions').insert(row);
-        if (!insErr) {
-          synced += 1;
-          continue;
-        }
-        failed += 1;
-        addSosDiagnosticLog(
-          'warn',
-          `[push] insert failed #${plate_hash.slice(0, 8)} code=${insErr.code || 'none'} msg=${insErr.message}`
-        );
-        continue;
-      }
-
-      failed += 1;
-      addSosDiagnosticLog(
-        'warn',
-        `[push] upsert failed #${plate_hash.slice(0, 8)} host=${supabaseHost || 'unknown'} code=${error.code || 'none'} msg=${error.message}${error.details ? ` details=${error.details}` : ''}`
-      );
-    } catch (err: unknown) {
-      failed += 1;
-      addSosDiagnosticLog(
-        'warn',
-        `[push] upsert exception #${plate_hash.slice(0, 8)}: ${extractErrorMessage(err)}`
-      );
-    }
+      endpointHost: subRes.host,
+    });
+    if (res.ok) synced += 1;
+    else failed += 1;
   }
 
   return { synced, failed, endpointHost: subRes.host };
+}
+
+export interface ForceSubscribeResult {
+  ok: boolean;
+  plate: string;
+  plateHashPrefix: string | null;
+  vapidStatus: 'VAPID_OK' | 'VAPID_MISSING';
+  permission: string;
+  endpointHost: string | null;
+  step: string;
+  error?: string;
+}
+
+export async function forceSubscribeAndSavePlate(
+  rawPlate: string = 'SA123BA'
+): Promise<ForceSubscribeResult> {
+  const plate = normalizePlate(rawPlate || 'SA123BA');
+  const vapidStatus = VAPID_PUBLIC_KEY ? 'VAPID_OK' : 'VAPID_MISSING';
+
+  if (!VAPID_PUBLIC_KEY) {
+    const err = 'VITE_VAPID_PUBLIC_KEY is empty in this build.';
+    updatePushPipelineStatus({
+      vapid: 'VAPID_MISSING',
+      push: 'SUB_SKIPPED',
+      db: 'DB_SKIPPED',
+      lastError: err,
+    });
+    addSosDiagnosticLog('warn', `[force:${plate}] VAPID_MISSING — ${err}`);
+    return {
+      ok: false,
+      plate,
+      plateHashPrefix: null,
+      vapidStatus,
+      permission: getNotificationPermission(),
+      endpointHost: null,
+      step: 'VAPID_MISSING',
+      error: err,
+    };
+  }
+
+  let perm = getNotificationPermission();
+  if (perm === 'default') {
+    perm = await requestBrowserNotificationPermission();
+  }
+  if (perm !== 'granted') {
+    const err = `Notification.permission=${perm}`;
+    updatePushPipelineStatus({ push: 'SUB_SKIPPED', db: 'DB_SKIPPED', lastError: err });
+    addSosDiagnosticLog('warn', `[force:${plate}] PERMISSION_BLOCKED: ${err}`);
+    return {
+      ok: false,
+      plate,
+      plateHashPrefix: null,
+      vapidStatus,
+      permission: perm,
+      endpointHost: null,
+      step: `PERM_${perm.toUpperCase()}`,
+      error: err,
+    };
+  }
+
+  setNotificationsEnabledPreference(true);
+
+  let plateHash: string;
+  try {
+    plateHash = normalizePlateHashHex(await hashPlate(plate));
+    updatePushPipelineStatus({ plate: 'PLATE_OK' });
+  } catch (err: unknown) {
+    const msg = extractErrorMessage(err);
+    updatePushPipelineStatus({ plate: 'PLATE_EMPTY', lastError: `HASH_ERR: ${msg}` });
+    addSosDiagnosticLog('warn', `[force:${plate}] HASH_ERR: ${msg}`);
+    return {
+      ok: false,
+      plate,
+      plateHashPrefix: null,
+      vapidStatus,
+      permission: perm,
+      endpointHost: null,
+      step: 'HASH_ERR',
+      error: msg,
+    };
+  }
+
+  const subRes = await ensurePushSubscription({ bypassEnabledPref: true });
+  if (!subRes.subscription) {
+    return {
+      ok: false,
+      plate,
+      plateHashPrefix: plateHash.slice(0, 8),
+      vapidStatus,
+      permission: perm,
+      endpointHost: null,
+      step: subRes.skippedReason || 'SUB_ERR',
+      error: subRes.error || subRes.skippedReason,
+    };
+  }
+
+  const keys = extractSubscriptionPayload(subRes.subscription);
+  if (!keys.endpoint || !keys.p256dh || !keys.auth) {
+    const msg = 'PushSubscription missing p256dh/auth keys';
+    updatePushPipelineStatus({ push: 'SUB_ERR', lastError: msg });
+    return {
+      ok: false,
+      plate,
+      plateHashPrefix: plateHash.slice(0, 8),
+      vapidStatus,
+      permission: perm,
+      endpointHost: subRes.host,
+      step: 'KEYS_MISSING',
+      error: msg,
+    };
+  }
+
+  const dbRes = await upsertPushSubscriptionRow({
+    plate_hash: plateHash,
+    endpoint: keys.endpoint,
+    p256dh: keys.p256dh,
+    auth: keys.auth,
+    platform: detectPushPlatform(),
+    endpointHost: subRes.host,
+  });
+
+  return {
+    ok: dbRes.ok,
+    plate,
+    plateHashPrefix: plateHash.slice(0, 8),
+    vapidStatus,
+    permission: perm,
+    endpointHost: subRes.host,
+    step: dbRes.ok ? 'DB_UPSERT_OK' : 'DB_UPSERT_ERR',
+    error: dbRes.error,
+  };
 }
 
 export async function removePushSubscriptionForPlateHash(plateHash: string): Promise<void> {
