@@ -1,4 +1,5 @@
 export const MY_PLATES_STORAGE_KEY = 'parkingsabac_my_plates';
+export const MY_PLATE_HASHES_STORAGE_KEY = 'parkingsabac_my_plate_hashes';
 export const MAX_SAVED_PLATES = 3;
 export const PLATES_CHANGED_EVENT = 'parkingsabac:plates-changed';
 
@@ -109,6 +110,90 @@ function notifyPlatesChanged(): void {
   }
 }
 
+export function normalizePlateHashHex(hash: string): string {
+  return String(hash ?? '').trim().toLowerCase();
+}
+
+export function getSavedPlateHashes(): Record<string, string> {
+  if (typeof window === 'undefined') return {};
+  try {
+    const raw = window.localStorage.getItem(MY_PLATE_HASHES_STORAGE_KEY);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw) as unknown;
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return {};
+    const out: Record<string, string> = {};
+    for (const [k, v] of Object.entries(parsed as Record<string, unknown>)) {
+      const normalizedPlate = normalizePlate(k);
+      const normalizedHex = normalizePlateHashHex(String(v ?? ''));
+      if (normalizedPlate && /^[a-f0-9]{64}$/.test(normalizedHex)) {
+        out[normalizedPlate] = normalizedHex;
+      }
+    }
+    return out;
+  } catch {
+    return {};
+  }
+}
+
+function writeSavedPlateHashes(hashes: Record<string, string>): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.setItem(MY_PLATE_HASHES_STORAGE_KEY, JSON.stringify(hashes));
+  } catch {
+    // Ignore storage quota issues
+  }
+}
+
+export async function syncSavedPlateHashes(
+  platesInput?: string[]
+): Promise<Record<string, string>> {
+  const plates = platesInput ?? getSavedPlates();
+  const existing = getSavedPlateHashes();
+  const next: Record<string, string> = {};
+
+  for (const plate of plates) {
+    const normalized = normalizePlate(plate);
+    if (!normalized) continue;
+    const cached = existing[normalized];
+    if (cached && /^[a-f0-9]{64}$/.test(cached)) {
+      next[normalized] = cached;
+      continue;
+    }
+    try {
+      const digest = await hashPlate(normalized);
+      next[normalized] = normalizePlateHashHex(digest);
+    } catch {
+      // Ignore unavailable Web Crypto edge cases
+    }
+  }
+
+  writeSavedPlateHashes(next);
+  return next;
+}
+
+export async function findMatchingSavedPlate(targetPlateHash: string): Promise<{
+  matchedPlate: string | null;
+  matchedHash: string | null;
+  activePlates: string[];
+  targetHash: string;
+}> {
+  const targetHash = normalizePlateHashHex(targetPlateHash);
+  const activePlates = getSavedPlates();
+  if (!targetHash || activePlates.length === 0) {
+    return { matchedPlate: null, matchedHash: null, activePlates, targetHash };
+  }
+
+  const hashMap = await syncSavedPlateHashes(activePlates);
+  for (const plate of activePlates) {
+    const candidateHash = normalizePlateHashHex(hashMap[plate] ?? '');
+    if (candidateHash && candidateHash === targetHash) {
+      return { matchedPlate: plate, matchedHash: candidateHash, activePlates, targetHash };
+    }
+  }
+
+  return { matchedPlate: null, matchedHash: null, activePlates, targetHash };
+}
+
 function writeSavedPlates(plates: string[]): void {
   if (typeof window === 'undefined') return;
   try {
@@ -146,11 +231,15 @@ export function savePlate(plate: string): string[] {
   const normalized = normalizePlate(plate);
   const current = getSavedPlates();
   if (!normalized) return current;
-  if (current.includes(normalized)) return current;
+  if (current.includes(normalized)) {
+    void syncSavedPlateHashes(current);
+    return current;
+  }
   if (current.length >= MAX_SAVED_PLATES) return current;
 
   const next = [...current, normalized];
   writeSavedPlates(next);
+  void syncSavedPlateHashes(next);
   return next;
 }
 
@@ -162,6 +251,11 @@ export function removePlate(plate: string): string[] {
   const next = current.filter((p) => p !== normalized);
   if (next.length === current.length) return current;
 
+  const currentHashes = getSavedPlateHashes();
+  if (normalized in currentHashes) {
+    delete currentHashes[normalized];
+    writeSavedPlateHashes(currentHashes);
+  }
   writeSavedPlates(next);
   return next;
 }

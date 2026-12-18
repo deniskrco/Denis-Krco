@@ -12,6 +12,15 @@ const supabaseAnonKey = envAnonKey || DEFAULT_SUPABASE_ANON_KEY;
 
 export const isSupabaseConfigured = Boolean(supabaseUrl && supabaseAnonKey);
 
+export const supabaseHost: string = (() => {
+  if (!supabaseUrl) return '';
+  try {
+    return new URL(supabaseUrl).host;
+  } catch {
+    return supabaseUrl;
+  }
+})();
+
 export const supabaseConfigError: string | null = isSupabaseConfigured
   ? null
   : 'Supabase configuration missing: set VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY in your environment variables.';

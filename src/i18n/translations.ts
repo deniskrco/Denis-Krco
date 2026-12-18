@@ -402,6 +402,8 @@ export interface TranslationDictionary {
       closeBannerAria: string;
       updateFailed: string;
       proofRejected: string;
+      proofMismatchWithActive: (activePlates: string, shortHash: string) => string;
+      proofMismatchNoSaved: (shortHash: string) => string;
       globalToastTitle: string;
       thatsMyCarBtn: string;
       enterPlateLabel: string;
@@ -409,6 +411,7 @@ export interface TranslationDictionary {
       cancelClaimBtn: string;
       invalidPlate: string;
       wrongPlateError: string;
+      wrongPlateMismatch: (enteredPlate: string, shortHash: string) => string;
     };
   };
   howItWorks: {
@@ -517,6 +520,73 @@ export interface TranslationDictionary {
     diagnosticsLogsTitle: string;
     diagnosticsNoLogs: string;
     diagnosticsClearBtn: string;
+  };
+  taxi: {
+    triggerBtn: string;
+    triggerAria: string;
+    drawerTitle: string;
+    drawerSubtitle: string;
+    closeAria: string;
+    showLayerLabel: string;
+    hideLayerLabel: string;
+    tabs: {
+      nearest: string;
+      driver: string;
+    };
+    nearest: {
+      emptyTitle: string;
+      emptyBody: string;
+      enableGpsHint: string;
+      locateMeBtn: string;
+      countLabel: (count: number) => string;
+      distanceUnknown: string;
+      freshNow: string;
+      freshMinsAgo: (mins: number) => string;
+      callBtn: string;
+      routeBtn: string;
+      focusOnMapBtn: string;
+      schemaMissingNotice: string;
+      popupSubtitle: string;
+      markerPrefix: string;
+      legendLabel: string;
+    };
+    driver: {
+      privacyNote: string;
+      pinLabel: string;
+      pinPlaceholder: string;
+      codeLabel: string;
+      codePlaceholder: string;
+      associationLabel: string;
+      associationPlaceholder: string;
+      phoneLabel: string;
+      phonePlaceholder: string;
+      activateBtn: string;
+      activatingBtn: string;
+      refreshNowBtn: string;
+      offlineBtn: string;
+      goingOfflineBtn: string;
+      liveBadge: string;
+      refreshNote: string;
+      lastSentLabel: string;
+      pausedTabNote: string;
+      validationPin: string;
+      validationCode: string;
+      validationPhone: string;
+      invalidPinError: string;
+      schemaMissingError: string;
+      gpsUnavailableError: string;
+      gpsDeniedError: string;
+      updateFailedError: string;
+      activatedToast: (code: string) => string;
+      offlineToast: string;
+      coordsLabel: string;
+      rpcErrorCodeLabel: string;
+      rpcErrorMessageLabel: string;
+      rpcErrorDetailsLabel: string;
+      rpcErrorHintLabel: string;
+      rpcErrorHostLabel: string;
+    };
+    loadFailed: string;
   };
 }
 
@@ -979,6 +1049,10 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
         closeBannerAria: 'Sakrij obaveštenje',
         updateFailed: 'Nije uspelo ažuriranje SOS statusa.',
         proofRejected: 'Potvrda vlasništva nad tablicom nije uspela.',
+        proofMismatchWithActive: (activePlates, shortHash) =>
+          `Nije moguće potvrditi vlasništvo: sačuvana tablica (${activePlates}) se ne poklapa sa šifrom ovog SOS poziva (#${shortHash}).`,
+        proofMismatchNoSaved: (shortHash) =>
+          `Nema sačuvane tablice koja se poklapa sa šifrom ovog SOS poziva (#${shortHash}). Sačuvajte tablicu u "Moj auto" ili SOS podešavanjima.`,
         globalToastTitle: 'Novi SOS poziv u blizini:',
         thatsMyCarBtn: 'To je auto koji vozim',
         enterPlateLabel: 'Unesite tablicu vozila koje vozite da biste odgovorili:',
@@ -986,6 +1060,8 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
         cancelClaimBtn: 'Otkaži',
         invalidPlate: 'Unesite ispravnu tablicu (najmanje 3 znaka).',
         wrongPlateError: 'Uneta tablica se ne poklapa sa ovim SOS pozivom.',
+        wrongPlateMismatch: (enteredPlate, shortHash) =>
+          `Tablica ${enteredPlate} se ne poklapa sa šifrom ovog SOS poziva (#${shortHash}).`,
       },
     },
     howItWorks: {
@@ -1145,6 +1221,76 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
       diagnosticsLogsTitle: 'Poslednji SOS događaji',
       diagnosticsNoLogs: 'Još nema zabeleženih događaja u ovoj sesiji.',
       diagnosticsClearBtn: 'Obriši log',
+    },
+    taxi: {
+      triggerBtn: 'Taksi',
+      triggerAria: 'Otvori Taksi na mapi i Najbliži taksi',
+      drawerTitle: 'Taksi na mapi',
+      drawerSubtitle: 'Aktivni taksisti u Šapcu u poslednjih 30 min',
+      closeAria: 'Zatvori taksi panel',
+      showLayerLabel: 'Prikaži taksi na mapi',
+      hideLayerLabel: 'Sakrij taksi sloj',
+      tabs: {
+        nearest: 'Najbliži taksi',
+        driver: 'Taksi režim',
+      },
+      nearest: {
+        emptyTitle: 'Trenutno nema aktivnih taksija',
+        emptyBody: 'Kada vozači uključe Taksi režim, pojaviće se ovde i na mapi u realnom vremenu.',
+        enableGpsHint: 'Uključite lokaciju da biste videli tačnu udaljenost i sortiranje od najbližeg.',
+        locateMeBtn: 'Pronađi moju lokaciju',
+        countLabel: (count) => `Aktivnih vozila: ${count}`,
+        distanceUnknown: 'Udaljenost nije poznata',
+        freshNow: 'Upravo sada',
+        freshMinsAgo: (mins) => `Pre ${mins} min`,
+        callBtn: 'Pozovi',
+        routeBtn: 'Ruta',
+        focusOnMapBtn: 'Prikaži na mapi',
+        schemaMissingNotice:
+          'Taksi tabela još nije aktivirana na serveru (primenite migraciju 003_taxi_radar.sql).',
+        popupSubtitle: 'Aktivno taksi vozilo',
+        markerPrefix: 'TAKSI',
+        legendLabel: 'Taksi uživo (30m)',
+      },
+      driver: {
+        privacyNote:
+          'Nema istorije kretanja — čuva se samo trenutna lokacija i vreme ažuriranja, a po prelasku van mreže odmah nestajete sa radara.',
+        pinLabel: 'PIN za vozača (od vlasnika)',
+        pinPlaceholder: 'Unesite dobijeni PIN',
+        codeLabel: 'Oznaka vozila / vozača',
+        codePlaceholder: 'npr. TX-12',
+        associationLabel: 'Udruženje (opcionalno)',
+        associationPlaceholder: 'npr. Šabac Taxi',
+        phoneLabel: 'Broj telefona za poziv',
+        phonePlaceholder: 'npr. +381 64 123 4567',
+        activateBtn: 'Aktiviraj Taksi režim',
+        activatingBtn: 'Pokretanje GPS...',
+        refreshNowBtn: 'Osveži lokaciju sada',
+        offlineBtn: 'Van mreže',
+        goingOfflineBtn: 'Odjavljivanje...',
+        liveBadge: 'UŽIVO NA MAPI',
+        refreshNote: 'Lokacija se automatski osvežava svakih 25 s dok je aplikacija aktivna.',
+        lastSentLabel: 'Poslednje slanje:',
+        pausedTabNote: 'Osvežavanje pauzirano dok je tab u pozadini.',
+        validationPin: 'Unesite PIN kod koji ste dobili od vlasnika.',
+        validationCode: 'Unesite oznaku vozila ili vozača (npr. TX-12).',
+        validationPhone: 'Unesite ispravan broj telefona.',
+        invalidPinError: 'Pogrešan PIN za Taksi režim. Proverite kod i pokušajte ponovo.',
+        schemaMissingError:
+          'RPC funkcija upsert_taxi_location još nije podešena u bazi (003_taxi_radar.sql).',
+        gpsUnavailableError: 'GPS lokacija nije dostupna na ovom uređaju.',
+        gpsDeniedError: 'Dozvolite pristup GPS lokaciji da biste se prikazali na mapi.',
+        updateFailedError: 'Slanje lokacije nije uspelo.',
+        activatedToast: (code) => `Taksi ${code} je sada uživo na mapi.`,
+        offlineToast: 'Prešli ste van mreže.',
+        coordsLabel: 'Trenutne koordinate:',
+        rpcErrorCodeLabel: 'Kod',
+        rpcErrorMessageLabel: 'Poruka',
+        rpcErrorDetailsLabel: 'Detalji',
+        rpcErrorHintLabel: 'Savet',
+        rpcErrorHostLabel: 'Supabase host',
+      },
+      loadFailed: 'Nije uspelo učitavanje aktivnih taksi vozila.',
     },
   },
   en: {
@@ -1607,6 +1753,10 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
         closeBannerAria: 'Dismiss notification',
         updateFailed: 'Failed to update SOS status.',
         proofRejected: 'Could not verify ownership of this license plate.',
+        proofMismatchWithActive: (activePlates, shortHash) =>
+          `Cannot verify ownership: saved plate (${activePlates}) does not match this SOS alert hash (#${shortHash}).`,
+        proofMismatchNoSaved: (shortHash) =>
+          `No saved plate matches this SOS alert hash (#${shortHash}). Save your plate in "My Car" or SOS settings.`,
         globalToastTitle: 'New nearby SOS alert:',
         thatsMyCarBtn: "That's the car I'm driving",
         enterPlateLabel: 'Enter the plate of the car you are driving to respond:',
@@ -1614,6 +1764,8 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
         cancelClaimBtn: 'Cancel',
         invalidPlate: 'Please enter a valid plate (at least 3 characters).',
         wrongPlateError: 'That plate does not match this SOS alert.',
+        wrongPlateMismatch: (enteredPlate, shortHash) =>
+          `Plate ${enteredPlate} does not match this SOS alert hash (#${shortHash}).`,
       },
     },
     howItWorks: {
@@ -1773,6 +1925,76 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
       diagnosticsLogsTitle: 'Recent SOS events',
       diagnosticsNoLogs: 'No events logged yet in this session.',
       diagnosticsClearBtn: 'Clear log',
+    },
+    taxi: {
+      triggerBtn: 'Taxi',
+      triggerAria: 'Open live taxi radar and nearest taxi list',
+      drawerTitle: 'Live Taxi Radar',
+      drawerSubtitle: 'Active taxis in Šabac within the last 30 min',
+      closeAria: 'Close taxi panel',
+      showLayerLabel: 'Show taxis on map',
+      hideLayerLabel: 'Hide taxi layer',
+      tabs: {
+        nearest: 'Nearest taxi',
+        driver: 'Taxi mode',
+      },
+      nearest: {
+        emptyTitle: 'No active taxis right now',
+        emptyBody: 'Once drivers enable Taxi mode, they will appear here and on the map live.',
+        enableGpsHint: 'Allow location access to sort taxis by straight-line distance.',
+        locateMeBtn: 'Find my location',
+        countLabel: (count) => `Active vehicles: ${count}`,
+        distanceUnknown: 'Distance unavailable',
+        freshNow: 'Just now',
+        freshMinsAgo: (mins) => `${mins} min ago`,
+        callBtn: 'Call',
+        routeBtn: 'Route',
+        focusOnMapBtn: 'Show on map',
+        schemaMissingNotice:
+          'Taxi radar table is not set up on the server yet (apply 003_taxi_radar.sql).',
+        popupSubtitle: 'Active taxi vehicle',
+        markerPrefix: 'TAXI',
+        legendLabel: 'Live taxi (30m)',
+      },
+      driver: {
+        privacyNote:
+          'Zero movement history — only your latest coordinates and timestamp are stored, overwriting the previous spot.',
+        pinLabel: 'Driver PIN (from owner)',
+        pinPlaceholder: 'Enter assigned PIN',
+        codeLabel: 'Vehicle / driver code',
+        codePlaceholder: 'e.g., TX-12',
+        associationLabel: 'Association (optional)',
+        associationPlaceholder: 'e.g., Šabac Taxi',
+        phoneLabel: 'Phone number',
+        phonePlaceholder: 'e.g., +381 64 123 4567',
+        activateBtn: 'Start Taxi mode',
+        activatingBtn: 'Starting GPS...',
+        refreshNowBtn: 'Update location now',
+        offlineBtn: 'Go offline',
+        goingOfflineBtn: 'Going offline...',
+        liveBadge: 'LIVE ON MAP',
+        refreshNote: 'Location automatically refreshes every 25s while the tab/PWA is active.',
+        lastSentLabel: 'Last sent:',
+        pausedTabNote: 'Refreshing paused while this tab is in the background.',
+        validationPin: 'Enter the PIN provided by the owner.',
+        validationCode: 'Enter a vehicle or driver code (e.g., TX-12).',
+        validationPhone: 'Enter a valid phone number.',
+        invalidPinError: 'Incorrect Taxi mode PIN. Please check and try again.',
+        schemaMissingError:
+          'The upsert_taxi_location RPC is not configured in Supabase yet (003_taxi_radar.sql).',
+        gpsUnavailableError: 'GPS location is unavailable on this device.',
+        gpsDeniedError: 'Allow GPS location access to share your taxi position.',
+        updateFailedError: 'Failed to update taxi location.',
+        activatedToast: (code) => `Taxi ${code} is now live on the map.`,
+        offlineToast: 'You are now offline.',
+        coordsLabel: 'Current coordinates:',
+        rpcErrorCodeLabel: 'Code',
+        rpcErrorMessageLabel: 'Message',
+        rpcErrorDetailsLabel: 'Details',
+        rpcErrorHintLabel: 'Hint',
+        rpcErrorHostLabel: 'Supabase host',
+      },
+      loadFailed: 'Could not load active taxis.',
     },
   },
 };

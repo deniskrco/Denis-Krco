@@ -116,3 +116,12 @@ export interface SosAlert {
   expires_at: string;
 }
 
+export interface TaxiDriverLocation {
+  driver_code: string;
+  association: string | null;
+  phone: string;
+  lat: number;
+  lng: number;
+  is_active: boolean;
+  updated_at: string;
+}

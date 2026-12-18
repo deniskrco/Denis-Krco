@@ -10,6 +10,7 @@ import {
 import {
   Accessibility,
   Car,
+  CarTaxiFront,
   Crosshair,
   Home,
   MapPinPlus,
@@ -30,6 +31,7 @@ import {
   X,
 } from 'lucide-react';
 import { getSpotExpiresAtIso } from '../hooks/useParkingSpots';
+import { useActiveTaxis } from '../hooks/useActiveTaxis';
 import { useLanguage } from '../i18n/LanguageContext';
 import { getFriendlyErrorMessage } from '../utils/networkError';
 import {
@@ -47,6 +49,7 @@ import {
   type CreateSpotPayload,
   type ParkingSpot,
   type SpotFilterMode,
+  type TaxiDriverLocation,
 } from '../types/parking';
 import {
   calculateDistanceMeters,
@@ -64,6 +67,8 @@ import {
 import { DraftSpotPin, ParkingPin, SavedCarPin, UserLocationBeacon } from './ParkingPin';
 import { CreateSpotSheet } from './CreateSpotSheet';
 import { SosPlateModal } from './SosPlateModal';
+import { TaxiMarkerLayer } from './TaxiMarkerLayer';
+import { TaxiRadarDrawer } from './TaxiRadarDrawer';
 
 interface ParkingMapViewProps {
   spots: ParkingSpot[];
@@ -157,6 +162,19 @@ export const ParkingMapView: React.FC<ParkingMapViewProps> = ({
   const [actionError, setActionError] = useState<string | null>(null);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [isSosModalOpen, setIsSosModalOpen] = useState(false);
+
+  const [isTaxiDrawerOpen, setIsTaxiDrawerOpen] = useState(false);
+  const [showTaxiLayer, setShowTaxiLayer] = useState(true);
+  const [selectedTaxiCode, setSelectedTaxiCode] = useState<string | null>(null);
+
+  const {
+    taxis,
+    isLoading: isLoadingTaxis,
+    error: taxiError,
+    schemaMissing: taxiSchemaMissing,
+    refresh: refreshTaxis,
+    applyLocalTaxiUpdate,
+  } = useActiveTaxis(nowMs);
 
   const hasCenteredOnUserRef = useRef(false);
 
@@ -837,6 +855,10 @@ export const ParkingMapView: React.FC<ParkingMapViewProps> = ({
               <span className="h-2.5 w-2.5 rounded-sm bg-indigo-600" />
               {t.map.legend.police60m}
             </span>
+            <span className="inline-flex items-center gap-1">
+              <span className="h-2.5 w-2.5 rounded-sm border border-slate-900/40 bg-yellow-400" />
+              {t.taxi.nearest.legendLabel}
+            </span>
           </div>
         </div>
 
@@ -1108,6 +1130,19 @@ export const ParkingMapView: React.FC<ParkingMapViewProps> = ({
             />
           ))}
 
+          {showTaxiLayer && (
+            <TaxiMarkerLayer
+              taxis={taxis}
+              selectedTaxiCode={selectedTaxiCode}
+              userLocation={userLocation}
+              nowMs={nowMs}
+              onSelectTaxi={(taxi: TaxiDriverLocation) => {
+                setSelectedTaxiCode(taxi.driver_code);
+                flyToCoords({ lat: taxi.lat, lng: taxi.lng }, 16);
+              }}
+            />
+          )}
+
           {draftPin && <DraftSpotPin position={{ lat: draftPin.lat, lng: draftPin.lng }} />}
         </MapContainer>
 
@@ -1203,8 +1238,21 @@ export const ParkingMapView: React.FC<ParkingMapViewProps> = ({
           </div>
         </div>
 
-        {/* Floating Quick Actions: SOS / Blokiran sam + Gde sam parkirao */}
+        {/* Floating Quick Actions: Taksi na mapi + SOS / Blokiran sam + Gde sam parkirao */}
         <div className="pointer-events-none absolute top-16 right-3 left-3 z-[1001] flex flex-wrap items-center justify-end gap-2 lg:left-auto lg:top-4 lg:right-4">
+          <button
+            type="button"
+            onClick={() => setIsTaxiDrawerOpen(true)}
+            aria-label={t.taxi.triggerAria}
+            className="pointer-events-auto inline-flex min-h-[42px] items-center gap-1.5 rounded-2xl border-2 border-slate-900 bg-yellow-400 px-3.5 py-2 text-xs font-black text-slate-950 shadow-lg transition-all hover:bg-yellow-300 active:scale-95 cursor-pointer"
+          >
+            <CarTaxiFront className="h-4 w-4 shrink-0" aria-hidden="true" />
+            <span>
+              {t.taxi.triggerBtn}
+              {taxis.length > 0 ? ` (${taxis.length})` : ''}
+            </span>
+          </button>
+
           <button
             type="button"
             onClick={() => setIsSosModalOpen(true)}
@@ -1463,6 +1511,29 @@ export const ParkingMapView: React.FC<ParkingMapViewProps> = ({
         <SosPlateModal
           isOpen={isSosModalOpen}
           onClose={() => setIsSosModalOpen(false)}
+          onToast={showToast}
+        />
+
+        {/* Live Taxi Radar Drawer (Rider Nearest List + Driver Mode) */}
+        <TaxiRadarDrawer
+          isOpen={isTaxiDrawerOpen}
+          taxis={taxis}
+          isLoading={isLoadingTaxis}
+          error={taxiError}
+          schemaMissing={taxiSchemaMissing}
+          showTaxiLayer={showTaxiLayer}
+          userLocation={userLocation}
+          nowMs={nowMs}
+          onToggleTaxiLayer={() => setShowTaxiLayer((prev) => !prev)}
+          onRequestUserLocation={() => requestUserLocation(true)}
+          onSelectTaxiOnMap={(taxi) => {
+            setShowTaxiLayer(true);
+            setSelectedTaxiCode(taxi.driver_code);
+            flyToCoords({ lat: taxi.lat, lng: taxi.lng }, 16);
+          }}
+          onLocalTaxiUpdate={applyLocalTaxiUpdate}
+          onRefreshTaxis={refreshTaxis}
+          onClose={() => setIsTaxiDrawerOpen(false)}
           onToast={showToast}
         />
       </div>

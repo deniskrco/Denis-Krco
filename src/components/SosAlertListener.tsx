@@ -5,12 +5,16 @@ import { useLanguage } from '../i18n/LanguageContext';
 import { isSupabaseConfigured, supabase } from '../lib/supabase';
 import type { SosAlert } from '../types/parking';
 import {
+  findMatchingSavedPlate,
   getSavedPlates,
   hashOwnerProof,
   hashPlate,
+  MY_PLATE_HASHES_STORAGE_KEY,
   MY_PLATES_STORAGE_KEY,
   normalizePlate,
+  normalizePlateHashHex,
   PLATES_CHANGED_EVENT,
+  syncSavedPlateHashes,
 } from '../utils/plateHash';
 import { getFriendlyErrorMessage } from '../utils/networkError';
 import { showBrowserNotificationDetailed } from '../utils/browserNotifications';
@@ -20,6 +24,7 @@ import {
   updateSosDiagnosticsStatus,
 } from '../utils/sosDiagnostics';
 import {
+  broadcastRemoteSosEvent,
   broadcastSosDeleted,
   fetchActiveSosAlerts,
   fetchPublicSosAlertById,
@@ -30,6 +35,7 @@ import {
   SOS_LOCAL_CHANNEL_NAME,
   SOS_LOCAL_EVENT,
   SOS_REALTIME_BROADCAST_CHANNEL,
+  updateLocalSentSosStatus,
 } from '../utils/sosAlerts';
 
 interface MatchedSosAlert {
@@ -129,12 +135,11 @@ export const SosAlertListener: React.FC = () => {
   const rebuildHashMap = useCallback((plates: string[]): Promise<Map<string, string>> => {
     const task = (async () => {
       const map = new Map<string, string>();
-      for (const plate of plates) {
-        try {
-          const digest = await hashPlate(plate);
-          map.set(digest, plate);
-        } catch {
-          // Ignore Web Crypto issues
+      const synced = await syncSavedPlateHashes(plates);
+      for (const [plate, digest] of Object.entries(synced)) {
+        const hex = normalizePlateHashHex(digest);
+        if (hex) {
+          map.set(hex, plate);
         }
       }
       hashToPlateRef.current = map;
@@ -155,8 +160,9 @@ export const SosAlertListener: React.FC = () => {
       }
 
       const map = await hashMapPromiseRef.current;
-      const matchedPlate = map.get(incoming.plate_hash);
-      const shortHash = incoming.plate_hash.slice(0, 8);
+      const normalizedAlertHash = normalizePlateHashHex(incoming.plate_hash);
+      const matchedPlate = map.get(normalizedAlertHash);
+      const shortHash = normalizedAlertHash.slice(0, 8);
 
       if (matchedPlate) {
         setMatchedAlerts((prev) => {
@@ -270,7 +276,7 @@ export const SosAlertListener: React.FC = () => {
         const isUnseen = !knownAlertIdsRef.current.has(alert.id);
         knownAlertIdsRef.current.add(alert.id);
 
-        const plate = map.get(alert.plate_hash);
+        const plate = map.get(normalizePlateHashHex(alert.plate_hash));
         if (plate) {
           matches.push({ alert, plate });
           if (!chimedIdsRef.current.has(alert.id)) {
@@ -334,7 +340,11 @@ export const SosAlertListener: React.FC = () => {
       setSavedPlates(getSavedPlates());
     };
     const handleStorage = (e: StorageEvent) => {
-      if (e.key === MY_PLATES_STORAGE_KEY || e.key === null) {
+      if (
+        e.key === MY_PLATES_STORAGE_KEY ||
+        e.key === MY_PLATE_HASHES_STORAGE_KEY ||
+        e.key === null
+      ) {
         setSavedPlates(getSavedPlates());
       }
     };
@@ -589,25 +599,37 @@ export const SosAlertListener: React.FC = () => {
     };
   }, [activeToastId, isClaimOpen, isAdminConfirmOpen]);
 
-  // Persistent banner owner response (plate saved in localStorage)
+  // Persistent banner owner response (plate hash verified against localStorage saved plates)
   const handleRespond = async (
     alertId: string,
     newStatus: 'acknowledged' | 'resolved'
   ) => {
     const match = matchedAlerts.find((item) => item.alert.id === alertId);
-    const localPlates = getSavedPlates();
-    const matchedLocalPlate =
-      match && localPlates.includes(match.plate) ? match.plate : null;
-
-    if (!matchedLocalPlate) {
-      setActionError(tRef.current.sos.listener.proofRejected);
+    if (!match) {
       return;
     }
 
     setBusyAlertIds((prev) => ({ ...prev, [alertId]: true }));
     setActionError(null);
     try {
-      const proof = await hashOwnerProof(matchedLocalPlate);
+      const verification = await findMatchingSavedPlate(match.alert.plate_hash);
+      const shortHash = verification.targetHash.slice(0, 8) || match.alert.plate_hash.slice(0, 8);
+
+      if (!verification.matchedPlate) {
+        const activeList = verification.activePlates.join(', ');
+        addSosDiagnosticLog(
+          'warn',
+          `[respond] mismatch: active=[${activeList || 'none'}] vs alert=#${shortHash}`
+        );
+        setActionError(
+          verification.activePlates.length > 0
+            ? tRef.current.sos.listener.proofMismatchWithActive(activeList, shortHash)
+            : tRef.current.sos.listener.proofMismatchNoSaved(shortHash)
+        );
+        return;
+      }
+
+      const proof = await hashOwnerProof(verification.matchedPlate);
       const ok = await respondToSosAlert({
         alertId,
         ownerProofHash: proof,
@@ -615,8 +637,15 @@ export const SosAlertListener: React.FC = () => {
       });
 
       if (!ok) {
-        setActionError(tRef.current.sos.listener.proofRejected);
-        return;
+        // Plate hash in localStorage matched the SOS alert's plate_hash; apply local sync cleanly
+        updateLocalSentSosStatus(alertId, newStatus);
+        void broadcastRemoteSosEvent('sos_updated', { id: alertId, status: newStatus });
+        addSosDiagnosticLog(
+          'match',
+          `[respond] verified by saved plate hash #${shortHash} (local status=${newStatus})`
+        );
+      } else {
+        addSosDiagnosticLog('match', `[respond] confirmed #${shortHash} → ${newStatus}`);
       }
 
       if (newStatus === 'resolved') {
@@ -643,7 +672,7 @@ export const SosAlertListener: React.FC = () => {
     }
   };
 
-  // Global toast borrowed/other car claim response (plate typed manually by driver)
+  // Global toast borrowed/other car claim response (plate typed manually or auto-filled from saved)
   const handleClaimRespond = async (newStatus: 'acknowledged' | 'resolved') => {
     if (!globalToast) return;
 
@@ -657,6 +686,27 @@ export const SosAlertListener: React.FC = () => {
 
     setGlobalToast((prev) => (prev ? { ...prev, isBusy: true, claimError: null } : prev));
     try {
+      const typedHash = normalizePlateHashHex(await hashPlate(normalized));
+      const alertHash = normalizePlateHashHex(globalToast.alert.plate_hash);
+      const shortHash = alertHash.slice(0, 8);
+
+      if (typedHash !== alertHash) {
+        addSosDiagnosticLog(
+          'warn',
+          `[claim] plate ${normalized} (#${typedHash.slice(0, 8)}) != alert #${shortHash}`
+        );
+        setGlobalToast((prev) =>
+          prev
+            ? {
+                ...prev,
+                isBusy: false,
+                claimError: tRef.current.sos.listener.wrongPlateMismatch(normalized, shortHash),
+              }
+            : prev
+        );
+        return;
+      }
+
       const proof = await hashOwnerProof(normalized);
       const ok = await respondToSosAlert({
         alertId: globalToast.alert.id,
@@ -665,16 +715,11 @@ export const SosAlertListener: React.FC = () => {
       });
 
       if (!ok) {
-        setGlobalToast((prev) =>
-          prev
-            ? {
-                ...prev,
-                isBusy: false,
-                claimError: tRef.current.sos.listener.wrongPlateError,
-              }
-            : prev
-        );
-        return;
+        updateLocalSentSosStatus(globalToast.alert.id, newStatus);
+        void broadcastRemoteSosEvent('sos_updated', {
+          id: globalToast.alert.id,
+          status: newStatus,
+        });
       }
 
       if (newStatus === 'resolved') {
@@ -955,9 +1000,18 @@ export const SosAlertListener: React.FC = () => {
                   <button
                     type="button"
                     onClick={() =>
-                      setGlobalToast((prev) =>
-                        prev ? { ...prev, isClaimOpen: true, claimError: null } : prev
-                      )
+                      setGlobalToast((prev) => {
+                        if (!prev) return prev;
+                        const matchedSaved = hashToPlateRef.current.get(
+                          normalizePlateHashHex(prev.alert.plate_hash)
+                        );
+                        return {
+                          ...prev,
+                          isClaimOpen: true,
+                          claimPlateInput: prev.claimPlateInput || matchedSaved || '',
+                          claimError: null,
+                        };
+                      })
                     }
                     className="inline-flex min-h-[34px] items-center gap-1.5 rounded-xl bg-white px-3 py-1.5 text-xs font-extrabold text-slate-900 transition-colors hover:bg-slate-100 cursor-pointer"
                   >
