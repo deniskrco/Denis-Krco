@@ -19,7 +19,7 @@ export interface SavedTaxiDriverProfile {
 
 interface SupabaseTaxiRow {
   driver_code: string;
-  association?: string | null;
+  association_name?: string | null;
   phone: string;
   lat: number;
   lng: number;
@@ -30,7 +30,7 @@ interface SupabaseTaxiRow {
 export function mapTaxiRow(row: SupabaseTaxiRow): TaxiDriverLocation {
   return {
     driver_code: String(row.driver_code ?? '').trim().toUpperCase(),
-    association: row.association ? String(row.association).trim() || null : null,
+    association_name: row.association_name ? String(row.association_name).trim() || null : null,
     phone: String(row.phone ?? '').trim(),
     lat: Number(row.lat),
     lng: Number(row.lng),
@@ -190,7 +190,7 @@ export async function fetchActiveTaxis(): Promise<{
   try {
     const { data, error } = await client
       .from('taxi_drivers')
-      .select('driver_code, association, phone, lat, lng, is_active, updated_at')
+      .select('driver_code, association_name, phone, lat, lng, is_active, updated_at')
       .eq('is_active', true)
       .gt('updated_at', cutoffIso)
       .order('updated_at', { ascending: false })

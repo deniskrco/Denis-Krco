@@ -92,7 +92,7 @@ export function useActiveTaxis(nowMs: number) {
           if (payload.new && typeof payload.new === 'object') {
             const row = payload.new as {
               driver_code?: string;
-              association?: string | null;
+              association_name?: string | null;
               phone?: string;
               lat?: number;
               lng?: number;
@@ -102,7 +102,7 @@ export function useActiveTaxis(nowMs: number) {
             if (!row.driver_code) return;
             const mapped = mapTaxiRow({
               driver_code: row.driver_code,
-              association: row.association ?? null,
+              association_name: row.association_name ?? null,
               phone: row.phone ?? '',
               lat: Number(row.lat),
               lng: Number(row.lng),

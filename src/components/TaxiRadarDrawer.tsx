@@ -195,7 +195,7 @@ export const TaxiRadarDrawer: React.FC<TaxiRadarDrawerProps> = ({
         setIsDriverLive(true);
         onLocalTaxiUpdate({
           driver_code: cleanCode,
-          association: cleanAssoc || null,
+          association_name: cleanAssoc || null,
           phone: cleanPhone,
           lat,
           lng,
@@ -303,7 +303,7 @@ export const TaxiRadarDrawer: React.FC<TaxiRadarDrawerProps> = ({
       if (cleanCode) {
         onLocalTaxiUpdate({
           driver_code: cleanCode,
-          association: association.trim() || null,
+          association_name: association.trim() || null,
           phone: phone.trim(),
           lat: lastCoords?.lat ?? 0,
           lng: lastCoords?.lng ?? 0,
@@ -573,9 +573,9 @@ export const TaxiRadarDrawer: React.FC<TaxiRadarDrawerProps> = ({
                                 {freshnessText}
                               </span>
                             </div>
-                            {taxi.association && (
+                            {taxi.association_name && (
                               <p className="mt-1 text-xs font-semibold text-slate-700 truncate">
-                                {taxi.association}
+                                {taxi.association_name}
                               </p>
                             )}
                           </div>

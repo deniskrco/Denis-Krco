@@ -118,7 +118,7 @@ export interface SosAlert {
 
 export interface TaxiDriverLocation {
   driver_code: string;
-  association: string | null;
+  association_name: string | null;
   phone: string;
   lat: number;
   lng: number;

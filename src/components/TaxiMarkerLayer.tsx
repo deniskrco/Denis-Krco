@@ -96,9 +96,9 @@ const TaxiSingleMarker: React.FC<TaxiSingleMarkerProps> = ({
               <div className="inline-flex items-center gap-1 rounded-md bg-yellow-300 border border-slate-900/20 px-1.5 py-0.5 text-[10px] font-black tracking-wide text-slate-950">
                 {t.taxi.nearest.markerPrefix} · {taxi.driver_code}
               </div>
-              {taxi.association && (
+              {taxi.association_name && (
                 <p className="mt-1 text-xs font-bold text-slate-800 truncate">
-                  {taxi.association}
+                  {taxi.association_name}
                 </p>
               )}
               <p className="mt-0.5 text-[11px] font-medium text-slate-500">
