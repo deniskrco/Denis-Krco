@@ -17,9 +17,17 @@ import {
   syncSavedPlateHashes,
 } from '../utils/plateHash';
 import { getFriendlyErrorMessage } from '../utils/networkError';
-import { showBrowserNotificationDetailed } from '../utils/browserNotifications';
+import {
+  NOTIFICATIONS_CHANGED_EVENT,
+  showBrowserNotificationDetailed,
+} from '../utils/browserNotifications';
+import {
+  removePushSubscriptionForPlateHash,
+  syncPushSubscriptionsForSavedPlates,
+} from '../utils/webPush';
 import {
   addSosDiagnosticLog,
+  getAllowSelfSosNotify,
   type RealtimeChannelState,
   updateSosDiagnosticsStatus,
 } from '../utils/sosDiagnostics';
@@ -134,6 +142,7 @@ export const SosAlertListener: React.FC = () => {
 
   const rebuildHashMap = useCallback((plates: string[]): Promise<Map<string, string>> => {
     const task = (async () => {
+      const previousHashes = new Set(hashToPlateRef.current.keys());
       const map = new Map<string, string>();
       const synced = await syncSavedPlateHashes(plates);
       for (const [plate, digest] of Object.entries(synced)) {
@@ -144,6 +153,17 @@ export const SosAlertListener: React.FC = () => {
       }
       hashToPlateRef.current = map;
       updateSosDiagnosticsStatus({ savedPlatesCount: map.size });
+
+      // Remove stale push subscriptions for plates deleted locally
+      for (const oldHash of previousHashes) {
+        if (!map.has(oldHash)) {
+          void removePushSubscriptionForPlateHash(oldHash);
+        }
+      }
+      // Upsert Web Push subscription for current saved plates when enabled & granted
+      if (Object.keys(synced).length > 0) {
+        void syncPushSubscriptionsForSavedPlates(synced);
+      }
       return map;
     })();
     hashMapPromiseRef.current = task;
@@ -210,12 +230,19 @@ export const SosAlertListener: React.FC = () => {
       }
 
       const isOwnSent = getSentSosRecords().some((r) => r.id === incoming.id);
-      if (isOwnSent) {
+      const allowSelfNotify = getAllowSelfSosNotify();
+      if (isOwnSent && !allowSelfNotify) {
         addSosDiagnosticLog(
           'info',
           `[${source}] #${shortHash} skipped self-notification (created on this device)`
         );
         return;
+      }
+      if (isOwnSent && allowSelfNotify) {
+        addSosDiagnosticLog(
+          'match',
+          `[${source}] #${shortHash} self-notification ALLOWED (single-device test flag ON)`
+        );
       }
 
       if (toastedIdsRef.current.has(incoming.id)) return;
@@ -349,11 +376,17 @@ export const SosAlertListener: React.FC = () => {
       }
     };
 
+    const handleNotificationsChange = () => {
+      void syncPushSubscriptionsForSavedPlates();
+    };
+
     window.addEventListener(PLATES_CHANGED_EVENT, handlePlatesChange);
     window.addEventListener('storage', handleStorage);
+    window.addEventListener(NOTIFICATIONS_CHANGED_EVENT, handleNotificationsChange);
     return () => {
       window.removeEventListener(PLATES_CHANGED_EVENT, handlePlatesChange);
       window.removeEventListener('storage', handleStorage);
+      window.removeEventListener(NOTIFICATIONS_CHANGED_EVENT, handleNotificationsChange);
     };
   }, []);
 

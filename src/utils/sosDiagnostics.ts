@@ -1,5 +1,6 @@
 export const SOS_DIAGNOSTICS_EVENT = 'parkingsabac:sos-diagnostics-changed';
-const MAX_DIAGNOSTIC_LOGS = 25;
+export const ALLOW_SELF_NOTIFY_STORAGE_KEY = 'parkingsabac_sos_allow_self_notify';
+const MAX_DIAGNOSTIC_LOGS = 40;
 
 export type RealtimeChannelState =
   | 'idle'
@@ -23,7 +24,17 @@ export interface SosDiagnosticsSnapshot {
   lastPollAt: number | null;
   lastPollCount: number;
   savedPlatesCount: number;
+  allowSelfNotify: boolean;
   logs: SosDiagnosticLogEntry[];
+}
+
+export function getAllowSelfSosNotify(): boolean {
+  if (typeof window === 'undefined') return false;
+  try {
+    return window.localStorage.getItem(ALLOW_SELF_NOTIFY_STORAGE_KEY) === '1';
+  } catch {
+    return false;
+  }
 }
 
 const state: SosDiagnosticsSnapshot = {
@@ -32,6 +43,7 @@ const state: SosDiagnosticsSnapshot = {
   lastPollAt: null,
   lastPollCount: 0,
   savedPlatesCount: 0,
+  allowSelfNotify: getAllowSelfSosNotify(),
   logs: [],
 };
 
@@ -44,9 +56,30 @@ function emitDiagnosticsChange(): void {
   }
 }
 
+export function setAllowSelfSosNotify(enabled: boolean): void {
+  state.allowSelfNotify = enabled;
+  if (typeof window !== 'undefined') {
+    try {
+      if (enabled) {
+        window.localStorage.setItem(ALLOW_SELF_NOTIFY_STORAGE_KEY, '1');
+      } else {
+        window.localStorage.removeItem(ALLOW_SELF_NOTIFY_STORAGE_KEY);
+      }
+    } catch {
+      // Ignore storage quota issues
+    }
+  }
+  addSosDiagnosticLog(
+    'info',
+    `[self-notify] single-device self-notifications ${enabled ? 'ENABLED' : 'DISABLED'}`
+  );
+  emitDiagnosticsChange();
+}
+
 export function getSosDiagnosticsSnapshot(): SosDiagnosticsSnapshot {
   return {
     ...state,
+    allowSelfNotify: getAllowSelfSosNotify(),
     logs: [...state.logs],
   };
 }

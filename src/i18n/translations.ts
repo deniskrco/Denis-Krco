@@ -520,6 +520,11 @@ export interface TranslationDictionary {
     diagnosticsLogsTitle: string;
     diagnosticsNoLogs: string;
     diagnosticsClearBtn: string;
+    diagnosticsSelfNotifyLabel: string;
+    diagnosticsSelfNotifyHint: string;
+    diagnosticsAuditBtn: string;
+    diagnosticsAuditRunning: string;
+    diagnosticsAuditNoPushBackend: string;
   };
   taxi: {
     triggerBtn: string;
@@ -1221,6 +1226,13 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
       diagnosticsLogsTitle: 'Poslednji SOS događaji',
       diagnosticsNoLogs: 'Još nema zabeleženih događaja u ovoj sesiji.',
       diagnosticsClearBtn: 'Obriši log',
+      diagnosticsSelfNotifyLabel: 'Dozvoli samo-notifikacije (test na 1 uređaju)',
+      diagnosticsSelfNotifyHint:
+        'Privremeno za testiranje: ne preskače obaveštenje za SOS poslat sa ovog uređaja.',
+      diagnosticsAuditBtn: 'Dry-run test: SA123BA',
+      diagnosticsAuditRunning: 'Provera SA123BA...',
+      diagnosticsAuditNoPushBackend:
+        'Web Push je povezan (sw.js + send-sos-push): podesite VITE_VAPID_PUBLIC_KEY na frontendu i VAPID/service-role tajne na Supabase Edge funkciji.',
     },
     taxi: {
       triggerBtn: 'Taksi',
@@ -1925,6 +1937,13 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
       diagnosticsLogsTitle: 'Recent SOS events',
       diagnosticsNoLogs: 'No events logged yet in this session.',
       diagnosticsClearBtn: 'Clear log',
+      diagnosticsSelfNotifyLabel: 'Allow self-notifications (single-device test)',
+      diagnosticsSelfNotifyHint:
+        'Temporary test flag: stops skipping SOS alerts created on this device.',
+      diagnosticsAuditBtn: 'Dry-run audit: SA123BA',
+      diagnosticsAuditRunning: 'Auditing SA123BA...',
+      diagnosticsAuditNoPushBackend:
+        'Web Push is wired (sw.js + send-sos-push): configure VITE_VAPID_PUBLIC_KEY on the frontend and VAPID/service-role secrets in the Supabase Edge Function.',
     },
     taxi: {
       triggerBtn: 'Taxi',

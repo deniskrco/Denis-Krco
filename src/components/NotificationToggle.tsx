@@ -27,10 +27,18 @@ import {
   showBrowserNotificationDetailed,
   type BrowserNotificationPermission,
 } from '../utils/browserNotifications';
+import { syncPushSubscriptionsForSavedPlates } from '../utils/webPush';
+import {
+  DEFAULT_AUDIT_PLATE,
+  runSosPlateDryRunAudit,
+  type SosAuditReport,
+} from '../utils/sosAudit';
 import {
   addSosDiagnosticLog,
+  ALLOW_SELF_NOTIFY_STORAGE_KEY,
   clearSosDiagnosticLogs,
   getSosDiagnosticsSnapshot,
+  setAllowSelfSosNotify,
   SOS_DIAGNOSTICS_EVENT,
   type SosDiagnosticsSnapshot,
 } from '../utils/sosDiagnostics';
@@ -63,6 +71,8 @@ export const NotificationToggle: React.FC<NotificationToggleProps> = ({
   const [diagnostics, setDiagnostics] = useState<SosDiagnosticsSnapshot>(() =>
     getSosDiagnosticsSnapshot()
   );
+  const [isAuditing, setIsAuditing] = useState(false);
+  const [auditReport, setAuditReport] = useState<SosAuditReport | null>(null);
 
   const popoverRef = useRef<HTMLDivElement | null>(null);
   const needsIOSHomeScreen = isIOS && !isInstalled;
@@ -80,6 +90,9 @@ export const NotificationToggle: React.FC<NotificationToggleProps> = ({
     const handleStorage = (e: StorageEvent) => {
       if (e.key === NOTIFICATIONS_ENABLED_STORAGE_KEY || e.key === null) {
         syncState();
+      }
+      if (e.key === ALLOW_SELF_NOTIFY_STORAGE_KEY || e.key === null) {
+        syncDiagnostics();
       }
     };
 
@@ -127,6 +140,7 @@ export const NotificationToggle: React.FC<NotificationToggleProps> = ({
       if (nextPerm === 'granted') {
         setNotificationsEnabledPreference(true);
         setEnabledPref(true);
+        void syncPushSubscriptionsForSavedPlates();
       } else {
         setNotificationsEnabledPreference(false);
         setEnabledPref(false);
@@ -177,6 +191,21 @@ export const NotificationToggle: React.FC<NotificationToggleProps> = ({
       }
     } finally {
       setIsSendingTest(false);
+    }
+  };
+
+  const handleToggleSelfNotify = (checked: boolean) => {
+    setAllowSelfSosNotify(checked);
+    setDiagnostics(getSosDiagnosticsSnapshot());
+  };
+
+  const handleRunSa123baAudit = async () => {
+    setIsAuditing(true);
+    try {
+      const report = await runSosPlateDryRunAudit(DEFAULT_AUDIT_PLATE);
+      setAuditReport(report);
+    } finally {
+      setIsAuditing(false);
     }
   };
 
@@ -325,6 +354,82 @@ export const NotificationToggle: React.FC<NotificationToggleProps> = ({
               <span className="font-mono font-bold text-slate-900 text-right">
                 {diagnostics.savedPlatesCount}
               </span>
+            </div>
+
+            <div className="border-t border-slate-200/80 pt-1.5 space-y-1.5">
+              <label className="flex items-start gap-2 rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-[10px] font-semibold text-slate-800 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={diagnostics.allowSelfNotify}
+                  onChange={(e) => handleToggleSelfNotify(e.target.checked)}
+                  className="mt-0.5 h-3.5 w-3.5 shrink-0 rounded border-slate-300 text-amber-600 focus:ring-amber-500 cursor-pointer"
+                />
+                <span className="leading-snug">
+                  <span className="block">{t.notifications.diagnosticsSelfNotifyLabel}</span>
+                  <span className="block font-normal text-slate-500">
+                    {t.notifications.diagnosticsSelfNotifyHint}
+                  </span>
+                </span>
+              </label>
+
+              <button
+                type="button"
+                disabled={isAuditing}
+                onClick={() => void handleRunSa123baAudit()}
+                className="flex w-full min-h-[30px] items-center justify-center gap-1.5 rounded-lg border border-amber-300 bg-amber-50 px-2.5 py-1 text-[10px] font-extrabold text-amber-950 transition-colors hover:bg-amber-100 disabled:opacity-60 cursor-pointer"
+              >
+                <Activity className="h-3 w-3 shrink-0" aria-hidden="true" />
+                {isAuditing ? t.notifications.diagnosticsAuditRunning : t.notifications.diagnosticsAuditBtn}
+              </button>
+
+              <p className="text-[10px] leading-snug text-amber-900">
+                {t.notifications.diagnosticsAuditNoPushBackend}
+              </p>
+
+              {auditReport && (
+                <div className="rounded-lg border border-slate-200 bg-white p-2 font-mono text-[10px] leading-snug text-slate-800 break-words space-y-1">
+                  <div>
+                    <span className="font-bold">Plate:</span> {auditReport.canonicalNormalized}{' '}
+                    <span className="text-slate-500">
+                      (#{auditReport.canonicalHash ? auditReport.canonicalHash.slice(0, 8) : 'ERR'})
+                    </span>
+                  </div>
+                  <div>
+                    <span className="font-bold">Variants parity:</span>{' '}
+                    <span className={auditReport.variantsAllMatch ? 'text-emerald-700 font-bold' : 'text-rose-700 font-bold'}>
+                      {auditReport.variantsAllMatch ? 'OK (6/6)' : 'MISMATCH'}
+                    </span>
+                  </div>
+                  <div>
+                    <span className="font-bold">In localStorage:</span>{' '}
+                    {auditReport.isTargetSavedInLocalStorage ? 'yes' : 'no'} ·{' '}
+                    <span className="font-bold">hashCached:</span>{' '}
+                    {auditReport.isTargetHashCached ? 'yes' : 'no'} ·{' '}
+                    <span className="font-bold">selfNotify:</span>{' '}
+                    {auditReport.allowSelfNotify ? 'ON' : 'OFF'}
+                  </div>
+                  <div>
+                    <span className="font-bold">SW:</span>{' '}
+                    {auditReport.swActive ? 'active' : auditReport.swRegistered ? 'registered' : 'none'}{' '}
+                    · <span className="font-bold">PushSub:</span>{' '}
+                    {auditReport.pushSubscriptionHost ?? 'none'}
+                  </div>
+                  <div>
+                    <span className="font-bold">DB ({auditReport.supabaseHost}):</span>{' '}
+                    {auditReport.supabaseReadStatus}
+                  </div>
+                  <div>
+                    <span className="font-bold">
+                      Push ({auditReport.backendPushProbe.endpointHost}
+                      {auditReport.backendPushProbe.endpointPath}):
+                    </span>{' '}
+                    status={auditReport.backendPushProbe.status ?? 'ERR'}
+                    {auditReport.backendPushProbe.is410Gone ? ' [410 GONE]' : ''}
+                    {auditReport.backendPushProbe.hasVapidHint ? ' [VAPID/AUTH]' : ''} —{' '}
+                    {auditReport.backendPushProbe.responseSummary}
+                  </div>
+                </div>
+              )}
             </div>
 
             <div className="border-t border-slate-200/80 pt-1.5">

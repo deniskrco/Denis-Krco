@@ -1,6 +1,8 @@
-import { isSupabaseConfigured, supabase } from '../lib/supabase';
+import { isSupabaseConfigured, supabase, supabaseHost } from '../lib/supabase';
 import type { SosAlert, SosAlertStatus } from '../types/parking';
 import { extractErrorMessage } from './networkError';
+import { addSosDiagnosticLog } from './sosDiagnostics';
+import { triggerSosPushEdgeFunction } from './webPush';
 
 export const SENT_SOS_STORAGE_KEY = 'parkingsabac_sent_sos';
 const LOCAL_SOS_ALERTS_KEY = 'parkingsabac_local_sos_alerts_v1';
@@ -257,7 +259,7 @@ export async function createSosAlert(params: {
   const client = supabase;
   if (isSupabaseConfigured && client) {
     try {
-      const { data, error } = await client
+      const { data, error, status, statusText } = await client
         .from('sos_alerts')
         .insert({
           plate_hash,
@@ -271,11 +273,28 @@ export async function createSosAlert(params: {
         .select('id, plate_hash, message_text, location_hint, status, created_at, expires_at')
         .single();
 
+      const shortHash = plate_hash.slice(0, 8);
       if (!error && data) {
         const mapped = mapSosRow(data as SupabaseSosPublicRow);
         saveSentSosRecord(mapped);
+        addSosDiagnosticLog(
+          'info',
+          `[send] #${shortHash} host=${supabaseHost || 'unknown'} HTTP ${status ?? 201} ${statusText || 'OK'} id=${mapped.id}`
+        );
         void broadcastRemoteSosEvent('sos_created', mapped);
+        void triggerSosPushEdgeFunction({
+          plate_hash,
+          alert_id: mapped.id,
+          message: message_text,
+        });
         return mapped;
+      }
+
+      if (error) {
+        addSosDiagnosticLog(
+          'warn',
+          `[send] #${shortHash} host=${supabaseHost || 'unknown'} HTTP ${status ?? '?'} code=${error.code || 'none'} msg=${error.message}${error.details ? ` details=${error.details}` : ''}`
+        );
       }
 
       if (error && !isMissingSosTableError(error)) {

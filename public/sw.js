@@ -82,6 +82,60 @@ self.addEventListener('fetch', (event) => {
   );
 });
 
+self.addEventListener('push', (event) => {
+  let payload = {};
+  if (event.data) {
+    try {
+      payload = event.data.json() || {};
+    } catch {
+      try {
+        payload = { body: event.data.text() };
+      } catch {
+        payload = {};
+      }
+    }
+  }
+
+  const title =
+    typeof payload.title === 'string' && payload.title.trim()
+      ? payload.title.trim()
+      : 'SOS upozorenje — Parkingsabac';
+  const rawBody =
+    typeof payload.body === 'string' && payload.body.trim()
+      ? payload.body.trim()
+      : typeof payload.message === 'string' && payload.message.trim()
+        ? payload.message.trim()
+        : 'Neko vas je kontaktirao u vezi sa parkiranim vozilom.';
+  const plate =
+    typeof payload.plate === 'string' && payload.plate.trim() ? payload.plate.trim() : null;
+  const body =
+    plate && !rawBody.toUpperCase().includes(plate.toUpperCase())
+      ? `[${plate}] ${rawBody}`
+      : rawBody;
+  const targetUrl =
+    typeof payload.url === 'string' && payload.url.trim() ? payload.url.trim() : '/';
+  const tag =
+    typeof payload.alert_id === 'string' && payload.alert_id.trim()
+      ? `sos-push-${payload.alert_id.trim()}`
+      : plate
+        ? `sos-push-${plate}`
+        : 'sos-push';
+
+  event.waitUntil(
+    self.registration.showNotification(title, {
+      body,
+      icon: '/icons/icon-192.png',
+      badge: '/icons/icon-192.png',
+      tag,
+      requireInteraction: true,
+      data: {
+        url: targetUrl,
+        plate,
+      },
+    })
+  );
+});
+
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
   const targetUrl = (event.notification.data && event.notification.data.url) || '/';
@@ -92,6 +146,12 @@ self.addEventListener('notificationclick', (event) => {
       .then((windowClients) => {
         for (const client of windowClients) {
           if ('focus' in client) {
+            if ('navigate' in client && typeof client.navigate === 'function' && targetUrl) {
+              return client
+                .navigate(targetUrl)
+                .catch(() => undefined)
+                .then(() => client.focus());
+            }
             return client.focus();
           }
         }
