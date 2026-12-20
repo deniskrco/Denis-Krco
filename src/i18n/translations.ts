@@ -532,6 +532,22 @@ export interface TranslationDictionary {
     diagnosticsSendLivePushBtn: string;
     diagnosticsSendingLivePush: string;
     diagnosticsRawJsonTitle: string;
+    diagnosticsTelemetryTitle: string;
+    diagnosticsTelemetryCount: string;
+    diagnosticsTelemetryLastAt: string;
+    diagnosticsTelemetryNever: string;
+    diagnosticsTelemetryPayload: string;
+    diagnosticsTelemetryEmpty: string;
+    diagnosticsTelemetryPlateHash: string;
+    diagnosticsTelemetryRefreshBtn: string;
+    diagnosticsTelemetryClearBtn: string;
+    diagnosticsLocalSwTestBtn: string;
+    diagnosticsLocalSwTestSending: string;
+    diagnosticsLocalSwTestOk: string;
+    diagnosticsLocalSwTestFallback: (err: string) => string;
+    diagnosticsLocalSwTestErr: (err: string) => string;
+    diagnosticsLocalSwTestTitle: string;
+    diagnosticsLocalSwTestBody: string;
   };
   taxi: {
     triggerBtn: string;
@@ -1247,6 +1263,23 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
       diagnosticsSendLivePushBtn: 'Pošalji stvarni test push: SA123BA',
       diagnosticsSendingLivePush: 'Slanje push SA123BA...',
       diagnosticsRawJsonTitle: 'Raw JSON odgovor (send-sos-push)',
+      diagnosticsTelemetryTitle: 'SW Push telemetrija (IndexedDB)',
+      diagnosticsTelemetryCount: 'SW Push Received Count',
+      diagnosticsTelemetryLastAt: 'Last Push Timestamp',
+      diagnosticsTelemetryNever: 'Nikada',
+      diagnosticsTelemetryPayload: 'Last Payload Preview',
+      diagnosticsTelemetryEmpty: 'Nema zabeleženog payload-a.',
+      diagnosticsTelemetryPlateHash: 'Plate hash:',
+      diagnosticsTelemetryRefreshBtn: 'Osveži',
+      diagnosticsTelemetryClearBtn: 'Obriši',
+      diagnosticsLocalSwTestBtn: 'Send local SW test',
+      diagnosticsLocalSwTestSending: 'Slanje SW testa...',
+      diagnosticsLocalSwTestOk: 'Lokalna SW notifikacija poslata (registration.showNotification).',
+      diagnosticsLocalSwTestFallback: (err) =>
+        `Lokalna SW notifikacija poslata preko fallback-a (${err}).`,
+      diagnosticsLocalSwTestErr: (err) => `Lokalni SW test nije uspeo: ${err}`,
+      diagnosticsLocalSwTestTitle: 'Parkingsabac · Lokalni SW test',
+      diagnosticsLocalSwTestBody: 'Aktivni Service Worker može da prikaže notifikaciju na ovom uređaju.',
     },
     taxi: {
       triggerBtn: 'Taksi',
@@ -1965,6 +1998,23 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
       diagnosticsSendLivePushBtn: 'Send real test push: SA123BA',
       diagnosticsSendingLivePush: 'Sending push SA123BA...',
       diagnosticsRawJsonTitle: 'Raw JSON response (send-sos-push)',
+      diagnosticsTelemetryTitle: 'SW Push telemetry (IndexedDB)',
+      diagnosticsTelemetryCount: 'SW Push Received Count',
+      diagnosticsTelemetryLastAt: 'Last Push Timestamp',
+      diagnosticsTelemetryNever: 'Never',
+      diagnosticsTelemetryPayload: 'Last Payload Preview',
+      diagnosticsTelemetryEmpty: 'No payload recorded yet.',
+      diagnosticsTelemetryPlateHash: 'Plate hash:',
+      diagnosticsTelemetryRefreshBtn: 'Refresh',
+      diagnosticsTelemetryClearBtn: 'Clear',
+      diagnosticsLocalSwTestBtn: 'Send local SW test',
+      diagnosticsLocalSwTestSending: 'Sending SW test...',
+      diagnosticsLocalSwTestOk: 'Local SW notification sent (registration.showNotification).',
+      diagnosticsLocalSwTestFallback: (err) =>
+        `Local SW notification sent via fallback (${err}).`,
+      diagnosticsLocalSwTestErr: (err) => `Local SW test failed: ${err}`,
+      diagnosticsLocalSwTestTitle: 'Parkingsabac · Local SW test',
+      diagnosticsLocalSwTestBody: 'Active Service Worker can display notifications on this device.',
     },
     taxi: {
       triggerBtn: 'Taxi',

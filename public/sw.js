@@ -82,24 +82,117 @@ self.addEventListener('fetch', (event) => {
   );
 });
 
+const SW_TELEMETRY_DB_NAME = 'parkingsabac_sw_telemetry';
+const SW_TELEMETRY_DB_VERSION = 1;
+const SW_TELEMETRY_STORE_NAME = 'push_stats';
+const SW_TELEMETRY_RECORD_KEY = 'latest';
+
+function openTelemetryDb() {
+  return new Promise((resolve, reject) => {
+    if (typeof indexedDB === 'undefined') {
+      reject(new Error('IndexedDB unavailable'));
+      return;
+    }
+    const request = indexedDB.open(SW_TELEMETRY_DB_NAME, SW_TELEMETRY_DB_VERSION);
+    request.onupgradeneeded = () => {
+      const db = request.result;
+      if (!db.objectStoreNames.contains(SW_TELEMETRY_STORE_NAME)) {
+        db.createObjectStore(SW_TELEMETRY_STORE_NAME);
+      }
+    };
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error || new Error('Failed to open IndexedDB'));
+  });
+}
+
+function recordPushTelemetry({ payloadPreview, plateHash }) {
+  return openTelemetryDb()
+    .then(
+      (db) =>
+        new Promise((resolve) => {
+          const finish = () => {
+            try {
+              db.close();
+            } catch {
+              // Ignore close issues
+            }
+            resolve();
+          };
+          try {
+            const tx = db.transaction(SW_TELEMETRY_STORE_NAME, 'readwrite');
+            const store = tx.objectStore(SW_TELEMETRY_STORE_NAME);
+            const getReq = store.get(SW_TELEMETRY_RECORD_KEY);
+
+            getReq.onsuccess = () => {
+              const prev =
+                getReq.result && typeof getReq.result === 'object' ? getReq.result : {};
+              const prevCount =
+                typeof prev.pushCount === 'number' && Number.isFinite(prev.pushCount)
+                  ? prev.pushCount
+                  : 0;
+              store.put(
+                {
+                  lastPushAt: Date.now(),
+                  pushCount: prevCount + 1,
+                  payloadPreview:
+                    typeof payloadPreview === 'string' ? payloadPreview.slice(0, 240) : null,
+                  plateHash: typeof plateHash === 'string' ? plateHash.slice(0, 64) : null,
+                },
+                SW_TELEMETRY_RECORD_KEY
+              );
+            };
+            getReq.onerror = () => {
+              store.put(
+                {
+                  lastPushAt: Date.now(),
+                  pushCount: 1,
+                  payloadPreview:
+                    typeof payloadPreview === 'string' ? payloadPreview.slice(0, 240) : null,
+                  plateHash: typeof plateHash === 'string' ? plateHash.slice(0, 64) : null,
+                },
+                SW_TELEMETRY_RECORD_KEY
+              );
+            };
+
+            tx.oncomplete = finish;
+            tx.onerror = finish;
+            tx.onabort = finish;
+          } catch {
+            finish();
+          }
+        })
+    )
+    .catch(() => undefined);
+}
+
 self.addEventListener('push', (event) => {
   let payload = {};
   let rawFormat = 'empty';
+  let payloadPreview = '(empty payload)';
   if (event.data) {
     try {
       const parsed = event.data.json();
       payload = parsed && typeof parsed === 'object' ? parsed : { body: String(parsed) };
       rawFormat = 'json';
+      payloadPreview = JSON.stringify(parsed).slice(0, 240);
     } catch {
       try {
-        payload = { body: event.data.text() };
+        const rawText = event.data.text();
+        payload = { body: rawText };
         rawFormat = 'text';
+        payloadPreview = rawText.trim().slice(0, 240) || '(empty text)';
       } catch {
         payload = {};
         rawFormat = 'unreadable';
+        payloadPreview = '(unreadable payload)';
       }
     }
   }
+
+  const plateHash =
+    typeof payload.plate_hash === 'string' && payload.plate_hash.trim()
+      ? payload.plate_hash.trim().slice(0, 64)
+      : null;
 
   const title =
     typeof payload.title === 'string' && payload.title.trim()
@@ -140,55 +233,69 @@ self.addEventListener('push', (event) => {
       })
       .catch(() => undefined);
 
-  const showPromise = self.registration
-    .showNotification(title, {
-      body,
-      icon: '/icons/icon-192.png',
-      badge: '/icons/icon-192.png',
-      tag,
-      requireInteraction: true,
-      data: {
-        url: targetUrl,
-        plate,
-      },
-    })
-    .then(() =>
-      notifyClients({
-        timestamp: Date.now(),
-        rawFormat,
-        title,
-        plate,
-        shown: true,
-        error: null,
-      })
-    )
-    .catch((primaryErr) =>
-      // Minimal fallback in case Samsung/Android browser rejects an optional field
-      self.registration
-        .showNotification(title, { body })
-        .then(() =>
-          notifyClients({
-            timestamp: Date.now(),
-            rawFormat,
-            title,
-            plate,
-            shown: true,
-            error: `fallback used: ${primaryErr instanceof Error ? primaryErr.message : String(primaryErr)}`,
-          })
-        )
-        .catch((fallbackErr) =>
-          notifyClients({
-            timestamp: Date.now(),
-            rawFormat,
-            title,
-            plate,
-            shown: false,
-            error: fallbackErr instanceof Error ? fallbackErr.message : String(fallbackErr),
-          })
-        )
-    );
+  // Record delivery telemetry in IndexedDB BEFORE showNotification so we can
+  // confirm push arrival even if the app is closed or notification display is blocked.
+  const telemetryPromise = recordPushTelemetry({
+    payloadPreview,
+    plateHash,
+  });
 
-  event.waitUntil(showPromise);
+  const telemetryGate = Promise.race([
+    telemetryPromise,
+    new Promise((resolve) => setTimeout(resolve, 500)),
+  ]);
+
+  const showPromise = telemetryGate.then(() =>
+    self.registration
+      .showNotification(title, {
+        body,
+        icon: '/icons/icon-192.png',
+        badge: '/icons/icon-192.png',
+        tag,
+        requireInteraction: true,
+        data: {
+          url: targetUrl,
+          plate,
+        },
+      })
+      .then(() =>
+        notifyClients({
+          timestamp: Date.now(),
+          rawFormat,
+          title,
+          plate,
+          shown: true,
+          error: null,
+        })
+      )
+      .catch((primaryErr) =>
+        // Minimal fallback in case Samsung/Android browser rejects an optional field
+        self.registration
+          .showNotification(title, { body })
+          .then(() =>
+            notifyClients({
+              timestamp: Date.now(),
+              rawFormat,
+              title,
+              plate,
+              shown: true,
+              error: `fallback used: ${primaryErr instanceof Error ? primaryErr.message : String(primaryErr)}`,
+            })
+          )
+          .catch((fallbackErr) =>
+            notifyClients({
+              timestamp: Date.now(),
+              rawFormat,
+              title,
+              plate,
+              shown: false,
+              error: fallbackErr instanceof Error ? fallbackErr.message : String(fallbackErr),
+            })
+          )
+      )
+  );
+
+  event.waitUntil(Promise.all([telemetryPromise, showPromise]));
 });
 
 self.addEventListener('notificationclick', (event) => {

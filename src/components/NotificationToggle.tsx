@@ -7,6 +7,7 @@ import {
   CheckCircle2,
   ChevronDown,
   ChevronUp,
+  RefreshCw,
   Send,
   Smartphone,
   Trash2,
@@ -46,6 +47,12 @@ import {
   SOS_DIAGNOSTICS_EVENT,
   type SosDiagnosticsSnapshot,
 } from '../utils/sosDiagnostics';
+import {
+  clearSwPushTelemetry,
+  readSwPushTelemetry,
+  sendLocalSwTestNotification,
+  type SwPushTelemetry,
+} from '../utils/swPushTelemetry';
 
 interface NotificationToggleProps {
   variant?: 'header' | 'panel';
@@ -79,6 +86,18 @@ export const NotificationToggle: React.FC<NotificationToggleProps> = ({
   const [auditReport, setAuditReport] = useState<SosAuditReport | null>(null);
   const [isForceSubscribing, setIsForceSubscribing] = useState(false);
   const [forceSubResult, setForceSubResult] = useState<ForceSubscribeResult | null>(null);
+  const [swTelemetry, setSwTelemetry] = useState<SwPushTelemetry>({
+    lastPushAt: null,
+    pushCount: 0,
+    payloadPreview: null,
+    plateHash: null,
+  });
+  const [isRefreshingTelemetry, setIsRefreshingTelemetry] = useState(false);
+  const [isClearingTelemetry, setIsClearingTelemetry] = useState(false);
+  const [isSendingLocalSwTest, setIsSendingLocalSwTest] = useState(false);
+  const [localSwTestResult, setLocalSwTestResult] = useState<{ ok: boolean; text: string } | null>(
+    null
+  );
 
   const popoverRef = useRef<HTMLDivElement | null>(null);
   const needsIOSHomeScreen = isIOS && !isInstalled;
@@ -111,6 +130,21 @@ export const NotificationToggle: React.FC<NotificationToggleProps> = ({
       window.removeEventListener('storage', handleStorage);
     };
   }, []);
+
+  const refreshSwTelemetry = async () => {
+    setIsRefreshingTelemetry(true);
+    try {
+      const next = await readSwPushTelemetry();
+      setSwTelemetry(next);
+    } finally {
+      setIsRefreshingTelemetry(false);
+    }
+  };
+
+  useEffect(() => {
+    if (!isDiagnosticsOpen) return;
+    void refreshSwTelemetry();
+  }, [isDiagnosticsOpen, diagnostics.swPushReceivedCount]);
 
   useEffect(() => {
     if (variant !== 'header' || !isOpen) return;
@@ -225,6 +259,57 @@ export const NotificationToggle: React.FC<NotificationToggleProps> = ({
       setDiagnostics(getSosDiagnosticsSnapshot());
     } finally {
       setIsForceSubscribing(false);
+    }
+  };
+
+  const handleClearSwTelemetry = async () => {
+    setIsClearingTelemetry(true);
+    try {
+      await clearSwPushTelemetry();
+      setSwTelemetry({
+        lastPushAt: null,
+        pushCount: 0,
+        payloadPreview: null,
+        plateHash: null,
+      });
+      addSosDiagnosticLog('info', '[sw-telemetry] cleared IndexedDB push telemetry');
+    } catch (err) {
+      addSosDiagnosticLog(
+        'warn',
+        `[sw-telemetry] failed to clear IndexedDB: ${err instanceof Error ? err.message : String(err)}`
+      );
+    } finally {
+      setIsClearingTelemetry(false);
+    }
+  };
+
+  const handleSendLocalSwTest = async () => {
+    setIsSendingLocalSwTest(true);
+    setLocalSwTestResult(null);
+    try {
+      const res = await sendLocalSwTestNotification({
+        title: t.notifications.diagnosticsLocalSwTestTitle,
+        body: t.notifications.diagnosticsLocalSwTestBody,
+      });
+      if (res.ok) {
+        const text = res.usedFallback
+          ? t.notifications.diagnosticsLocalSwTestFallback(res.error ?? 'unknown')
+          : t.notifications.diagnosticsLocalSwTestOk;
+        setLocalSwTestResult({ ok: true, text });
+        addSosDiagnosticLog(
+          res.usedFallback ? 'warn' : 'info',
+          `[local-sw-test] OK${res.usedFallback ? ` (fallback: ${res.error})` : ''}`
+        );
+      } else {
+        const errText = res.error ?? 'unknown error';
+        setLocalSwTestResult({
+          ok: false,
+          text: t.notifications.diagnosticsLocalSwTestErr(errText),
+        });
+        addSosDiagnosticLog('warn', `[local-sw-test] FAILED: ${errText}`);
+      }
+    } finally {
+      setIsSendingLocalSwTest(false);
     }
   };
 
@@ -386,6 +471,73 @@ export const NotificationToggle: React.FC<NotificationToggleProps> = ({
               </span>
             </div>
 
+            {/* Persistent IndexedDB SW Push Delivery Telemetry */}
+            <div className="border-t border-slate-200/80 pt-1.5 space-y-1.5">
+              <div className="flex items-center justify-between gap-2">
+                <p className="font-bold text-slate-600">
+                  {t.notifications.diagnosticsTelemetryTitle}
+                </p>
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    disabled={isRefreshingTelemetry}
+                    onClick={() => void refreshSwTelemetry()}
+                    className="inline-flex items-center gap-0.5 rounded border border-slate-200 bg-white px-1.5 py-0.5 text-[9px] font-bold text-slate-700 hover:bg-slate-100 disabled:opacity-60 cursor-pointer"
+                  >
+                    <RefreshCw
+                      className={`h-2.5 w-2.5 ${isRefreshingTelemetry ? 'animate-spin' : ''}`}
+                      aria-hidden="true"
+                    />
+                    {t.notifications.diagnosticsTelemetryRefreshBtn}
+                  </button>
+                  <button
+                    type="button"
+                    disabled={isClearingTelemetry}
+                    onClick={() => void handleClearSwTelemetry()}
+                    className="inline-flex items-center gap-0.5 rounded border border-slate-200 bg-white px-1.5 py-0.5 text-[9px] font-bold text-slate-600 hover:border-rose-200 hover:bg-rose-50 hover:text-rose-700 disabled:opacity-60 cursor-pointer"
+                  >
+                    <Trash2 className="h-2.5 w-2.5" aria-hidden="true" />
+                    {t.notifications.diagnosticsTelemetryClearBtn}
+                  </button>
+                </div>
+              </div>
+
+              <div className="rounded-lg border border-slate-200 bg-white p-2 space-y-1">
+                <div className="grid grid-cols-2 gap-x-2 gap-y-1">
+                  <span className="text-slate-500">
+                    {t.notifications.diagnosticsTelemetryCount}
+                  </span>
+                  <span className="font-mono font-bold text-slate-900 text-right">
+                    {swTelemetry.pushCount}
+                  </span>
+                  <span className="text-slate-500">
+                    {t.notifications.diagnosticsTelemetryLastAt}
+                  </span>
+                  <span className="font-mono font-semibold text-slate-800 text-right">
+                    {swTelemetry.lastPushAt
+                      ? new Date(swTelemetry.lastPushAt).toLocaleString()
+                      : t.notifications.diagnosticsTelemetryNever}
+                  </span>
+                </div>
+                {swTelemetry.plateHash && (
+                  <p className="font-mono text-[9px] text-slate-600 break-all">
+                    <span className="font-bold">
+                      {t.notifications.diagnosticsTelemetryPlateHash}
+                    </span>{' '}
+                    {swTelemetry.plateHash}
+                  </p>
+                )}
+                <div>
+                  <span className="block text-slate-500 font-semibold">
+                    {t.notifications.diagnosticsTelemetryPayload}
+                  </span>
+                  <pre className="mt-0.5 max-h-20 overflow-auto rounded border border-slate-200 bg-slate-50 p-1 font-mono text-[9px] leading-tight text-slate-800 whitespace-pre-wrap break-all">
+                    {swTelemetry.payloadPreview ?? t.notifications.diagnosticsTelemetryEmpty}
+                  </pre>
+                </div>
+              </div>
+            </div>
+
             {/* Live Web Push Step Pipeline Status */}
             <div className="border-t border-slate-200/80 pt-1.5 space-y-1">
               <p className="font-bold text-slate-600">{t.notifications.diagnosticsPipelineTitle}</p>
@@ -538,6 +690,30 @@ export const NotificationToggle: React.FC<NotificationToggleProps> = ({
                   ? t.notifications.diagnosticsSendingLivePush
                   : t.notifications.diagnosticsSendLivePushBtn}
               </button>
+
+              <button
+                type="button"
+                disabled={isSendingLocalSwTest}
+                onClick={() => void handleSendLocalSwTest()}
+                className="flex w-full min-h-[30px] items-center justify-center gap-1.5 rounded-lg border border-indigo-300 bg-indigo-50 px-2.5 py-1 text-[10px] font-extrabold text-indigo-950 transition-colors hover:bg-indigo-100 disabled:opacity-60 cursor-pointer"
+              >
+                <BellRing className="h-3 w-3 shrink-0" aria-hidden="true" />
+                {isSendingLocalSwTest
+                  ? t.notifications.diagnosticsLocalSwTestSending
+                  : t.notifications.diagnosticsLocalSwTestBtn}
+              </button>
+
+              {localSwTestResult && (
+                <p
+                  className={`rounded-lg border px-2 py-1 font-mono text-[10px] leading-snug break-words ${
+                    localSwTestResult.ok
+                      ? 'border-emerald-200 bg-emerald-50 text-emerald-950'
+                      : 'border-rose-200 bg-rose-50 text-rose-950'
+                  }`}
+                >
+                  {localSwTestResult.text}
+                </p>
+              )}
 
               <p className="text-[10px] leading-snug text-amber-900">
                 {t.notifications.diagnosticsAuditNoPushBackend}
