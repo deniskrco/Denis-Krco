@@ -220,6 +220,13 @@ export async function ensurePushSubscription(options?: {
   }
 }
 
+function markNotificationsEnabledIfGranted(): void {
+  if (getNotificationPermission() === 'granted' && !getNotificationsEnabledPreference()) {
+    setNotificationsEnabledPreference(true);
+    addSosDiagnosticLog('info', '[push] Set parkingsabac_notifications_enabled="1"');
+  }
+}
+
 async function upsertPushSubscriptionRow(params: {
   plate_hash: string;
   endpoint: string;
@@ -252,6 +259,7 @@ async function upsertPushSubscriptionRow(params: {
       .upsert(row, { onConflict: 'endpoint' });
 
     if (!error) {
+      markNotificationsEnabledIfGranted();
       updatePushPipelineStatus({
         db: 'DB_UPSERT_OK',
         endpointHost: params.endpointHost,
@@ -284,6 +292,7 @@ async function upsertPushSubscriptionRow(params: {
           .eq('endpoint', params.endpoint)
           .eq('plate_hash', params.plate_hash);
         if (!updErr) {
+          markNotificationsEnabledIfGranted();
           updatePushPipelineStatus({
             db: 'DB_UPSERT_OK',
             endpointHost: params.endpointHost,
@@ -300,6 +309,7 @@ async function upsertPushSubscriptionRow(params: {
 
       const { error: insErr } = await client.from('push_subscriptions').insert(row);
       if (!insErr) {
+        markNotificationsEnabledIfGranted();
         updatePushPipelineStatus({
           db: 'DB_UPSERT_OK',
           endpointHost: params.endpointHost,
