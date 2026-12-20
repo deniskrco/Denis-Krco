@@ -579,6 +579,68 @@ export interface TranslationDictionary {
     };
     loadFailed: string;
   };
+  buses: {
+    triggerBtn: string;
+    triggerAria: string;
+    drawerTitle: string;
+    drawerSubtitle: string;
+    closeAria: string;
+    showLayerLabel: string;
+    hideLayerLabel: string;
+    legendLabel: string;
+    tabs: {
+      lines: string;
+      driver: string;
+    };
+    realtimeUnavailable: string;
+    activeBusesHeading: (count: number) => string;
+    channelConnected: string;
+    channelConnecting: string;
+    channelOffline: string;
+    emptyTitle: string;
+    emptyBody: string;
+    routesHeading: string;
+    clearRouteBtn: string;
+    filterAll: string;
+    stopsCount: (count: number) => string;
+    selectiveHint: string;
+    focusBtn: string;
+    directionOutbound: string;
+    directionReturn: string;
+    nextStopLabel: string;
+    nextStopShort: string;
+    stopNumber: (current: number, total: number) => string;
+    freshNow: string;
+    freshSecondsAgo: (sec: number) => string;
+    freshMinsAgo: (mins: number) => string;
+    driver: {
+      broadcastNote: string;
+      pinLabelOptional: string;
+      pinLabelRequired: string;
+      pinPlaceholder: string;
+      pinOptionalHint: string;
+      invalidPinError: string;
+      operatorLabel: string;
+      routeLabel: string;
+      assignedCodeLabel: string;
+      copyCodeAria: string;
+      copiedToast: (code: string) => string;
+      directionLabel: string;
+      startShiftBtn: string;
+      stopShiftBtn: string;
+      liveBadge: string;
+      wakeLockOn: string;
+      wakeLockOff: string;
+      lastSentLabel: string;
+      waitingGps: string;
+      startedToast: (code: string) => string;
+      stoppedToast: string;
+      geoDenied: string;
+      geoUnavailable: string;
+      geoTimeout: string;
+      geoUnknown: string;
+    };
+  };
 }
 
 export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
@@ -1274,6 +1336,71 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
       },
       loadFailed: 'Nije uspelo učitavanje aktivnih taksi vozila.',
     },
+    buses: {
+      triggerBtn: 'Gradske linije',
+      triggerAria: 'Otvori Gradske linije i panel za vozača autobusa',
+      drawerTitle: 'Gradske linije',
+      drawerSubtitle: 'Duga i Mačva Express uživo na mapi Šapca',
+      closeAria: 'Zatvori panel gradskih linija',
+      showLayerLabel: 'Prikaži buseve',
+      hideLayerLabel: 'Sakrij buseve',
+      legendLabel: 'Gradski autobus',
+      tabs: {
+        lines: 'Linije',
+        driver: 'Vozač autobusa',
+      },
+      realtimeUnavailable:
+        'Supabase Realtime nije podešen — uživo praćenje autobusa je privremeno nedostupno.',
+      activeBusesHeading: (count) => `Aktivni autobusi: ${count}`,
+      channelConnected: 'Uživo povezano',
+      channelConnecting: 'Povezivanje...',
+      channelOffline: 'Van mreže',
+      emptyTitle: 'Trenutno nema aktivnih autobusa',
+      emptyBody: 'Kada vozači pokrenu smenu u tabu „Vozač autobusa“, pojaviće se uživo na mapi.',
+      routesHeading: 'Linije Šabac (izaberite za prikaz trase)',
+      clearRouteBtn: 'Sakrij trasu',
+      filterAll: 'Sve',
+      stopsCount: (count) => `${count} stanica`,
+      selectiveHint:
+        'Radi brže mape, trasa i stanice se prikazuju samo za izabranu liniju ili dodirnut autobus.',
+      focusBtn: 'Mapa',
+      directionOutbound: 'Odlazak',
+      directionReturn: 'Povratak',
+      nextStopLabel: 'Najbliža naredna stanica',
+      nextStopShort: 'Sledeća',
+      stopNumber: (current, total) => `Stanica ${current}/${total}`,
+      freshNow: 'upravo sada',
+      freshSecondsAgo: (sec) => `pre ${sec}s`,
+      freshMinsAgo: (mins) => `pre ${mins} min`,
+      driver: {
+        broadcastNote:
+          'GPS pozicija se emituje direktno uživo na kanal bez upisa u bazu i automatski nestaje posle 3 min neaktivnosti.',
+        pinLabelOptional: 'PIN vozača (opciono)',
+        pinLabelRequired: 'PIN vozača (obavezno)',
+        pinPlaceholder: 'Unesite PIN',
+        pinOptionalHint: 'PIN nije podešen — smena se može pokrenuti direktno.',
+        invalidPinError: 'Pogrešan PIN za vozača autobusa.',
+        operatorLabel: 'Prevoznik',
+        routeLabel: 'Linija',
+        assignedCodeLabel: 'Dodeljena oznaka smene',
+        copyCodeAria: 'Kopiraj oznaku linije',
+        copiedToast: (code) => `Oznaka ${code} je kopirana.`,
+        directionLabel: 'Smer vožnje',
+        startShiftBtn: 'Kreni / Start Shift',
+        stopShiftBtn: 'Završi smenu',
+        liveBadge: 'UŽIVO',
+        wakeLockOn: 'Ekran ostaje uključen',
+        wakeLockOff: 'Wake Lock nedostupan',
+        lastSentLabel: 'Poslednje slanje:',
+        waitingGps: 'Čekam prvi GPS signal...',
+        startedToast: (code) => `Smena ${code} je pokrenuta uživo.`,
+        stoppedToast: 'Smena je završena.',
+        geoDenied: 'Dozvolite pristup GPS lokaciji da biste emitovali poziciju autobusa.',
+        geoUnavailable: 'GPS lokacija nije dostupna na ovom uređaju.',
+        geoTimeout: 'Isteklo vreme za GPS signal — proverite signal na otvorenom.',
+        geoUnknown: 'Greška pri očitavanju GPS lokacije.',
+      },
+    },
   },
   en: {
     meta: {
@@ -1968,6 +2095,71 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
         rpcErrorHostLabel: 'Supabase host',
       },
       loadFailed: 'Could not load active taxis.',
+    },
+    buses: {
+      triggerBtn: 'City Buses',
+      triggerAria: 'Open City Buses and bus driver broadcast panel',
+      drawerTitle: 'City Buses',
+      drawerSubtitle: 'Duga & Mačva Express live on the Šabac map',
+      closeAria: 'Close city buses panel',
+      showLayerLabel: 'Show buses',
+      hideLayerLabel: 'Hide buses',
+      legendLabel: 'City bus',
+      tabs: {
+        lines: 'Routes',
+        driver: 'Bus Driver',
+      },
+      realtimeUnavailable:
+        'Supabase Realtime is not configured — live bus tracking is temporarily unavailable.',
+      activeBusesHeading: (count) => `Active buses: ${count}`,
+      channelConnected: 'Live connected',
+      channelConnecting: 'Connecting...',
+      channelOffline: 'Offline',
+      emptyTitle: 'No active buses right now',
+      emptyBody: 'Once drivers start a shift in the Bus Driver tab, they will appear live here.',
+      routesHeading: 'Šabac routes (tap to preview path)',
+      clearRouteBtn: 'Hide route',
+      filterAll: 'All',
+      stopsCount: (count) => `${count} stops`,
+      selectiveHint:
+        'For fast map performance, the route line and stops render only for the selected route or tapped bus.',
+      focusBtn: 'Map',
+      directionOutbound: 'Outbound',
+      directionReturn: 'Return',
+      nextStopLabel: 'Nearest upcoming stop',
+      nextStopShort: 'Next',
+      stopNumber: (current, total) => `Stop ${current}/${total}`,
+      freshNow: 'just now',
+      freshSecondsAgo: (sec) => `${sec}s ago`,
+      freshMinsAgo: (mins) => `${mins} min ago`,
+      driver: {
+        broadcastNote:
+          'GPS coordinates broadcast directly over a live channel with zero database writes and auto-expire after 3 minutes of inactivity.',
+        pinLabelOptional: 'Driver PIN (optional)',
+        pinLabelRequired: 'Driver PIN (required)',
+        pinPlaceholder: 'Enter PIN',
+        pinOptionalHint: 'No PIN configured — shifts can start directly.',
+        invalidPinError: 'Incorrect bus driver PIN.',
+        operatorLabel: 'Operator',
+        routeLabel: 'Route',
+        assignedCodeLabel: 'Assigned shift code',
+        copyCodeAria: 'Copy line code',
+        copiedToast: (code) => `Copied line code ${code}.`,
+        directionLabel: 'Direction',
+        startShiftBtn: 'Start Shift',
+        stopShiftBtn: 'Stop Shift',
+        liveBadge: 'LIVE',
+        wakeLockOn: 'Screen wake lock on',
+        wakeLockOff: 'Wake lock unavailable',
+        lastSentLabel: 'Last sent:',
+        waitingGps: 'Waiting for first GPS fix...',
+        startedToast: (code) => `Shift ${code} is now live.`,
+        stoppedToast: 'Shift stopped.',
+        geoDenied: 'Allow GPS location access to broadcast the bus position.',
+        geoUnavailable: 'GPS location is unavailable on this device.',
+        geoTimeout: 'GPS signal timed out — check signal outdoors.',
+        geoUnknown: 'Unable to read GPS location.',
+      },
     },
   },
 };

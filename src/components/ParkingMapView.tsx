@@ -9,6 +9,7 @@ import {
 } from 'react-leaflet';
 import {
   Accessibility,
+  Bus,
   Car,
   CarTaxiFront,
   Crosshair,
@@ -32,6 +33,8 @@ import {
 } from 'lucide-react';
 import { getSpotExpiresAtIso } from '../hooks/useParkingSpots';
 import { useActiveTaxis } from '../hooks/useActiveTaxis';
+import { useLiveBuses } from '../hooks/useLiveBuses';
+import { getBusRouteById, type LiveBusPacket } from '../data/busRoutes';
 import { useLanguage } from '../i18n/LanguageContext';
 import { getFriendlyErrorMessage } from '../utils/networkError';
 import {
@@ -69,6 +72,8 @@ import { CreateSpotSheet } from './CreateSpotSheet';
 import { SosPlateModal } from './SosPlateModal';
 import { TaxiMarkerLayer } from './TaxiMarkerLayer';
 import { TaxiRadarDrawer } from './TaxiRadarDrawer';
+import { BusMarkerLayer } from './BusMarkerLayer';
+import { BusLinesDrawer } from './BusLinesDrawer';
 
 interface ParkingMapViewProps {
   spots: ParkingSpot[];
@@ -176,6 +181,26 @@ export const ParkingMapView: React.FC<ParkingMapViewProps> = ({
     refresh: refreshTaxis,
     applyLocalTaxiUpdate,
   } = useActiveTaxis(nowMs);
+
+  const [isBusDrawerOpen, setIsBusDrawerOpen] = useState(false);
+  const [showBusLayer, setShowBusLayer] = useState(true);
+  const [selectedBusRouteId, setSelectedBusRouteId] = useState<string | null>(null);
+  const [selectedBusId, setSelectedBusId] = useState<string | null>(null);
+
+  const {
+    buses,
+    busNowMs,
+    connectionStatus: busConnectionStatus,
+    isBroadcasting: isBusBroadcasting,
+    wakeLockActive: busWakeLockActive,
+    lastBroadcastAt: lastBusBroadcastAt,
+    lastDriverCoords: lastBusDriverCoords,
+    geoError: busGeoError,
+    startBroadcast: startBusBroadcast,
+    stopBroadcast: stopBusBroadcast,
+    updateBroadcastDirection: updateBusBroadcastDirection,
+    isRealtimeReady: isBusRealtimeReady,
+  } = useLiveBuses();
 
   const hasCenteredOnUserRef = useRef(false);
 
@@ -860,6 +885,10 @@ export const ParkingMapView: React.FC<ParkingMapViewProps> = ({
               <span className="h-2.5 w-2.5 rounded-sm border border-slate-900/40 bg-yellow-400" />
               {t.taxi.nearest.legendLabel}
             </span>
+            <span className="inline-flex items-center gap-1">
+              <span className="h-2.5 w-2.5 rounded-sm bg-sky-600" />
+              {t.buses.legendLabel}
+            </span>
           </div>
         </div>
 
@@ -1144,6 +1173,20 @@ export const ParkingMapView: React.FC<ParkingMapViewProps> = ({
             />
           )}
 
+          {showBusLayer && (
+            <BusMarkerLayer
+              buses={buses}
+              selectedRouteId={selectedBusRouteId}
+              selectedBusId={selectedBusId}
+              nowMs={busNowMs}
+              onSelectBus={(bus: LiveBusPacket) => {
+                setSelectedBusId(bus.busId);
+                setSelectedBusRouteId(bus.lineId);
+                flyToCoords({ lat: bus.lat, lng: bus.lng }, 15);
+              }}
+            />
+          )}
+
           {draftPin && <DraftSpotPin position={{ lat: draftPin.lat, lng: draftPin.lng }} />}
         </MapContainer>
 
@@ -1241,6 +1284,19 @@ export const ParkingMapView: React.FC<ParkingMapViewProps> = ({
 
         {/* Floating Quick Actions: Taksi na mapi + SOS / Blokiran sam + Gde sam parkirao */}
         <div className="pointer-events-none absolute top-16 right-3 left-3 z-[1001] flex flex-wrap items-center justify-end gap-2 lg:left-auto lg:top-4 lg:right-4">
+          <button
+            type="button"
+            onClick={() => setIsBusDrawerOpen(true)}
+            aria-label={t.buses.triggerAria}
+            className="pointer-events-auto inline-flex min-h-[42px] items-center gap-1.5 rounded-2xl border border-sky-700 bg-sky-600 px-3.5 py-2 text-xs font-extrabold text-white shadow-lg transition-all hover:bg-sky-700 active:scale-95 cursor-pointer"
+          >
+            <Bus className="h-4 w-4 shrink-0" aria-hidden="true" />
+            <span>
+              {t.buses.triggerBtn}
+              {buses.length > 0 ? ` (${buses.length})` : ''}
+            </span>
+          </button>
+
           <button
             type="button"
             onClick={() => setIsTaxiDrawerOpen(true)}
@@ -1536,6 +1592,46 @@ export const ParkingMapView: React.FC<ParkingMapViewProps> = ({
           onLocalTaxiUpdate={applyLocalTaxiUpdate}
           onRefreshTaxis={refreshTaxis}
           onClose={() => setIsTaxiDrawerOpen(false)}
+          onToast={showToast}
+        />
+
+        {/* City Buses Live Tracking Drawer (Routes Preview + Driver Broadcast Mode) */}
+        <BusLinesDrawer
+          isOpen={isBusDrawerOpen}
+          buses={buses}
+          nowMs={busNowMs}
+          connectionStatus={busConnectionStatus}
+          isRealtimeReady={isBusRealtimeReady}
+          showBusLayer={showBusLayer}
+          selectedRouteId={selectedBusRouteId}
+          isBroadcasting={isBusBroadcasting}
+          wakeLockActive={busWakeLockActive}
+          lastBroadcastAt={lastBusBroadcastAt}
+          lastDriverCoords={lastBusDriverCoords}
+          geoError={busGeoError}
+          onToggleBusLayer={() => setShowBusLayer((prev) => !prev)}
+          onSelectRoute={(route) => {
+            setShowBusLayer(true);
+            setSelectedBusRouteId(route ? route.id : null);
+            if (!route) {
+              setSelectedBusId(null);
+              return;
+            }
+            const firstStop = getBusRouteById(route.id)?.stops[0];
+            if (firstStop) {
+              flyToCoords({ lat: firstStop.lat, lng: firstStop.lng }, 13);
+            }
+          }}
+          onSelectBusOnMap={(bus) => {
+            setShowBusLayer(true);
+            setSelectedBusId(bus.busId);
+            setSelectedBusRouteId(bus.lineId);
+            flyToCoords({ lat: bus.lat, lng: bus.lng }, 15);
+          }}
+          onStartBroadcast={startBusBroadcast}
+          onStopBroadcast={stopBusBroadcast}
+          onChangeBroadcastDirection={updateBusBroadcastDirection}
+          onClose={() => setIsBusDrawerOpen(false)}
           onToast={showToast}
         />
       </div>

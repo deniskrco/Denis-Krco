@@ -1,0 +1,743 @@
+import React, { useEffect, useMemo, useState } from 'react';
+import {
+  ArrowLeftRight,
+  Bus,
+  Check,
+  Copy,
+  Eye,
+  EyeOff,
+  KeyRound,
+  Lock,
+  MapPin,
+  Navigation,
+  Play,
+  Radio,
+  Square,
+  X,
+} from 'lucide-react';
+import {
+  BUS_OPERATORS,
+  BUS_ROUTES,
+  findNearestUpcomingStop,
+  formatBusFreshness,
+  getBusRouteById,
+  type BusDirection,
+  type BusOperator,
+  type BusRoute,
+  type LiveBusPacket,
+} from '../data/busRoutes';
+import type {
+  BusConnectionStatus,
+  BusGeoErrorCode,
+  StartBusBroadcastArgs,
+} from '../hooks/useLiveBuses';
+import { useLanguage } from '../i18n/LanguageContext';
+
+type BusDrawerTab = 'lines' | 'driver';
+
+interface BusLinesDrawerProps {
+  isOpen: boolean;
+  buses: LiveBusPacket[];
+  nowMs: number;
+  connectionStatus: BusConnectionStatus;
+  isRealtimeReady: boolean;
+  showBusLayer: boolean;
+  selectedRouteId: string | null;
+  isBroadcasting: boolean;
+  wakeLockActive: boolean;
+  lastBroadcastAt: number | null;
+  lastDriverCoords: { lat: number; lng: number } | null;
+  geoError: BusGeoErrorCode;
+  onToggleBusLayer: () => void;
+  onSelectRoute: (route: BusRoute | null) => void;
+  onSelectBusOnMap: (bus: LiveBusPacket) => void;
+  onStartBroadcast: (args: StartBusBroadcastArgs) => boolean;
+  onStopBroadcast: () => void;
+  onChangeBroadcastDirection: (direction: BusDirection) => void;
+  onClose: () => void;
+  onToast?: (msg: string) => void;
+}
+
+const DRIVER_PREFS_STORAGE_KEY = 'parkingsabac_bus_driver_prefs';
+
+function readDriverPrefs(): { operator: BusOperator; routeId: string } {
+  const fallback: { operator: BusOperator; routeId: string } = {
+    operator: BUS_ROUTES[0].operator,
+    routeId: BUS_ROUTES[0].id,
+  };
+  if (typeof window === 'undefined') return fallback;
+  try {
+    const raw = window.localStorage.getItem(DRIVER_PREFS_STORAGE_KEY);
+    if (!raw) return fallback;
+    const parsed = JSON.parse(raw) as { operator?: string; routeId?: string };
+    const matched = BUS_ROUTES.find((r) => r.id === parsed.routeId);
+    if (matched) {
+      return { operator: matched.operator, routeId: matched.id };
+    }
+    if (parsed.operator === 'Duga' || parsed.operator === 'Mačva Express') {
+      const firstForOp = BUS_ROUTES.find((r) => r.operator === parsed.operator);
+      if (firstForOp) return { operator: firstForOp.operator, routeId: firstForOp.id };
+    }
+    return fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+export const BusLinesDrawer: React.FC<BusLinesDrawerProps> = ({
+  isOpen,
+  buses,
+  nowMs,
+  connectionStatus,
+  isRealtimeReady,
+  showBusLayer,
+  selectedRouteId,
+  isBroadcasting,
+  wakeLockActive,
+  lastBroadcastAt,
+  lastDriverCoords,
+  geoError,
+  onToggleBusLayer,
+  onSelectRoute,
+  onSelectBusOnMap,
+  onStartBroadcast,
+  onStopBroadcast,
+  onChangeBroadcastDirection,
+  onClose,
+  onToast,
+}) => {
+  const { t } = useLanguage();
+  const [activeTab, setActiveTab] = useState<BusDrawerTab>('lines');
+  const [operatorFilter, setOperatorFilter] = useState<'all' | BusOperator>('all');
+
+  const initialPrefs = useMemo(() => readDriverPrefs(), []);
+  const [driverOperator, setDriverOperator] = useState<BusOperator>(initialPrefs.operator);
+  const [driverRouteId, setDriverRouteId] = useState<string>(initialPrefs.routeId);
+  const [driverDirection, setDriverDirection] = useState<BusDirection>('outbound');
+  const [driverPin, setDriverPin] = useState('');
+  const [pinError, setPinError] = useState<string | null>(null);
+  const [copiedCode, setCopiedCode] = useState(false);
+
+  const configuredPin = ((import.meta.env.VITE_BUS_DRIVER_PIN as string | undefined) ?? '').trim();
+  const isPinRequired = configuredPin.length > 0;
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isOpen, onClose]);
+
+  const operatorRoutes = useMemo(
+    () => BUS_ROUTES.filter((route) => route.operator === driverOperator),
+    [driverOperator]
+  );
+
+  const selectedDriverRoute = useMemo(() => {
+    return (
+      operatorRoutes.find((r) => r.id === driverRouteId) ??
+      operatorRoutes[0] ??
+      BUS_ROUTES[0]
+    );
+  }, [driverRouteId, operatorRoutes]);
+
+  useEffect(() => {
+    if (selectedDriverRoute && selectedDriverRoute.id !== driverRouteId) {
+      setDriverRouteId(selectedDriverRoute.id);
+    }
+  }, [driverRouteId, selectedDriverRoute]);
+
+  const filteredRoutes = useMemo(() => {
+    if (operatorFilter === 'all') return BUS_ROUTES;
+    return BUS_ROUTES.filter((r) => r.operator === operatorFilter);
+  }, [operatorFilter]);
+
+  const activeCountsByRoute = useMemo(() => {
+    const counts = new Map<string, number>();
+    buses.forEach((bus) => {
+      counts.set(bus.lineId, (counts.get(bus.lineId) ?? 0) + 1);
+    });
+    return counts;
+  }, [buses]);
+
+  const selectedRouteObj = useMemo(() => getBusRouteById(selectedRouteId), [selectedRouteId]);
+
+  const handleOperatorChange = (nextOp: BusOperator) => {
+    setDriverOperator(nextOp);
+    const firstRoute = BUS_ROUTES.find((r) => r.operator === nextOp);
+    if (firstRoute) {
+      setDriverRouteId(firstRoute.id);
+    }
+  };
+
+  const handleDirectionChange = (nextDir: BusDirection) => {
+    setDriverDirection(nextDir);
+    if (isBroadcasting) {
+      onChangeBroadcastDirection(nextDir);
+    }
+  };
+
+  const handleCopyLineCode = async () => {
+    if (!selectedDriverRoute) return;
+    try {
+      await navigator.clipboard.writeText(selectedDriverRoute.lineCode);
+      setCopiedCode(true);
+      onToast?.(t.buses.driver.copiedToast(selectedDriverRoute.lineCode));
+      window.setTimeout(() => setCopiedCode(false), 1800);
+    } catch {
+      onToast?.(selectedDriverRoute.lineCode);
+    }
+  };
+
+  const handleStartShift = () => {
+    setPinError(null);
+    if (isPinRequired && driverPin.trim() !== configuredPin) {
+      setPinError(t.buses.driver.invalidPinError);
+      return;
+    }
+
+    if (!selectedDriverRoute) return;
+
+    try {
+      window.localStorage.setItem(
+        DRIVER_PREFS_STORAGE_KEY,
+        JSON.stringify({ operator: driverOperator, routeId: selectedDriverRoute.id })
+      );
+    } catch {
+      // Ignore storage quota errors
+    }
+
+    const ok = onStartBroadcast({
+      operator: driverOperator,
+      route: selectedDriverRoute,
+      direction: driverDirection,
+    });
+    if (ok) {
+      onSelectRoute(selectedDriverRoute);
+      onToast?.(t.buses.driver.startedToast(selectedDriverRoute.lineCode));
+    }
+  };
+
+  const handleStopShift = () => {
+    onStopBroadcast();
+    onToast?.(t.buses.driver.stoppedToast);
+  };
+
+  if (!isOpen) return null;
+
+  const geoErrorMessage =
+    geoError === 'denied'
+      ? t.buses.driver.geoDenied
+      : geoError === 'unavailable'
+        ? t.buses.driver.geoUnavailable
+        : geoError === 'timeout'
+          ? t.buses.driver.geoTimeout
+          : geoError === 'unknown'
+            ? t.buses.driver.geoUnknown
+            : null;
+
+  return (
+    <div
+      className="fixed inset-0 z-[1255] flex items-end justify-center bg-slate-950/50 backdrop-blur-[2px] sm:items-center sm:p-4"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="bus-lines-title"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+    >
+      <div className="flex max-h-[90dvh] w-full flex-col overflow-hidden rounded-t-3xl border border-slate-200 bg-white shadow-2xl sm:max-w-lg sm:rounded-2xl">
+        {/* Header */}
+        <div className="flex items-start justify-between gap-3 border-b border-slate-100 bg-slate-900 px-5 py-4 text-white">
+          <div className="flex min-w-0 items-center gap-3">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-sky-500 text-white shadow-xs">
+              <Bus className="h-5 w-5" aria-hidden="true" />
+            </div>
+            <div className="min-w-0">
+              <div className="flex items-center gap-2">
+                <h2 id="bus-lines-title" className="text-base font-extrabold tracking-tight">
+                  {t.buses.drawerTitle}
+                </h2>
+                {isBroadcasting && (
+                  <span className="inline-flex items-center gap-1 rounded-md border border-emerald-400/40 bg-emerald-500/20 px-1.5 py-0.5 text-[10px] font-extrabold text-emerald-300">
+                    <Radio className="h-2.5 w-2.5 animate-pulse" aria-hidden="true" />
+                    {t.buses.driver.liveBadge}
+                  </span>
+                )}
+              </div>
+              <p className="mt-0.5 truncate text-xs text-slate-300">{t.buses.drawerSubtitle}</p>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label={t.buses.closeAria}
+            className="flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-full text-slate-300 transition-colors hover:bg-white/10 hover:text-white"
+          >
+            <X className="h-5 w-5" />
+          </button>
+        </div>
+
+        {/* Tabs + Layer Toggle */}
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 bg-slate-50 px-4 py-2.5">
+          <div className="inline-flex min-w-[220px] flex-1 rounded-xl border border-slate-200 bg-slate-100 p-0.5">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeTab === 'lines'}
+              onClick={() => setActiveTab('lines')}
+              className={`min-h-[36px] flex-1 cursor-pointer rounded-lg px-2.5 py-1.5 text-xs font-extrabold transition-all ${
+                activeTab === 'lines'
+                  ? 'bg-sky-600 text-white shadow-xs'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              {t.buses.tabs.lines} ({buses.length})
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeTab === 'driver'}
+              onClick={() => setActiveTab('driver')}
+              className={`min-h-[36px] flex-1 cursor-pointer rounded-lg px-2.5 py-1.5 text-xs font-extrabold transition-all ${
+                activeTab === 'driver'
+                  ? 'bg-slate-900 text-white shadow-xs'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              {t.buses.tabs.driver}
+            </button>
+          </div>
+
+          <button
+            type="button"
+            onClick={onToggleBusLayer}
+            className={`inline-flex min-h-[36px] shrink-0 cursor-pointer items-center gap-1.5 rounded-xl border px-2.5 py-1.5 text-[11px] font-bold transition-colors ${
+              showBusLayer
+                ? 'border-sky-300 bg-sky-50 text-sky-900 hover:bg-sky-100'
+                : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-100'
+            }`}
+          >
+            {showBusLayer ? (
+              <Eye className="h-3.5 w-3.5 text-sky-700" aria-hidden="true" />
+            ) : (
+              <EyeOff className="h-3.5 w-3.5 text-slate-500" aria-hidden="true" />
+            )}
+            <span className="hidden sm:inline">
+              {showBusLayer ? t.buses.hideLayerLabel : t.buses.showLayerLabel}
+            </span>
+          </button>
+        </div>
+
+        {/* Scrollable Content */}
+        <div className="flex-1 space-y-4 overflow-y-auto px-5 py-4">
+          {!isRealtimeReady && (
+            <div className="rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs font-medium text-amber-950">
+              {t.buses.realtimeUnavailable}
+            </div>
+          )}
+
+          {activeTab === 'lines' ? (
+            <>
+              {/* Active Live Buses */}
+              <section className="space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <p className="text-xs font-extrabold text-slate-800">
+                    {t.buses.activeBusesHeading(buses.length)}
+                  </p>
+                  <span className="text-[11px] font-semibold text-slate-500">
+                    {connectionStatus === 'connected'
+                      ? t.buses.channelConnected
+                      : connectionStatus === 'connecting'
+                        ? t.buses.channelConnecting
+                        : t.buses.channelOffline}
+                  </span>
+                </div>
+
+                {buses.length === 0 ? (
+                  <div className="rounded-2xl border border-dashed border-slate-200 bg-slate-50 px-4 py-5 text-center">
+                    <Bus className="mx-auto h-6 w-6 text-slate-400" aria-hidden="true" />
+                    <p className="mt-1.5 text-xs font-bold text-slate-700">{t.buses.emptyTitle}</p>
+                    <p className="mt-0.5 text-[11px] leading-relaxed text-slate-500">
+                      {t.buses.emptyBody}
+                    </p>
+                  </div>
+                ) : (
+                  <div className="space-y-2">
+                    {buses.map((bus) => {
+                      const route = getBusRouteById(bus.lineId);
+                      const color = route?.color ?? '#0284c7';
+                      const upcoming = findNearestUpcomingStop(
+                        route,
+                        bus.direction,
+                        bus.lat,
+                        bus.lng
+                      );
+                      const freshness = formatBusFreshness(bus.updatedAt, nowMs, {
+                        justNow: t.buses.freshNow,
+                        secondsAgo: t.buses.freshSecondsAgo,
+                        minutesAgo: t.buses.freshMinsAgo,
+                      });
+                      const dirLabel =
+                        bus.direction === 'outbound'
+                          ? t.buses.directionOutbound
+                          : t.buses.directionReturn;
+
+                      return (
+                        <button
+                          key={bus.busId}
+                          type="button"
+                          onClick={() => {
+                            onSelectBusOnMap(bus);
+                            onClose();
+                          }}
+                          className="flex w-full cursor-pointer items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-3 text-left shadow-2xs transition-colors hover:border-sky-400 hover:bg-sky-50/40"
+                        >
+                          <div className="min-w-0 space-y-1">
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <span
+                                className="rounded-md px-2 py-0.5 text-[11px] font-black text-white"
+                                style={{ backgroundColor: color }}
+                              >
+                                {bus.lineCode}
+                              </span>
+                              <span className="truncate text-xs font-extrabold text-slate-900">
+                                {bus.lineName}
+                              </span>
+                            </div>
+                            <p className="truncate text-[11px] font-medium text-slate-600">
+                              {bus.operator} · {dirLabel}
+                              {upcoming ? ` · ${t.buses.nextStopShort}: ${upcoming.name}` : ''}
+                            </p>
+                          </div>
+                          <div className="shrink-0 text-right">
+                            <span className="block font-mono text-[11px] font-bold text-emerald-700">
+                              {freshness}
+                            </span>
+                            <span className="mt-0.5 inline-flex items-center gap-0.5 text-[10px] font-bold text-sky-700">
+                              <MapPin className="h-3 w-3" aria-hidden="true" />
+                              {t.buses.focusBtn}
+                            </span>
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+              </section>
+
+              {/* Route List & Selective Polyline Preview */}
+              <section className="space-y-2.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <p className="text-xs font-extrabold text-slate-800">{t.buses.routesHeading}</p>
+                  {selectedRouteObj && (
+                    <button
+                      type="button"
+                      onClick={() => onSelectRoute(null)}
+                      className="cursor-pointer rounded-lg border border-slate-200 bg-white px-2 py-1 text-[11px] font-bold text-slate-600 hover:bg-slate-50"
+                    >
+                      {t.buses.clearRouteBtn}
+                    </button>
+                  )}
+                </div>
+
+                {/* Operator filter */}
+                <div className="flex flex-wrap gap-1.5">
+                  {(['all', ...BUS_OPERATORS] as const).map((op) => {
+                    const active = operatorFilter === op;
+                    return (
+                      <button
+                        key={op}
+                        type="button"
+                        onClick={() => setOperatorFilter(op)}
+                        className={`cursor-pointer rounded-lg border px-2.5 py-1 text-[11px] font-bold transition-colors ${
+                          active
+                            ? 'border-slate-900 bg-slate-900 text-white'
+                            : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+                        }`}
+                      >
+                        {op === 'all' ? t.buses.filterAll : op}
+                      </button>
+                    );
+                  })}
+                </div>
+
+                <div className="space-y-2">
+                  {filteredRoutes.map((route) => {
+                    const isSelected = selectedRouteId === route.id;
+                    const count = activeCountsByRoute.get(route.id) ?? 0;
+                    return (
+                      <button
+                        key={route.id}
+                        type="button"
+                        onClick={() => {
+                          onSelectRoute(isSelected ? null : route);
+                          if (!isSelected) {
+                            onClose();
+                          }
+                        }}
+                        className={`flex w-full cursor-pointer items-center justify-between gap-3 rounded-2xl border p-3 text-left transition-all ${
+                          isSelected
+                            ? 'border-sky-500 bg-sky-50 shadow-xs'
+                            : 'border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50/70'
+                        }`}
+                      >
+                        <div className="min-w-0 space-y-1">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <span
+                              className="rounded-md px-2 py-0.5 text-[11px] font-black text-white"
+                              style={{ backgroundColor: route.color }}
+                            >
+                              {route.lineCode}
+                            </span>
+                            <span className="truncate text-xs font-extrabold text-slate-900">
+                              {route.name}
+                            </span>
+                          </div>
+                          <p className="text-[11px] font-medium text-slate-500">
+                            {route.operator} · {t.buses.stopsCount(route.stops.length)}
+                          </p>
+                        </div>
+
+                        <div className="flex shrink-0 items-center gap-1.5">
+                          {count > 0 && (
+                            <span className="inline-flex items-center gap-1 rounded-md border border-emerald-200 bg-emerald-50 px-1.5 py-0.5 text-[10px] font-extrabold text-emerald-800">
+                              <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+                              {count}
+                            </span>
+                          )}
+                          <Navigation
+                            className={`h-3.5 w-3.5 ${isSelected ? 'text-sky-600' : 'text-slate-400'}`}
+                            aria-hidden="true"
+                          />
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+                <p className="text-[11px] leading-relaxed text-slate-500">
+                  {t.buses.selectiveHint}
+                </p>
+              </section>
+            </>
+          ) : (
+            <div className="space-y-3.5">
+              <div className="flex items-start gap-2.5 rounded-xl border border-sky-200 bg-sky-50 p-3 text-xs text-sky-950">
+                <Lock className="mt-0.5 h-4 w-4 shrink-0 text-sky-700" aria-hidden="true" />
+                <p className="leading-relaxed font-medium">{t.buses.driver.broadcastNote}</p>
+              </div>
+
+              {/* Optional Driver PIN */}
+              <div>
+                <label
+                  htmlFor="bus-driver-pin"
+                  className="flex items-center gap-1.5 text-xs font-bold text-slate-700"
+                >
+                  <KeyRound className="h-3.5 w-3.5 text-slate-500" aria-hidden="true" />
+                  {isPinRequired ? t.buses.driver.pinLabelRequired : t.buses.driver.pinLabelOptional}
+                </label>
+                <input
+                  id="bus-driver-pin"
+                  type="password"
+                  value={driverPin}
+                  onChange={(e) => {
+                    setDriverPin(e.target.value);
+                    if (pinError) setPinError(null);
+                  }}
+                  placeholder={t.buses.driver.pinPlaceholder}
+                  disabled={isBroadcasting}
+                  autoComplete="off"
+                  className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 font-mono text-sm tracking-widest text-slate-900 placeholder:font-sans placeholder:tracking-normal placeholder:text-slate-400 focus:border-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/15 disabled:bg-slate-100"
+                />
+                {!isPinRequired && (
+                  <p className="mt-1 text-[11px] text-slate-500">{t.buses.driver.pinOptionalHint}</p>
+                )}
+                {pinError && (
+                  <p className="mt-1 text-xs font-bold text-rose-700" role="alert">
+                    {pinError}
+                  </p>
+                )}
+              </div>
+
+              {/* Operator & Route Selectors */}
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <div>
+                  <label
+                    htmlFor="bus-driver-operator"
+                    className="block text-xs font-bold text-slate-700"
+                  >
+                    {t.buses.driver.operatorLabel}
+                  </label>
+                  <select
+                    id="bus-driver-operator"
+                    value={driverOperator}
+                    disabled={isBroadcasting}
+                    onChange={(e) => handleOperatorChange(e.target.value as BusOperator)}
+                    className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm font-semibold text-slate-900 focus:border-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/15 disabled:bg-slate-100"
+                  >
+                    {BUS_OPERATORS.map((op) => (
+                      <option key={op} value={op}>
+                        {op}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label
+                    htmlFor="bus-driver-route"
+                    className="block text-xs font-bold text-slate-700"
+                  >
+                    {t.buses.driver.routeLabel}
+                  </label>
+                  <select
+                    id="bus-driver-route"
+                    value={selectedDriverRoute?.id ?? ''}
+                    disabled={isBroadcasting}
+                    onChange={(e) => setDriverRouteId(e.target.value)}
+                    className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm font-semibold text-slate-900 focus:border-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/15 disabled:bg-slate-100"
+                  >
+                    {operatorRoutes.map((route) => (
+                      <option key={route.id} value={route.id}>
+                        {route.lineCode} · {route.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              {/* Automatically assigned copyable Line Code */}
+              {selectedDriverRoute && (
+                <div className="flex items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3">
+                  <div className="min-w-0">
+                    <p className="text-[11px] font-bold uppercase tracking-wide text-slate-500">
+                      {t.buses.driver.assignedCodeLabel}
+                    </p>
+                    <p className="truncate text-xs font-semibold text-slate-700">
+                      {selectedDriverRoute.name}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => void handleCopyLineCode()}
+                    className="inline-flex shrink-0 cursor-pointer items-center gap-2 rounded-xl px-3.5 py-2 text-sm font-black tracking-wide text-white shadow-xs transition-transform active:scale-95"
+                    style={{ backgroundColor: selectedDriverRoute.color }}
+                    title={t.buses.driver.copyCodeAria}
+                  >
+                    <span className="font-mono">{selectedDriverRoute.lineCode}</span>
+                    {copiedCode ? (
+                      <Check className="h-4 w-4" aria-hidden="true" />
+                    ) : (
+                      <Copy className="h-4 w-4" aria-hidden="true" />
+                    )}
+                  </button>
+                </div>
+              )}
+
+              {/* Direction toggle (outbound / return) */}
+              <div>
+                <p className="flex items-center gap-1.5 text-xs font-bold text-slate-700">
+                  <ArrowLeftRight className="h-3.5 w-3.5 text-slate-500" aria-hidden="true" />
+                  {t.buses.driver.directionLabel}
+                </p>
+                <div className="mt-1.5 inline-flex w-full rounded-xl border border-slate-200 bg-slate-100 p-1">
+                  <button
+                    type="button"
+                    onClick={() => handleDirectionChange('outbound')}
+                    className={`min-h-[38px] flex-1 cursor-pointer rounded-lg px-3 py-1.5 text-xs font-extrabold transition-all ${
+                      driverDirection === 'outbound'
+                        ? 'bg-white text-slate-900 shadow-xs'
+                        : 'text-slate-600 hover:text-slate-900'
+                    }`}
+                  >
+                    {t.buses.directionOutbound}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleDirectionChange('return')}
+                    className={`min-h-[38px] flex-1 cursor-pointer rounded-lg px-3 py-1.5 text-xs font-extrabold transition-all ${
+                      driverDirection === 'return'
+                        ? 'bg-white text-slate-900 shadow-xs'
+                        : 'text-slate-600 hover:text-slate-900'
+                    }`}
+                  >
+                    {t.buses.directionReturn}
+                  </button>
+                </div>
+              </div>
+
+              {/* Active Broadcast Status Card */}
+              {isBroadcasting && (
+                <div className="space-y-2 rounded-2xl border border-emerald-300 bg-emerald-50/80 p-3.5 text-xs text-emerald-950">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="inline-flex items-center gap-1.5 font-black text-emerald-900">
+                      <Radio className="h-4 w-4 animate-pulse text-emerald-600" aria-hidden="true" />
+                      {t.buses.driver.liveBadge} · {selectedDriverRoute?.lineCode}
+                    </span>
+                    <span className="font-semibold text-emerald-800">
+                      {wakeLockActive ? t.buses.driver.wakeLockOn : t.buses.driver.wakeLockOff}
+                    </span>
+                  </div>
+
+                  {lastBroadcastAt ? (
+                    <p className="font-mono text-[11px] font-bold text-emerald-900">
+                      {t.buses.driver.lastSentLabel}{' '}
+                      {new Date(lastBroadcastAt).toLocaleTimeString([], {
+                        hour: '2-digit',
+                        minute: '2-digit',
+                        second: '2-digit',
+                      })}
+                    </p>
+                  ) : (
+                    <p className="text-[11px] font-medium text-emerald-800">
+                      {t.buses.driver.waitingGps}
+                    </p>
+                  )}
+
+                  {lastDriverCoords && (
+                    <p className="font-mono text-[11px] text-emerald-800">
+                      {lastDriverCoords.lat.toFixed(5)}, {lastDriverCoords.lng.toFixed(5)}
+                    </p>
+                  )}
+                </div>
+              )}
+
+              {geoErrorMessage && (
+                <div
+                  role="alert"
+                  className="rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs font-semibold text-rose-900"
+                >
+                  {geoErrorMessage}
+                </div>
+              )}
+
+              {/* Start / Stop Shift CTA */}
+              {isBroadcasting ? (
+                <button
+                  type="button"
+                  onClick={handleStopShift}
+                  className="flex min-h-[46px] w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-rose-600 px-4 py-2.5 text-sm font-extrabold text-white shadow-sm transition-colors hover:bg-rose-700"
+                >
+                  <Square className="h-4 w-4 shrink-0 fill-current" aria-hidden="true" />
+                  {t.buses.driver.stopShiftBtn}
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={handleStartShift}
+                  className="flex min-h-[46px] w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-sky-600 px-4 py-2.5 text-sm font-extrabold text-white shadow-sm transition-colors hover:bg-sky-700"
+                >
+                  <Play className="h-4 w-4 shrink-0 fill-current" aria-hidden="true" />
+                  {t.buses.driver.startShiftBtn}
+                </button>
+              )}
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+};
