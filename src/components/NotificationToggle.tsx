@@ -53,6 +53,8 @@ import {
   sendLocalSwTestNotification,
   type SwPushTelemetry,
 } from '../utils/swPushTelemetry';
+import { isSupabaseConfigured, supabase } from '../lib/supabase';
+import { getSavedPlateHashes, syncSavedPlateHashes } from '../utils/plateHash';
 
 interface NotificationToggleProps {
   variant?: 'header' | 'panel';
@@ -98,6 +100,12 @@ export const NotificationToggle: React.FC<NotificationToggleProps> = ({
   const [localSwTestResult, setLocalSwTestResult] = useState<{ ok: boolean; text: string } | null>(
     null
   );
+  const [isRunningE2e, setIsRunningE2e] = useState(false);
+  const [e2eResult, setE2eResult] = useState<{
+    ok: boolean;
+    statusLine: string;
+    rawJson: string;
+  } | null>(null);
 
   const popoverRef = useRef<HTMLDivElement | null>(null);
   const needsIOSHomeScreen = isIOS && !isInstalled;
@@ -311,6 +319,167 @@ export const NotificationToggle: React.FC<NotificationToggleProps> = ({
     } finally {
       setIsSendingLocalSwTest(false);
     }
+  };
+
+  const handleEndToEndPushCheck = async () => {
+    setIsRunningE2e(true);
+    setE2eResult(null);
+    let localOk = false;
+    let localErr: string | null = null;
+
+    // Step 1: Direct local notification via active Service Worker
+    try {
+      if (typeof window === 'undefined' || !('Notification' in window)) {
+        throw new Error('Notifications unsupported');
+      }
+      if (Notification.permission !== 'granted') {
+        throw new Error(`permission=${Notification.permission}`);
+      }
+      if (!('serviceWorker' in navigator)) {
+        throw new Error('SW unsupported');
+      }
+      let registration = await navigator.serviceWorker.getRegistration();
+      if (!registration) {
+        registration = await Promise.race([
+          navigator.serviceWorker.ready,
+          new Promise<never>((_, reject) =>
+            setTimeout(() => reject(new Error('SW timeout')), 3000)
+          ),
+        ]);
+      }
+      if (!registration || !registration.active) {
+        throw new Error('No active SW');
+      }
+      await registration.showNotification('Test Lokalno', {
+        body: 'Samsung prikaz radi',
+      });
+      localOk = true;
+    } catch (err) {
+      localErr = err instanceof Error ? err.message : String(err);
+    }
+
+    // Step 2: Call deployed send-sos-push Edge Function with currently saved plate_hash
+    let status: number | null = null;
+    let sent = 0;
+    let failed = 0;
+    let removed = 0;
+    let pushErr: string | null = null;
+
+    try {
+      const cached = getSavedPlateHashes();
+      const entries =
+        Object.entries(cached).length > 0
+          ? Object.entries(cached)
+          : Object.entries(await syncSavedPlateHashes());
+
+      if (entries.length === 0) {
+        throw new Error('No saved plate_hash found');
+      }
+      if (!isSupabaseConfigured || !supabase) {
+        throw new Error('Supabase not configured');
+      }
+
+      const [plate, plateHash] = entries[0];
+      const invokeRes = await supabase.functions.invoke('send-sos-push', {
+        body: {
+          plate_hash: plateHash,
+          plate,
+          message: 'End-to-End Push Check',
+          dry_run: false,
+        },
+      });
+
+      const maybeResp = (invokeRes as { response?: Response }).response;
+      status = maybeResp?.status ?? null;
+
+      if (invokeRes.error) {
+        let bodyRaw = '';
+        const ctx = (invokeRes.error as { context?: unknown }).context;
+        if (ctx && typeof ctx === 'object' && 'status' in ctx) {
+          const resp = ctx as Response;
+          if (typeof resp.status === 'number') status = resp.status;
+          if (typeof resp.clone === 'function') {
+            try {
+              bodyRaw = (await resp.clone().text()).trim();
+            } catch {
+              bodyRaw = '';
+            }
+          }
+        }
+        if (bodyRaw) {
+          try {
+            const parsed = JSON.parse(bodyRaw) as Record<string, unknown>;
+            sent = typeof parsed.sent === 'number' ? parsed.sent : 0;
+            failed = typeof parsed.failed === 'number' ? parsed.failed : 0;
+            removed = typeof parsed.removed === 'number' ? parsed.removed : 0;
+            pushErr =
+              typeof parsed.error === 'string' && parsed.error.trim()
+                ? parsed.error.trim()
+                : invokeRes.error.message;
+          } catch {
+            pushErr = bodyRaw.slice(0, 300);
+          }
+        } else {
+          pushErr =
+            invokeRes.error instanceof Error
+              ? invokeRes.error.message
+              : String(invokeRes.error);
+        }
+      } else {
+        status = status ?? 200;
+        const rawData =
+          typeof invokeRes.data === 'string'
+            ? (JSON.parse(invokeRes.data) as Record<string, unknown>)
+            : ((invokeRes.data ?? {}) as Record<string, unknown>);
+        sent = typeof rawData.sent === 'number' ? rawData.sent : 0;
+        failed = typeof rawData.failed === 'number' ? rawData.failed : 0;
+        removed = typeof rawData.removed === 'number' ? rawData.removed : 0;
+
+        if (typeof rawData.error === 'string' && rawData.error.trim()) {
+          pushErr = rawData.error.trim();
+        } else if (Array.isArray(rawData.errors) && rawData.errors.length > 0) {
+          const first = rawData.errors[0] as { error?: unknown } | undefined;
+          if (first && typeof first.error === 'string' && first.error.trim()) {
+            pushErr = first.error.trim();
+          }
+        } else if (Array.isArray(rawData.results)) {
+          const failedItem = rawData.results.find(
+            (item) => item && typeof item === 'object' && (item as { ok?: unknown }).ok === false
+          ) as { error?: unknown } | undefined;
+          if (failedItem && typeof failedItem.error === 'string' && failedItem.error.trim()) {
+            pushErr = failedItem.error.trim();
+          }
+        }
+      }
+    } catch (err) {
+      pushErr = err instanceof Error ? err.message : String(err);
+    }
+
+    const compact: {
+      status: number | null;
+      sent: number;
+      failed: number;
+      removed: number;
+      error?: string;
+    } = {
+      status,
+      sent,
+      failed,
+      removed,
+      ...(pushErr ? { error: pushErr } : {}),
+    };
+
+    const localPart = localOk ? 'Local: OK' : `Local: ERR (${localErr ?? 'unknown'})`;
+    const pushPart = pushErr
+      ? `Push: HTTP ${status ?? 'ERR'} (sent=${sent}, failed=${failed}, removed=${removed}) — ${pushErr}`
+      : `Push: HTTP ${status ?? 200} (sent=${sent}, failed=${failed}, removed=${removed})`;
+
+    setE2eResult({
+      ok: localOk && !pushErr && failed === 0,
+      statusLine: `${localPart} | ${pushPart}`,
+      rawJson: JSON.stringify(compact, null, 2),
+    });
+    setIsRunningE2e(false);
   };
 
   const statusText = !supported
@@ -713,6 +882,33 @@ export const NotificationToggle: React.FC<NotificationToggleProps> = ({
                 >
                   {localSwTestResult.text}
                 </p>
+              )}
+
+              <button
+                type="button"
+                disabled={isRunningE2e}
+                onClick={() => void handleEndToEndPushCheck()}
+                className="flex w-full min-h-[32px] items-center justify-center gap-1.5 rounded-lg border border-slate-800 bg-slate-900 px-2.5 py-1 text-[10px] font-extrabold text-white transition-colors hover:bg-slate-800 disabled:opacity-60 cursor-pointer"
+              >
+                <Activity className="h-3 w-3 shrink-0" aria-hidden="true" />
+                {isRunningE2e ? 'End-to-End Push Check...' : 'End-to-End Push Check'}
+              </button>
+
+              {e2eResult && (
+                <div className="space-y-1">
+                  <p
+                    className={`rounded-lg border px-2 py-1 font-mono text-[10px] font-bold leading-snug break-words ${
+                      e2eResult.ok
+                        ? 'border-emerald-200 bg-emerald-50 text-emerald-950'
+                        : 'border-rose-200 bg-rose-50 text-rose-950'
+                    }`}
+                  >
+                    {e2eResult.statusLine}
+                  </p>
+                  <pre className="max-h-36 overflow-auto rounded-lg border border-slate-200 bg-slate-950 p-1.5 font-mono text-[9px] leading-tight text-emerald-300 whitespace-pre-wrap break-all">
+                    {e2eResult.rawJson}
+                  </pre>
+                </div>
               )}
 
               <p className="text-[10px] leading-snug text-amber-900">
