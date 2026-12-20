@@ -291,4 +291,140 @@ export const ALL_SABAC_STOPS: BusStop[] = [
   { id: "osm-10981442826", name: "Stajalište #10981442826", lat: 44.7617726, lng: 19.6831765, osmId: "node/10981442826", shelter: true, needsName: true },
   { id: "osm-10981442827", name: "Stajalište #10981442827", lat: 44.7612962, lng: 19.6837262, osmId: "node/10981442827", needsName: true },
   { id: "osm-10981442835", name: "Stajalište #10981442835", lat: 44.7496296, lng: 19.6939592, osmId: "node/10981442835", needsName: true },
-  { id: "osm-10981442836", name: "Stajalište #10981442836", lat: 44.7
+  { id: "osm-10981442836", name: "Stajalište #10981442836", lat: 44.749919, lng: 19.6945383, osmId: "node/10981442836", needsName: true },
+  SABAC_STOPS.poljoprivrednaSkolaA,
+  { id: "osm-11012992232", name: "Poljoprivredna škola (suprotno)", lat: 44.7642807, lng: 19.674187, osmId: "node/11012992232" },
+  SABAC_STOPS.autobuskaStanicaA,
+  SABAC_STOPS.autobuskaStanicaB,
+  SABAC_STOPS.pijacaZivinarnikA,
+  SABAC_STOPS.pijacaZivinarnikB,
+  SABAC_STOPS.bolnicaA,
+  SABAC_STOPS.bolnicaB,
+  SABAC_STOPS.pravoslavnaCrkvaA,
+  SABAC_STOPS.pravoslavnaCrkvaB,
+  SABAC_STOPS.medicinskaSkolaA,
+  SABAC_STOPS.medicinskaSkolaB,
+  SABAC_STOPS.zeleznickaStanicaA,
+  SABAC_STOPS.zeleznickaStanicaB,
+  { id: "osm-11026629755", name: "Stajalište #11026629755", lat: 44.7682741, lng: 19.6890621, osmId: "node/11026629755", needsName: true },
+  { id: "osm-11026629756", name: "Stajalište #11026629756", lat: 44.7684597, lng: 19.6890344, osmId: "node/11026629756", needsName: true },
+  { id: "osm-11026629762", name: "Stajalište #11026629762", lat: 44.7720224, lng: 19.6869747, osmId: "node/11026629762", needsName: true },
+  { id: "osm-11026629763", name: "Stajalište #11026629763", lat: 44.7722066, lng: 19.6867861, osmId: "node/11026629763", needsName: true },
+  SABAC_STOPS.domA,
+  { id: "osm-11077754342", name: "Dom (suprotno)", lat: 44.748876, lng: 19.6615312, osmId: "node/11077754342", shelter: true },
+  { id: "osm-11728372066", name: "Stajalište #11728372066", lat: 44.7742969, lng: 19.6190152, osmId: "node/11728372066", needsName: true },
+  { id: "osm-11728372067", name: "Stajalište #11728372067", lat: 44.774421, lng: 19.6191599, osmId: "node/11728372067", needsName: true },
+  { id: "osm-11781456257", name: "Klenak (železničko stajalište)", lat: 44.7817661, lng: 19.7144832, osmId: "node/11781456257" },
+  SABAC_STOPS.stop13853903755,
+  { id: "osm-13853903756", name: "Stajalište #13853903756", lat: 44.7469637, lng: 19.674093, osmId: "node/13853903756", needsName: true },
+  { id: "osm-13853903757", name: "Stajalište #13853903757", lat: 44.7638526, lng: 19.6948653, osmId: "node/13853903757", needsName: true },
+  { id: "osm-13853903758", name: "Stajalište #13853903758", lat: 44.7642249, lng: 19.694746, osmId: "node/13853903758", needsName: true },
+  { id: "osm-13853903759", name: "Stajalište #13853903759", lat: 44.7595142, lng: 19.6890047, osmId: "node/13853903759", needsName: true },
+  { id: "osm-13853903760", name: "Stajalište #13853903760", lat: 44.7598113, lng: 19.6889122, osmId: "node/13853903760", needsName: true },
+  SABAC_STOPS.stop13853903761,
+  SABAC_STOPS.stop13853903762,
+  SABAC_STOPS.stop13853903763,
+  { id: "osm-13853903764", name: "Stajalište #13853903764", lat: 44.7488706, lng: 19.6690088, osmId: "node/13853903764", needsName: true },
+  { id: "osm-13853903765", name: "Stajalište #13853903765", lat: 44.7408332, lng: 19.7071217, osmId: "node/13853903765", needsName: true },
+  { id: "osm-13853903766", name: "Stajalište #13853903766", lat: 44.7409304, lng: 19.707005, osmId: "node/13853903766", needsName: true },
+  { id: "osm-13853903767", name: "Stajalište #13853903767", lat: 44.7440691, lng: 19.7207849, osmId: "node/13853903767", needsName: true },
+  { id: "osm-13853903768", name: "Stajalište #13853903768", lat: 44.7440815, lng: 19.7205649, osmId: "node/13853903768", needsName: true },
+  { id: "osm-13853903769", name: "Stajalište #13853903769", lat: 44.7462399, lng: 19.7186673, osmId: "node/13853903769", needsName: true },
+  { id: "osm-13853903770", name: "Stajalište #13853903770", lat: 44.7462751, lng: 19.7189569, osmId: "node/13853903770", needsName: true },
+  { id: "osm-13853903771", name: "Stajalište #13853903771", lat: 44.7494011, lng: 19.7112, osmId: "node/13853903771", needsName: true },
+  { id: "osm-13853903772", name: "Stajalište #13853903772", lat: 44.7497573, lng: 19.710744, osmId: "node/13853903772", needsName: true },
+  { id: "osm-13853903773", name: "Stajalište #13853903773", lat: 44.7496321, lng: 19.7039708, osmId: "node/13853903773", needsName: true },
+  { id: "osm-13853903774", name: "Stajalište #13853903774", lat: 44.7515755, lng: 19.7055325, osmId: "node/13853903774", needsName: true },
+  { id: "osm-13853903775", name: "Stajalište #13853903775", lat: 44.7538584, lng: 19.6985775, osmId: "node/13853903775", needsName: true },
+  { id: "osm-13853903776", name: "Stajalište #13853903776", lat: 44.7536574, lng: 19.6991448, osmId: "node/13853903776", needsName: true },
+  { id: "osm-14065175545", name: "Stajalište #14065175545", lat: 44.7360663, lng: 19.6856882, osmId: "node/14065175545", needsName: true },
+  { id: "osm-14080255939", name: "Stajalište #14080255939", lat: 44.7557526, lng: 19.6914187, osmId: "node/14080255939", needsName: true },
+  { id: "osm-14484994013", name: "Šabac triangla (železničko stajalište)", lat: 44.765923, lng: 19.6906345, osmId: "node/14484994013" },
+];
+
+export function computeHeadingDegrees(
+  lat1: number,
+  lng1: number,
+  lat2: number,
+  lng2: number
+): number {
+  const toRad = (deg: number) => (deg * Math.PI) / 180;
+  const toDeg = (rad: number) => (rad * 180) / Math.PI;
+
+  const dLng = toRad(lng2 - lng1);
+  const rLat1 = toRad(lat1);
+  const rLat2 = toRad(lat2);
+
+  const y = Math.sin(dLng) * Math.cos(rLat2);
+  const x =
+    Math.cos(rLat1) * Math.sin(rLat2) -
+    Math.sin(rLat1) * Math.cos(rLat2) * Math.cos(dLng);
+
+  return (toDeg(Math.atan2(y, x)) + 360) % 360;
+}
+
+export function isValidLiveBusPacket(packet: unknown): packet is LiveBusPacket {
+  if (!packet || typeof packet !== "object") return false;
+  const p = packet as Record<string, unknown>;
+  if (typeof p.lat !== "number" || typeof p.lng !== "number") return false;
+  if (!Number.isFinite(p.lat) || !Number.isFinite(p.lng)) return false;
+  return p.lat >= 44.65 && p.lat <= 44.85 && p.lng >= 19.55 && p.lng <= 19.85;
+}
+
+export function getBusOperatorColor(operator?: string): string {
+  if (operator === "Mačva Express" || operator === "Macva Express") {
+    return "#d97706";
+  }
+  return "#2563eb";
+}
+
+export function getBusRouteById(routeId?: string): BusRoute | undefined {
+  if (!routeId) return undefined;
+  return BUS_ROUTES.find((r) => r.id === routeId || r.lineCode === routeId);
+}
+
+export function getOrderedStopsForDirection(
+  route: BusRoute,
+  direction: BusDirection = "departure"
+): BusStop[] {
+  return direction === "return" ? [...route.stops].reverse() : route.stops;
+}
+
+export function getRoutePolylinePositions(
+  route: BusRoute,
+  direction: BusDirection = "departure"
+): Array<[number, number]> {
+  return getOrderedStopsForDirection(route, direction).map((s) => [s.lat, s.lng]);
+}
+
+export function findNearestUpcomingStop(
+  route: BusRoute,
+  lat: number,
+  lng: number,
+  direction: BusDirection = "departure"
+): BusStop | undefined {
+  const ordered = getOrderedStopsForDirection(route, direction);
+  if (ordered.length === 0) return undefined;
+
+  let best = ordered[0];
+  let bestDist = Infinity;
+  for (const stop of ordered) {
+    const dLat = stop.lat - lat;
+    const dLng = stop.lng - lng;
+    const dist = dLat * dLat + dLng * dLng;
+    if (dist < bestDist) {
+      bestDist = dist;
+      best = stop;
+    }
+  }
+  return best;
+}
+
+export function formatBusFreshness(timestamp?: number): string {
+  if (!timestamp) return "";
+  const sec = Math.max(0, Math.floor((Date.now() - timestamp) / 1000));
+  if (sec < 10) return "uživo";
+  if (sec < 60) return `${sec}s`;
+  const min = Math.floor(sec / 60);
+  return `${min} min`;
+}
