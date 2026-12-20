@@ -325,18 +325,64 @@ export const ALL_SABAC_STOPS: BusStop[] = [
   { id: "osm-14080255939", name: "Stajalište #14080255939", lat: 44.7557526, lng: 19.6914187, osmId: "node/14080255939", needsName: true },
   { id: "osm-14484994013", name: "Šabac triangla (železničko stajalište)", lat: 44.765923, lng: 19.6906345, osmId: "node/14484994013" },
 ];
-export const BUS_REALTIME_CHANNEL = "bus-live";
-export const BUS_EVENT_LOCATION = "bus_location";
-export const BUS_EVENT_STOP = "bus_stop";
-export const BUS_BROADCAST_INTERVAL_MS = 5000;
-export const BUS_STALE_TIMEOUT_MS = 3 * 60 * 1000;
+export function getBusOperatorColor(operator?: string): string {
+  if (operator === "Mačva Express" || operator === "Macva Express") {
+    return "#d97706"; // amber
+  }
+  return "#2563eb"; // Duga - plava
+}
 
-export interface LiveBusPacket {
-  busId?: string;
-  routeId?: string;
-  lineCode?: string;
-  operator?: BusOperator | string;
-  lat: number;
+export function getBusRouteById(routeId?: string): BusRoute | undefined {
+  if (!routeId) return undefined;
+  return BUS_ROUTES.find((r) => r.id === routeId || r.lineCode === routeId);
+}
+
+export function getOrderedStopsForDirection(
+  route: BusRoute,
+  direction: BusDirection = "departure"
+): BusStop[] {
+  return direction === "return" ? [...route.stops].reverse() : route.stops;
+}
+
+export function getRoutePolylinePositions(
+  route: BusRoute,
+  direction: BusDirection = "departure"
+): Array<[number, number]> {
+  return getOrderedStopsForDirection(route, direction).map((s) => [s.lat, s.lng]);
+}
+
+export function findNearestUpcomingStop(
+  route: BusRoute,
+  lat: number,
+  lng: number,
+  direction: BusDirection = "departure"
+): BusStop | undefined {
+  const ordered = getOrderedStopsForDirection(route, direction);
+  if (ordered.length === 0) return undefined;
+
+  let best = ordered[0];
+  let bestDist = Infinity;
+  for (const stop of ordered) {
+    const dLat = stop.lat - lat;
+    const dLng = stop.lng - lng;
+    const dist = dLat * dLat + dLng * dLng;
+    if (dist < bestDist) {
+      bestDist = dist;
+      best = stop;
+    }
+  }
+  return best;
+}
+
+export function formatBusFreshness(timestamp?: number): string {
+  if (!timestamp) return "";
+  const sec = Math.max(0, Math.floor((Date.now() - timestamp) / 1000));
+  if (sec < 10) return "uživo";
+  if (sec < 60) return `${sec}s`;
+  const min = Math.floor(sec / 60);
+  return `${min} min`;
+}
+
   lng: number;
   heading?: number;
   timestamp?: number;
