@@ -160,11 +160,15 @@ export function addSosDiagnosticLog(
   };
   state.logs = [entry, ...state.logs].slice(0, MAX_DIAGNOSTIC_LOGS);
 
-  if (typeof console !== 'undefined') {
-    if (level === 'warn') {
-      console.warn('[Parkingsabac SOS]', message);
-    } else {
-      console.info('[Parkingsabac SOS]', message);
+  if (typeof console !== 'undefined' && level === 'warn') {
+    const lower = message.toLowerCase();
+    if (
+      lower.includes('err') ||
+      lower.includes('fail') ||
+      lower.includes('exception') ||
+      lower.includes('rejected')
+    ) {
+      console.error('[Parkingsabac SOS]', message);
     }
   }
 

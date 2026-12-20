@@ -413,6 +413,29 @@ export async function forceSubscribeAndSavePlate(
   const plate = normalizePlate(rawPlate || 'SA123BA');
   const vapidStatus = VAPID_PUBLIC_KEY ? 'VAPID_OK' : 'VAPID_MISSING';
 
+  let perm = getNotificationPermission();
+  if (perm === 'default') {
+    perm = await requestBrowserNotificationPermission();
+  }
+  if (perm !== 'granted') {
+    const err = `Notification.permission="${perm}" — permission not granted; localStorage "parkingsabac_notifications_enabled" was not set to "1".`;
+    updatePushPipelineStatus({ push: 'SUB_SKIPPED', db: 'DB_SKIPPED', lastError: err });
+    addSosDiagnosticLog('warn', `[force:${plate}] PERMISSION_${perm.toUpperCase()}: ${err}`);
+    return {
+      ok: false,
+      plate,
+      plateHashPrefix: null,
+      vapidStatus,
+      permission: perm,
+      endpointHost: null,
+      step: `PERM_${perm.toUpperCase()}`,
+      error: err,
+    };
+  }
+
+  // Only set localStorage flag to "1" once Notification.permission is "granted"
+  setNotificationsEnabledPreference(true);
+
   if (!VAPID_PUBLIC_KEY) {
     const err = 'VITE_VAPID_PUBLIC_KEY is empty in this build.';
     updatePushPipelineStatus({
@@ -427,34 +450,12 @@ export async function forceSubscribeAndSavePlate(
       plate,
       plateHashPrefix: null,
       vapidStatus,
-      permission: getNotificationPermission(),
+      permission: perm,
       endpointHost: null,
       step: 'VAPID_MISSING',
       error: err,
     };
   }
-
-  let perm = getNotificationPermission();
-  if (perm === 'default') {
-    perm = await requestBrowserNotificationPermission();
-  }
-  if (perm !== 'granted') {
-    const err = `Notification.permission=${perm}`;
-    updatePushPipelineStatus({ push: 'SUB_SKIPPED', db: 'DB_SKIPPED', lastError: err });
-    addSosDiagnosticLog('warn', `[force:${plate}] PERMISSION_BLOCKED: ${err}`);
-    return {
-      ok: false,
-      plate,
-      plateHashPrefix: null,
-      vapidStatus,
-      permission: perm,
-      endpointHost: null,
-      step: `PERM_${perm.toUpperCase()}`,
-      error: err,
-    };
-  }
-
-  setNotificationsEnabledPreference(true);
 
   let plateHash: string;
   try {

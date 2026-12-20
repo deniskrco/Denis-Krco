@@ -349,7 +349,7 @@ export async function runSosPlateDryRunAudit(
     `[audit:${canonicalNormalized}] Push ${backendPushProbe.endpointHost}${backendPushProbe.endpointPath} status=${backendPushProbe.status ?? 'ERR'}${backendPushProbe.is410Gone ? ' [410 GONE]' : ''}${backendPushProbe.hasVapidHint ? ' [VAPID/AUTH]' : ''} body=${backendPushProbe.responseSummary}`
   );
 
-  if (typeof console !== 'undefined') {
+  if (import.meta.env.DEV && typeof console !== 'undefined') {
     console.info('[Parkingsabac SOS Audit]', report);
   }
 

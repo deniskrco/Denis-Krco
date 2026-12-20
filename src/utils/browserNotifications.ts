@@ -95,23 +95,28 @@ export async function requestBrowserNotificationPermission(): Promise<BrowserNot
       return current;
     }
 
-    const result = await new Promise<NotificationPermission>((resolve) => {
-      const maybePromise = window.Notification.requestPermission((legacyPerm) => {
-        resolve(legacyPerm);
+      const result = await new Promise<NotificationPermission>((resolve) => {
+        let settled = false;
+        const done = (value: NotificationPermission) => {
+          if (settled) return;
+          settled = true;
+          resolve(value);
+        };
+        const maybePromise = window.Notification.requestPermission((legacyPerm) => {
+          done(legacyPerm);
+        });
+        if (maybePromise && typeof maybePromise.then === 'function') {
+          maybePromise.then(done).catch(() => {
+            const actual = getNotificationPermission();
+            done(actual === 'unsupported' ? 'default' : actual);
+          });
+        }
       });
-      if (maybePromise && typeof maybePromise.then === 'function') {
-        maybePromise
-          .then(resolve)
-          .catch(() =>
-            resolve(getNotificationPermission() === 'granted' ? 'granted' : 'denied')
-          );
-      }
-    });
-    return result;
-  } catch {
-    return getNotificationPermission();
+      return result;
+    } catch {
+      return getNotificationPermission();
+    }
   }
-}
 
 export interface BrowserNotificationPayload {
   title: string;

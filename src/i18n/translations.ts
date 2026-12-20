@@ -511,43 +511,6 @@ export interface TranslationDictionary {
     testFailedNotEnabled: string;
     testFailedBlocked: string;
     testFailedUnsupported: string;
-    diagnosticsToggle: string;
-    diagnosticsRealtimePg: string;
-    diagnosticsRealtimeBc: string;
-    diagnosticsLastPoll: string;
-    diagnosticsNeverPolled: string;
-    diagnosticsSavedPlates: string;
-    diagnosticsLogsTitle: string;
-    diagnosticsNoLogs: string;
-    diagnosticsClearBtn: string;
-    diagnosticsSelfNotifyLabel: string;
-    diagnosticsSelfNotifyHint: string;
-    diagnosticsAuditBtn: string;
-    diagnosticsAuditRunning: string;
-    diagnosticsAuditNoPushBackend: string;
-    diagnosticsPipelineTitle: string;
-    diagnosticsForceSubscribeBtn: string;
-    diagnosticsForceSubscribing: string;
-    diagnosticsSwPushCount: string;
-    diagnosticsSendLivePushBtn: string;
-    diagnosticsSendingLivePush: string;
-    diagnosticsRawJsonTitle: string;
-    diagnosticsTelemetryTitle: string;
-    diagnosticsTelemetryCount: string;
-    diagnosticsTelemetryLastAt: string;
-    diagnosticsTelemetryNever: string;
-    diagnosticsTelemetryPayload: string;
-    diagnosticsTelemetryEmpty: string;
-    diagnosticsTelemetryPlateHash: string;
-    diagnosticsTelemetryRefreshBtn: string;
-    diagnosticsTelemetryClearBtn: string;
-    diagnosticsLocalSwTestBtn: string;
-    diagnosticsLocalSwTestSending: string;
-    diagnosticsLocalSwTestOk: string;
-    diagnosticsLocalSwTestFallback: (err: string) => string;
-    diagnosticsLocalSwTestErr: (err: string) => string;
-    diagnosticsLocalSwTestTitle: string;
-    diagnosticsLocalSwTestBody: string;
   };
   taxi: {
     triggerBtn: string;
@@ -1240,46 +1203,6 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
       testFailedNotEnabled: 'Prvo uključite obaveštenja iznad.',
       testFailedBlocked: 'Obaveštenja su blokirana u pregledaču.',
       testFailedUnsupported: 'Pregledač ne podržava sistemska obaveštenja.',
-      diagnosticsToggle: 'Dijagnostika (SOS uživo)',
-      diagnosticsRealtimePg: 'Postgres Realtime:',
-      diagnosticsRealtimeBc: 'SOS Broadcast:',
-      diagnosticsLastPoll: 'Poslednja provera:',
-      diagnosticsNeverPolled: 'Čeka se...',
-      diagnosticsSavedPlates: 'Sačuvane tablice:',
-      diagnosticsLogsTitle: 'Poslednji SOS događaji',
-      diagnosticsNoLogs: 'Još nema zabeleženih događaja u ovoj sesiji.',
-      diagnosticsClearBtn: 'Obriši log',
-      diagnosticsSelfNotifyLabel: 'Dozvoli samo-notifikacije (test na 1 uređaju)',
-      diagnosticsSelfNotifyHint:
-        'Privremeno za testiranje: ne preskače obaveštenje za SOS poslat sa ovog uređaja.',
-      diagnosticsAuditBtn: 'Dry-run test: SA123BA',
-      diagnosticsAuditRunning: 'Provera SA123BA...',
-      diagnosticsAuditNoPushBackend:
-        'Web Push je povezan (sw.js + send-sos-push): podesite VITE_VAPID_PUBLIC_KEY na frontendu i VAPID/service-role tajne na Supabase Edge funkciji.',
-      diagnosticsPipelineTitle: 'Status Web Push koraka',
-      diagnosticsForceSubscribeBtn: 'Forsiraj pretplatu i sačuvaj: SA123BA',
-      diagnosticsForceSubscribing: 'Pretplata SA123BA...',
-      diagnosticsSwPushCount: 'Primljeni SW push:',
-      diagnosticsSendLivePushBtn: 'Pošalji stvarni test push: SA123BA',
-      diagnosticsSendingLivePush: 'Slanje push SA123BA...',
-      diagnosticsRawJsonTitle: 'Raw JSON odgovor (send-sos-push)',
-      diagnosticsTelemetryTitle: 'SW Push telemetrija (IndexedDB)',
-      diagnosticsTelemetryCount: 'SW Push Received Count',
-      diagnosticsTelemetryLastAt: 'Last Push Timestamp',
-      diagnosticsTelemetryNever: 'Nikada',
-      diagnosticsTelemetryPayload: 'Last Payload Preview',
-      diagnosticsTelemetryEmpty: 'Nema zabeleženog payload-a.',
-      diagnosticsTelemetryPlateHash: 'Plate hash:',
-      diagnosticsTelemetryRefreshBtn: 'Osveži',
-      diagnosticsTelemetryClearBtn: 'Obriši',
-      diagnosticsLocalSwTestBtn: 'Send local SW test',
-      diagnosticsLocalSwTestSending: 'Slanje SW testa...',
-      diagnosticsLocalSwTestOk: 'Lokalna SW notifikacija poslata (registration.showNotification).',
-      diagnosticsLocalSwTestFallback: (err) =>
-        `Lokalna SW notifikacija poslata preko fallback-a (${err}).`,
-      diagnosticsLocalSwTestErr: (err) => `Lokalni SW test nije uspeo: ${err}`,
-      diagnosticsLocalSwTestTitle: 'Parkingsabac · Lokalni SW test',
-      diagnosticsLocalSwTestBody: 'Aktivni Service Worker može da prikaže notifikaciju na ovom uređaju.',
     },
     taxi: {
       triggerBtn: 'Taksi',
@@ -1975,46 +1898,6 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
       testFailedNotEnabled: 'Enable notifications above first.',
       testFailedBlocked: 'Notifications are blocked in your browser.',
       testFailedUnsupported: 'System notifications are unsupported in this browser.',
-      diagnosticsToggle: 'SOS Diagnostics',
-      diagnosticsRealtimePg: 'Postgres Realtime:',
-      diagnosticsRealtimeBc: 'SOS Broadcast:',
-      diagnosticsLastPoll: 'Last poll:',
-      diagnosticsNeverPolled: 'Waiting...',
-      diagnosticsSavedPlates: 'Saved plates:',
-      diagnosticsLogsTitle: 'Recent SOS events',
-      diagnosticsNoLogs: 'No events logged yet in this session.',
-      diagnosticsClearBtn: 'Clear log',
-      diagnosticsSelfNotifyLabel: 'Allow self-notifications (single-device test)',
-      diagnosticsSelfNotifyHint:
-        'Temporary test flag: stops skipping SOS alerts created on this device.',
-      diagnosticsAuditBtn: 'Dry-run audit: SA123BA',
-      diagnosticsAuditRunning: 'Auditing SA123BA...',
-      diagnosticsAuditNoPushBackend:
-        'Web Push is wired (sw.js + send-sos-push): configure VITE_VAPID_PUBLIC_KEY on the frontend and VAPID/service-role secrets in the Supabase Edge Function.',
-      diagnosticsPipelineTitle: 'Web Push pipeline status',
-      diagnosticsForceSubscribeBtn: 'Force subscribe & save: SA123BA',
-      diagnosticsForceSubscribing: 'Subscribing SA123BA...',
-      diagnosticsSwPushCount: 'SW pushes received:',
-      diagnosticsSendLivePushBtn: 'Send real test push: SA123BA',
-      diagnosticsSendingLivePush: 'Sending push SA123BA...',
-      diagnosticsRawJsonTitle: 'Raw JSON response (send-sos-push)',
-      diagnosticsTelemetryTitle: 'SW Push telemetry (IndexedDB)',
-      diagnosticsTelemetryCount: 'SW Push Received Count',
-      diagnosticsTelemetryLastAt: 'Last Push Timestamp',
-      diagnosticsTelemetryNever: 'Never',
-      diagnosticsTelemetryPayload: 'Last Payload Preview',
-      diagnosticsTelemetryEmpty: 'No payload recorded yet.',
-      diagnosticsTelemetryPlateHash: 'Plate hash:',
-      diagnosticsTelemetryRefreshBtn: 'Refresh',
-      diagnosticsTelemetryClearBtn: 'Clear',
-      diagnosticsLocalSwTestBtn: 'Send local SW test',
-      diagnosticsLocalSwTestSending: 'Sending SW test...',
-      diagnosticsLocalSwTestOk: 'Local SW notification sent (registration.showNotification).',
-      diagnosticsLocalSwTestFallback: (err) =>
-        `Local SW notification sent via fallback (${err}).`,
-      diagnosticsLocalSwTestErr: (err) => `Local SW test failed: ${err}`,
-      diagnosticsLocalSwTestTitle: 'Parkingsabac · Local SW test',
-      diagnosticsLocalSwTestBody: 'Active Service Worker can display notifications on this device.',
     },
     taxi: {
       triggerBtn: 'Taxi',

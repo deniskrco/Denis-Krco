@@ -1053,6 +1053,8 @@ Deno.serve(async (req: Request): Promise<Response> => {
       console.error('[send-sos-push] Delivery errors:', errors.slice(0, 10));
     }
 
+    console.log('push_result', JSON.stringify({ plateHash, matched: rows.length, sent, failed, removed, errors }));
+
     return jsonResponse({
       ok: true,
       dry_run: false,
