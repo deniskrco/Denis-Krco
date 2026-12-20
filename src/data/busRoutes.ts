@@ -325,4 +325,50 @@ export const ALL_SABAC_STOPS: BusStop[] = [
   { id: "osm-14080255939", name: "Stajalište #14080255939", lat: 44.7557526, lng: 19.6914187, osmId: "node/14080255939", needsName: true },
   { id: "osm-14484994013", name: "Šabac triangla (železničko stajalište)", lat: 44.765923, lng: 19.6906345, osmId: "node/14484994013" },
 ];
+export const BUS_REALTIME_CHANNEL = "bus-live";
+export const BUS_EVENT_LOCATION = "bus_location";
+export const BUS_EVENT_STOP = "bus_stop";
+export const BUS_BROADCAST_INTERVAL_MS = 5000;
+export const BUS_STALE_TIMEOUT_MS = 3 * 60 * 1000;
+
+export interface LiveBusPacket {
+  busId?: string;
+  routeId?: string;
+  lineCode?: string;
+  operator?: BusOperator | string;
+  lat: number;
+  lng: number;
+  heading?: number;
+  timestamp?: number;
+}
+
+export function computeHeadingDegrees(
+  lat1: number,
+  lng1: number,
+  lat2: number,
+  lng2: number
+): number {
+  const toRad = (deg: number) => (deg * Math.PI) / 180;
+  const toDeg = (rad: number) => (rad * 180) / Math.PI;
+
+  const dLng = toRad(lng2 - lng1);
+  const rLat1 = toRad(lat1);
+  const rLat2 = toRad(lat2);
+
+  const y = Math.sin(dLng) * Math.cos(rLat2);
+  const x =
+    Math.cos(rLat1) * Math.sin(rLat2) -
+    Math.sin(rLat1) * Math.cos(rLat2) * Math.cos(dLng);
+
+  return (toDeg(Math.atan2(y, x)) + 360) % 360;
+}
+
+export function isValidLiveBusPacket(packet: unknown): packet is LiveBusPacket {
+  if (!packet || typeof packet !== "object") return false;
+  const p = packet as Record<string, unknown>;
+  if (typeof p.lat !== "number" || typeof p.lng !== "number") return false;
+  if (!Number.isFinite(p.lat) || !Number.isFinite(p.lng)) return false;
+  // Okvir za širu okolinu Šapca
+  return p.lat >= 44.65 && p.lat <= 44.85 && p.lng >= 19.55 && p.lng <= 19.85;
+}
 
