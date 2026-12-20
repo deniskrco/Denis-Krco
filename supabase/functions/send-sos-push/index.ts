@@ -1,6 +1,9 @@
 // Self-contained Supabase Edge Function: send-sos-push
-// Zero external imports — ready to paste directly into Supabase Dashboard -> Edge Functions -> Via Editor.
+// Ready to paste directly into Supabase Dashboard -> Edge Functions -> Via Editor.
+// Uses Supabase Secret Key (with fallback to legacy SUPABASE_SERVICE_ROLE_KEY) via @supabase/supabase-js.
 // Implements RFC 8292 (VAPID ES256 JWT) and RFC 8291 (aes128gcm Web Push encryption) using Web Crypto.
+
+import { createClient } from 'npm:@supabase/supabase-js@2';
 
 const corsHeaders: Record<string, string> = {
   'Access-Control-Allow-Origin': '*',
@@ -9,6 +12,17 @@ const corsHeaders: Record<string, string> = {
 };
 
 const textEncoder = new TextEncoder();
+
+type SupabaseKeyEnvSource =
+  | 'SUPABASE_SECRET_KEY'
+  | 'SUPABASE_SECRET_KEYS'
+  | 'SUPABASE_SERVICE_ROLE_KEY';
+
+interface ResolvedSupabaseKey {
+  key: string;
+  envVar: SupabaseKeyEnvSource;
+  keyFormat: 'sb_secret' | 'legacy_jwt' | 'other';
+}
 
 interface SendSosPushBody {
   plate_hash?: string;
@@ -69,6 +83,120 @@ function cleanSecret(raw: string | undefined): string {
 
 function cleanBase64Secret(raw: string | undefined): string {
   return cleanSecret(raw).replace(/\s+/g, '');
+}
+
+function detectKeyFormat(key: string): 'sb_secret' | 'legacy_jwt' | 'other' {
+  if (key.startsWith('sb_secret_')) return 'sb_secret';
+  if (key.startsWith('eyJ') && key.split('.').length === 3) return 'legacy_jwt';
+  return 'other';
+}
+
+function extractKeyFromEntry(entry: unknown): string {
+  if (typeof entry === 'string') {
+    return cleanSecret(entry);
+  }
+  if (!entry || typeof entry !== 'object' || Array.isArray(entry)) {
+    return '';
+  }
+
+  const record = entry as Record<string, unknown>;
+  if (
+    record.active === false ||
+    record.enabled === false ||
+    record.revoked === true ||
+    record.disabled === true
+  ) {
+    return '';
+  }
+  if (typeof record.status === 'string') {
+    const status = record.status.trim().toLowerCase();
+    if (status === 'inactive' || status === 'revoked' || status === 'disabled' || status === 'expired') {
+      return '';
+    }
+  }
+
+  for (const field of ['key', 'secret', 'api_key', 'value', 'token'] as const) {
+    const candidate = record[field];
+    if (typeof candidate === 'string') {
+      const cleaned = cleanSecret(candidate);
+      if (cleaned) return cleaned;
+    }
+  }
+
+  return '';
+}
+
+function extractFirstActiveSecretKey(raw: string): string {
+  const cleaned = cleanSecret(raw);
+  if (!cleaned) return '';
+
+  if (cleaned.startsWith('{') || cleaned.startsWith('[')) {
+    try {
+      const parsed = JSON.parse(cleaned) as unknown;
+      if (Array.isArray(parsed)) {
+        for (const item of parsed) {
+          const candidate = extractKeyFromEntry(item);
+          if (candidate) return candidate;
+        }
+        return '';
+      }
+      if (parsed && typeof parsed === 'object') {
+        const record = parsed as Record<string, unknown>;
+        if ('default' in record) {
+          const defaultCandidate = extractKeyFromEntry(record.default);
+          if (defaultCandidate) return defaultCandidate;
+        }
+        for (const val of Object.values(record)) {
+          const candidate = extractKeyFromEntry(val);
+          if (candidate) return candidate;
+        }
+        return '';
+      }
+      return '';
+    } catch {
+      // Fall through to comma-separated parsing if value is not valid JSON
+    }
+  }
+
+  for (const part of cleaned.split(',')) {
+    const candidate = cleanSecret(part);
+    if (candidate) return candidate;
+  }
+  return '';
+}
+
+function resolveSupabaseAdminKey(): ResolvedSupabaseKey | null {
+  const directSecret = cleanSecret(Deno.env.get('SUPABASE_SECRET_KEY'));
+  if (directSecret) {
+    return {
+      key: directSecret,
+      envVar: 'SUPABASE_SECRET_KEY',
+      keyFormat: detectKeyFormat(directSecret),
+    };
+  }
+
+  const secretKeysRaw = Deno.env.get('SUPABASE_SECRET_KEYS');
+  if (secretKeysRaw) {
+    const parsedSecret = extractFirstActiveSecretKey(secretKeysRaw);
+    if (parsedSecret) {
+      return {
+        key: parsedSecret,
+        envVar: 'SUPABASE_SECRET_KEYS',
+        keyFormat: detectKeyFormat(parsedSecret),
+      };
+    }
+  }
+
+  const legacyServiceRole = cleanSecret(Deno.env.get('SUPABASE_SERVICE_ROLE_KEY'));
+  if (legacyServiceRole) {
+    return {
+      key: legacyServiceRole,
+      envVar: 'SUPABASE_SERVICE_ROLE_KEY',
+      keyFormat: detectKeyFormat(legacyServiceRole),
+    };
+  }
+
+  return null;
 }
 
 function sanitizeUrl(raw: unknown): string {
@@ -518,6 +646,7 @@ async function sendWebPush(params: {
 
 Deno.serve(async (req: Request): Promise<Response> => {
   let step = 'init';
+  let dbKeyEnv: SupabaseKeyEnvSource | null = null;
   try {
     if (req.method === 'OPTIONS') {
       return new Response(null, { status: 204, headers: corsHeaders });
@@ -532,21 +661,25 @@ Deno.serve(async (req: Request): Promise<Response> => {
     const vapidPrivateKey = cleanBase64Secret(Deno.env.get('VAPID_PRIVATE_KEY'));
     let vapidSubject = cleanSecret(Deno.env.get('VAPID_SUBJECT'));
     const supabaseUrl = cleanSecret(Deno.env.get('SUPABASE_URL')).replace(/\/+$/, '');
-    const serviceRoleKey = cleanSecret(Deno.env.get('SUPABASE_SERVICE_ROLE_KEY'));
+    const resolvedSupabaseKey = resolveSupabaseAdminKey();
+    dbKeyEnv = resolvedSupabaseKey?.envVar ?? null;
 
     const missingEnv: string[] = [];
     if (!vapidPublicKey) missingEnv.push('VAPID_PUBLIC_KEY');
     if (!vapidPrivateKey) missingEnv.push('VAPID_PRIVATE_KEY');
     if (!vapidSubject) missingEnv.push('VAPID_SUBJECT');
     if (!supabaseUrl) missingEnv.push('SUPABASE_URL');
-    if (!serviceRoleKey) missingEnv.push('SUPABASE_SERVICE_ROLE_KEY');
+    if (!resolvedSupabaseKey) {
+      missingEnv.push('SUPABASE_SECRET_KEY (or SUPABASE_SECRET_KEYS / SUPABASE_SERVICE_ROLE_KEY)');
+    }
 
-    if (missingEnv.length > 0) {
+    if (missingEnv.length > 0 || !resolvedSupabaseKey) {
       console.error('[send-sos-push] Missing required env keys:', missingEnv);
       return jsonResponse(
         {
           ok: false,
           step: 'env_check',
+          db_key_env: dbKeyEnv,
           error: `Missing required environment variable(s): ${missingEnv.join(', ')}`,
           missing_env: missingEnv,
           sent: 0,
@@ -624,24 +757,43 @@ Deno.serve(async (req: Request): Promise<Response> => {
       );
     }
 
+    step = 'db_init';
+    // Strictly initialize the admin client with the resolved server-side key.
+    // Never forward the incoming request's Authorization header to the DB client.
+    const supabaseAdmin = createClient(supabaseUrl, resolvedSupabaseKey.key, {
+      auth: {
+        persistSession: false,
+        autoRefreshToken: false,
+      },
+    });
+
     step = 'db_query';
-    const dbHeaders: Record<string, string> = {
-      apikey: serviceRoleKey,
-      Authorization: `Bearer ${serviceRoleKey}`,
-      Accept: 'application/json',
-    };
+    const {
+      data: rawRows,
+      error: queryError,
+      status: queryStatus,
+    } = await supabaseAdmin
+      .from('push_subscriptions')
+      .select('endpoint, p256dh, auth, platform')
+      .eq('plate_hash', plateHash);
 
-    const queryUrl = `${supabaseUrl}/rest/v1/push_subscriptions?select=endpoint,p256dh,auth,platform&plate_hash=eq.${encodeURIComponent(plateHash)}`;
-    const queryRes = await fetch(queryUrl, { method: 'GET', headers: dbHeaders });
-
-    if (!queryRes.ok) {
-      const errText = (await queryRes.text().catch(() => '')).trim().slice(0, 300);
-      console.error('[send-sos-push] DB query failed:', queryRes.status, errText);
+    if (queryError) {
+      console.error(
+        `[send-sos-push] DB query failed (env=${resolvedSupabaseKey.envVar}, format=${resolvedSupabaseKey.keyFormat}, status=${queryStatus}):`,
+        queryError.code,
+        queryError.message
+      );
       return jsonResponse(
         {
           ok: false,
           step: 'db_query',
-          error: `Failed to query push_subscriptions (HTTP ${queryRes.status}): ${errText || queryRes.statusText}`,
+          db_key_env: resolvedSupabaseKey.envVar,
+          db_key_format: resolvedSupabaseKey.keyFormat,
+          db_status: queryStatus,
+          db_error_code: queryError.code ?? null,
+          db_error_details: queryError.details ?? null,
+          db_error_hint: queryError.hint ?? null,
+          error: `Failed to query push_subscriptions using ${resolvedSupabaseKey.envVar} (HTTP ${queryStatus}): ${queryError.message}`,
           sent: 0,
           failed: 0,
           removed: 0,
@@ -651,8 +803,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
     }
 
     step = 'db_parse';
-    const rawRows = ((await queryRes.json()) ?? []) as PushSubscriptionRow[];
-    const rows = Array.isArray(rawRows) ? rawRows : [];
+    const rows: PushSubscriptionRow[] = Array.isArray(rawRows) ? (rawRows as PushSubscriptionRow[]) : [];
 
     const validSubscriptions: ValidatedSubscription[] = [];
     const errors: PushItemError[] = [];
@@ -693,6 +844,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
       return jsonResponse({
         ok: true,
         dry_run: true,
+        db_key_env: resolvedSupabaseKey.envVar,
         plate_hash: plateHash,
         matched_subscriptions: rows.length,
         valid_subscriptions: validSubscriptions.length,
@@ -720,6 +872,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
       return jsonResponse({
         ok: errors.length === 0,
         dry_run: false,
+        db_key_env: resolvedSupabaseKey.envVar,
         plate_hash: plateHash,
         matched_subscriptions: rows.length,
         sent: 0,
@@ -830,24 +983,32 @@ Deno.serve(async (req: Request): Promise<Response> => {
         let deleted = false;
         let delError: string | null = null;
         try {
-          const deleteUrl = `${supabaseUrl}/rest/v1/push_subscriptions?endpoint=eq.${encodeURIComponent(sub.endpoint)}&plate_hash=eq.${encodeURIComponent(plateHash)}`;
-          const deleteRes = await fetch(deleteUrl, { method: 'DELETE', headers: dbHeaders });
-          if (deleteRes.ok) {
+          const { error: deleteError, status: deleteStatus } = await supabaseAdmin
+            .from('push_subscriptions')
+            .delete()
+            .eq('endpoint', sub.endpoint)
+            .eq('plate_hash', plateHash);
+          if (!deleteError) {
             removed += 1;
             deleted = true;
           } else {
             failed += 1;
-            delError = `Failed to delete ${fail.status} subscription: HTTP ${deleteRes.status}`;
+            delError = `Failed to delete ${fail.status} subscription using ${resolvedSupabaseKey.envVar} (HTTP ${deleteStatus}): ${deleteError.message}`;
+            console.error(
+              `[send-sos-push] DB delete failed (env=${resolvedSupabaseKey.envVar}, format=${resolvedSupabaseKey.keyFormat}, status=${deleteStatus}):`,
+              deleteError.code,
+              deleteError.message
+            );
             errors.push({
               endpoint_host: sub.endpointHost,
               step: 'delete_stale',
-              status: deleteRes.status,
+              status: deleteStatus,
               error: delError,
             });
           }
         } catch (err) {
           failed += 1;
-          delError = err instanceof Error ? err.message : String(err);
+          delError = `Delete error using ${resolvedSupabaseKey.envVar}: ${err instanceof Error ? err.message : String(err)}`;
           errors.push({
             endpoint_host: sub.endpointHost,
             step: 'delete_stale',
@@ -895,6 +1056,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
     return jsonResponse({
       ok: true,
       dry_run: false,
+      db_key_env: resolvedSupabaseKey.envVar,
       plate_hash: plateHash,
       matched_subscriptions: rows.length,
       sent,
@@ -905,11 +1067,12 @@ Deno.serve(async (req: Request): Promise<Response> => {
     });
   } catch (err) {
     const errorMessage = err instanceof Error ? `${err.name}: ${err.message}` : String(err);
-    console.error(`[send-sos-push] Unhandled error at step="${step}":`, errorMessage);
+    console.error(`[send-sos-push] Unhandled error at step="${step}" (db_key_env=${dbKeyEnv ?? 'none'}):`, errorMessage);
     return jsonResponse(
       {
         ok: false,
         step,
+        db_key_env: dbKeyEnv,
         error: errorMessage,
         sent: 0,
         failed: 0,
