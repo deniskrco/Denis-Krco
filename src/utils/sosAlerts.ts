@@ -1,5 +1,6 @@
 import { isSupabaseConfigured, supabase, supabaseHost } from '../lib/supabase';
 import type { SosAlert, SosAlertStatus } from '../types/parking';
+import { checkActionCooldown, recordActionCooldown } from './antiAbuse';
 import { extractErrorMessage } from './networkError';
 import { addSosDiagnosticLog } from './sosDiagnostics';
 import { triggerSosPushEdgeFunction } from './webPush';
@@ -250,6 +251,8 @@ export async function createSosAlert(params: {
     throw new Error('Invalid plate or owner proof hash.');
   }
 
+  checkActionCooldown('sos_alert');
+
   const message_text = params.messageText.trim().slice(0, 160);
   const cleanHint = params.locationHint?.trim().slice(0, 120) || null;
   const now = new Date();
@@ -275,6 +278,7 @@ export async function createSosAlert(params: {
 
       const shortHash = plate_hash.slice(0, 8);
       if (!error && data) {
+        recordActionCooldown('sos_alert');
         const mapped = mapSosRow(data as SupabaseSosPublicRow);
         saveSentSosRecord(mapped);
         addSosDiagnosticLog(
@@ -318,6 +322,7 @@ export async function createSosAlert(params: {
     expires_at,
   };
   writeLocalSosAlerts([localAlert, ...readLocalSosAlerts()]);
+  recordActionCooldown('sos_alert');
   const publicAlert = toPublicSosAlert(localAlert);
   saveSentSosRecord(publicAlert);
   broadcastLocalSos(publicAlert);

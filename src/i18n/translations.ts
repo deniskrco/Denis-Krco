@@ -639,7 +639,64 @@ export interface TranslationDictionary {
       geoUnavailable: string;
       geoTimeout: string;
       geoUnknown: string;
+      geoOutOfBounds: string;
+      trackingDisabledNotice: string;
     };
+  };
+  adminPage: {
+    brandTitle: string;
+    backToMap: string;
+    logoutBtn: string;
+    supabaseMissing: string;
+    verifyingAccess: string;
+    loginTitle: string;
+    loginSubtitle: string;
+    emailLabel: string;
+    passwordLabel: string;
+    signInBtn: string;
+    signingInBtn: string;
+    invalidCredentials: string;
+    unauthorizedTitle: string;
+    unauthorizedBody: string;
+    accessCheckFailed: string;
+    appAdminsMissing: string;
+    dashboardTitle: string;
+    refreshBtn: string;
+    loadingLabel: string;
+    busToggleTitle: string;
+    busToggleSubtitle: string;
+    busStatusVisible: string;
+    busStatusHidden: string;
+    sosHeading: string;
+    noSosAlerts: string;
+    sosLoadError: string;
+    sosDeleteError: string;
+    deleteBtn: string;
+    deletingBtn: string;
+    confirmDeleteBtn: string;
+    cancelBtn: string;
+    driversHeading: string;
+    driversTableMissing: string;
+    driversLoadError: string;
+    driverValidation: string;
+    driverAddError: string;
+    driverToggleError: string;
+    driverDeleteError: string;
+    driverNamePlaceholder: string;
+    driverPinPlaceholder: string;
+    addDriverBtn: string;
+    addingBtn: string;
+    noDrivers: string;
+    showPinsBtn: string;
+    hidePinsBtn: string;
+    activeStatus: string;
+    disabledStatus: string;
+    disablePinBtn: string;
+    enablePinBtn: string;
+  };
+  antiAbuse: {
+    outOfBoundsError: string;
+    cooldownError: (seconds: number) => string;
   };
 }
 
@@ -1399,7 +1456,64 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
         geoUnavailable: 'GPS lokacija nije dostupna na ovom uređaju.',
         geoTimeout: 'Isteklo vreme za GPS signal — proverite signal na otvorenom.',
         geoUnknown: 'Greška pri očitavanju GPS lokacije.',
+        geoOutOfBounds: 'GPS lokacija je van područja Šapca — emitovanje je blokirano.',
+        trackingDisabledNotice: 'Uživo praćenje autobusa je trenutno privremeno isključeno od strane administratora.',
       },
+    },
+    adminPage: {
+      brandTitle: 'Parkingsabac · Admin',
+      backToMap: 'Nazad na mapu',
+      logoutBtn: 'Odjavi se',
+      supabaseMissing: 'Supabase nije podešen u ovom okruženju.',
+      verifyingAccess: 'Provera admin pristupa...',
+      loginTitle: 'Admin prijava',
+      loginSubtitle: 'Prijavite se putem Supabase naloga sa admin pravima.',
+      emailLabel: 'Email adresa',
+      passwordLabel: 'Lozinka',
+      signInBtn: 'Prijavi se',
+      signingInBtn: 'Prijavljivanje...',
+      invalidCredentials: 'Neispravan email ili lozinka.',
+      unauthorizedTitle: 'Pristup odbijen',
+      unauthorizedBody: 'Ovaj nalog nije na listi administratora (app_admins).',
+      accessCheckFailed: 'Nije uspela provera admin statusa.',
+      appAdminsMissing: 'Tabela app_admins još nije kreirana. Pokrenite SQL skriptu u Supabase SQL Editoru.',
+      dashboardTitle: 'Verifikovani Admin Panel',
+      refreshBtn: 'Osveži',
+      loadingLabel: 'Učitavanje...',
+      busToggleTitle: 'Uživo praćenje autobusa',
+      busToggleSubtitle: 'Brzo sakrijte ili isključite sloj gradskih autobusa i pokretanje smena.',
+      busStatusVisible: 'Uključeno (vidljivo)',
+      busStatusHidden: 'Isključeno (sakriveno)',
+      sosHeading: 'Aktivni / nedavni SOS pozivi',
+      noSosAlerts: 'Nema SOS poziva.',
+      sosLoadError: 'Nije uspelo učitavanje SOS poziva.',
+      sosDeleteError: 'Nije uspelo brisanje SOS poziva. Proverite RLS politiku za app_admins.',
+      deleteBtn: 'Obriši',
+      deletingBtn: 'Brisanje...',
+      confirmDeleteBtn: 'Potvrdi',
+      cancelBtn: 'Otkaži',
+      driversHeading: 'Vozači autobusa (PIN upravljanje)',
+      driversTableMissing: 'Tabela bus_drivers još nije kreirana. Pokrenite migraciju 005_admin_and_bus_drivers.sql u Supabase SQL Editoru.',
+      driversLoadError: 'Nije uspelo učitavanje liste vozača.',
+      driverValidation: 'Unesite ime vozača i PIN kod.',
+      driverAddError: 'Nije uspelo dodavanje vozača (proverite da li je PIN jedinstven).',
+      driverToggleError: 'Nije uspela promena statusa vozača.',
+      driverDeleteError: 'Nije uspelo brisanje vozača.',
+      driverNamePlaceholder: 'Ime vozača',
+      driverPinPlaceholder: 'Jedinstveni PIN',
+      addDriverBtn: 'Dodaj',
+      addingBtn: 'Dodavanje...',
+      noDrivers: 'Nema dodatih vozača autobusa.',
+      showPinsBtn: 'Prikaži PIN-ove',
+      hidePinsBtn: 'Sakrij PIN-ove',
+      activeStatus: 'Aktivan',
+      disabledStatus: 'Isključen',
+      disablePinBtn: 'Onemogući PIN',
+      enablePinBtn: 'Aktiviraj PIN',
+    },
+    antiAbuse: {
+      outOfBoundsError: 'Koordinate su van područja Šapca.',
+      cooldownError: (seconds) => `Sačekajte još ${seconds}s pre sledeće prijave.`,
     },
   },
   en: {
@@ -2159,7 +2273,64 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
         geoUnavailable: 'GPS location is unavailable on this device.',
         geoTimeout: 'GPS signal timed out — check signal outdoors.',
         geoUnknown: 'Unable to read GPS location.',
+        geoOutOfBounds: 'GPS location is outside the Šabac area — broadcast blocked.',
+        trackingDisabledNotice: 'Live bus tracking is temporarily disabled by an administrator.',
       },
+    },
+    adminPage: {
+      brandTitle: 'Parkingsabac · Admin',
+      backToMap: 'Back to map',
+      logoutBtn: 'Sign out',
+      supabaseMissing: 'Supabase is not configured in this environment.',
+      verifyingAccess: 'Verifying admin access...',
+      loginTitle: 'Admin Sign In',
+      loginSubtitle: 'Sign in with a Supabase account listed in app_admins.',
+      emailLabel: 'Email address',
+      passwordLabel: 'Password',
+      signInBtn: 'Sign in',
+      signingInBtn: 'Signing in...',
+      invalidCredentials: 'Invalid email or password.',
+      unauthorizedTitle: 'Access denied',
+      unauthorizedBody: 'This account is not listed in app_admins.',
+      accessCheckFailed: 'Failed to verify admin status.',
+      appAdminsMissing: 'The app_admins table does not exist yet. Run the SQL snippet in Supabase SQL Editor.',
+      dashboardTitle: 'Verified Admin Dashboard',
+      refreshBtn: 'Refresh',
+      loadingLabel: 'Loading...',
+      busToggleTitle: 'Live Bus Tracking',
+      busToggleSubtitle: 'Quickly hide or disable the live bus map layer and shift broadcasts.',
+      busStatusVisible: 'Enabled (visible)',
+      busStatusHidden: 'Disabled (hidden)',
+      sosHeading: 'Active / Recent SOS Alerts',
+      noSosAlerts: 'No SOS alerts found.',
+      sosLoadError: 'Failed to load SOS alerts.',
+      sosDeleteError: 'Failed to delete SOS alert. Check your app_admins RLS policy.',
+      deleteBtn: 'Delete',
+      deletingBtn: 'Deleting...',
+      confirmDeleteBtn: 'Confirm',
+      cancelBtn: 'Cancel',
+      driversHeading: 'Bus Drivers (PIN Management)',
+      driversTableMissing: 'The bus_drivers table does not exist yet. Run 005_admin_and_bus_drivers.sql in Supabase SQL Editor.',
+      driversLoadError: 'Failed to load bus drivers.',
+      driverValidation: 'Enter both a driver name and a PIN code.',
+      driverAddError: 'Could not add driver (verify the PIN is unique).',
+      driverToggleError: 'Could not update driver status.',
+      driverDeleteError: 'Could not delete driver.',
+      driverNamePlaceholder: 'Driver name',
+      driverPinPlaceholder: 'Unique PIN',
+      addDriverBtn: 'Add',
+      addingBtn: 'Adding...',
+      noDrivers: 'No bus drivers added yet.',
+      showPinsBtn: 'Show PINs',
+      hidePinsBtn: 'Hide PINs',
+      activeStatus: 'Active',
+      disabledStatus: 'Disabled',
+      disablePinBtn: 'Disable PIN',
+      enablePinBtn: 'Enable PIN',
+    },
+    antiAbuse: {
+      outOfBoundsError: 'Coordinates are outside the Šabac area.',
+      cooldownError: (seconds) => `Please wait ${seconds}s before submitting another report.`,
     },
   },
 };

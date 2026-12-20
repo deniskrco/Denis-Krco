@@ -14,10 +14,22 @@ import {
   type LiveBusPacket,
 } from '../data/busRoutes';
 import { isSupabaseConfigured, supabase } from '../lib/supabase';
+import {
+  BUS_TRACKING_DISABLED_KEY,
+  BUS_TRACKING_TOGGLE_EVENT,
+  isBusTrackingDisabled,
+  isWithinSabacBounds,
+} from '../utils/antiAbuse';
 
 export type BusConnectionStatus = 'idle' | 'connecting' | 'connected' | 'error';
 
-export type BusGeoErrorCode = 'unavailable' | 'denied' | 'timeout' | 'unknown' | null;
+export type BusGeoErrorCode =
+  | 'unavailable'
+  | 'denied'
+  | 'timeout'
+  | 'out_of_bounds'
+  | 'unknown'
+  | null;
 
 export interface StartBusBroadcastArgs {
   operator: BusOperator;
@@ -81,6 +93,9 @@ export function useLiveBuses() {
   );
   const [geoError, setGeoError] = useState<BusGeoErrorCode>(null);
   const [busNowMs, setBusNowMs] = useState<number>(() => Date.now());
+  const [isTrackingDisabled, setIsTrackingDisabled] = useState<boolean>(() =>
+    isBusTrackingDisabled()
+  );
 
   const channelRef = useRef<RealtimeChannel | null>(null);
   const shiftRef = useRef<ActiveShiftConfig | null>(null);
@@ -314,6 +329,10 @@ export function useLiveBuses() {
 
       const handleGeoSuccess = (position: GeolocationPosition) => {
         const { latitude, longitude, heading } = position.coords;
+        if (!isWithinSabacBounds(latitude, longitude)) {
+          setGeoError('out_of_bounds');
+          return;
+        }
         const prev = lastPositionRef.current;
         const computedHeading =
           typeof heading === 'number' && Number.isFinite(heading) && heading >= 0
@@ -411,6 +430,28 @@ export function useLiveBuses() {
     return active.sort((a, b) => b.updatedAt - a.updatedAt);
   }, [busMap, busNowMs]);
 
+  // Sync admin quick-disable toggle across tabs & stop broadcasting immediately if disabled
+  useEffect(() => {
+    const syncDisabled = () => {
+      const disabled = isBusTrackingDisabled();
+      setIsTrackingDisabled(disabled);
+      if (disabled && shiftRef.current) {
+        stopBroadcast();
+      }
+    };
+    const onStorage = (e: StorageEvent) => {
+      if (e.key === BUS_TRACKING_DISABLED_KEY || e.key === null) {
+        syncDisabled();
+      }
+    };
+    window.addEventListener(BUS_TRACKING_TOGGLE_EVENT, syncDisabled);
+    window.addEventListener('storage', onStorage);
+    return () => {
+      window.removeEventListener(BUS_TRACKING_TOGGLE_EVENT, syncDisabled);
+      window.removeEventListener('storage', onStorage);
+    };
+  }, [stopBroadcast]);
+
   return {
     buses,
     busNowMs,
@@ -421,6 +462,7 @@ export function useLiveBuses() {
     lastBroadcastAt,
     lastDriverCoords,
     geoError,
+    isTrackingDisabled,
     startBroadcast,
     stopBroadcast,
     updateBroadcastDirection,

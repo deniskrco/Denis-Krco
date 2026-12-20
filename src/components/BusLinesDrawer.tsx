@@ -32,6 +32,7 @@ import type {
   StartBusBroadcastArgs,
 } from '../hooks/useLiveBuses';
 import { useLanguage } from '../i18n/LanguageContext';
+import { isSupabaseConfigured, supabase } from '../lib/supabase';
 
 type BusDrawerTab = 'lines' | 'driver';
 
@@ -48,6 +49,7 @@ interface BusLinesDrawerProps {
   lastBroadcastAt: number | null;
   lastDriverCoords: { lat: number; lng: number } | null;
   geoError: BusGeoErrorCode;
+  isTrackingDisabled?: boolean;
   onToggleBusLayer: () => void;
   onSelectRoute: (route: BusRoute | null) => void;
   onSelectBusOnMap: (bus: LiveBusPacket) => void;
@@ -97,6 +99,7 @@ export const BusLinesDrawer: React.FC<BusLinesDrawerProps> = ({
   lastBroadcastAt,
   lastDriverCoords,
   geoError,
+  isTrackingDisabled = false,
   onToggleBusLayer,
   onSelectRoute,
   onSelectBusOnMap,
@@ -191,11 +194,36 @@ export const BusLinesDrawer: React.FC<BusLinesDrawerProps> = ({
     }
   };
 
-  const handleStartShift = () => {
+  const handleStartShift = async () => {
     setPinError(null);
-    if (isPinRequired && driverPin.trim() !== configuredPin) {
+    if (isTrackingDisabled) {
+      setPinError(t.buses.driver.trackingDisabledNotice);
+      return;
+    }
+
+    const enteredPin = driverPin.trim();
+    if (isPinRequired && enteredPin !== configuredPin) {
       setPinError(t.buses.driver.invalidPinError);
       return;
+    }
+
+    // If a PIN is entered and Supabase is configured, verify it against bus_drivers (is_active = true)
+    if (enteredPin && !isPinRequired && isSupabaseConfigured && supabase) {
+      const { data, error } = await supabase.rpc('verify_bus_driver_pin', {
+        p_pin: enteredPin,
+        p_operator: driverOperator,
+      });
+      const isMissingRpc =
+        error &&
+        (error.code === '42883' ||
+          error.code === 'PGRST202' ||
+          (error.message ?? '').toLowerCase().includes('verify_bus_driver_pin'));
+      if (!isMissingRpc) {
+        if (error || data !== true) {
+          setPinError(t.buses.driver.invalidPinError);
+          return;
+        }
+      }
     }
 
     if (!selectedDriverRoute) return;
@@ -234,9 +262,11 @@ export const BusLinesDrawer: React.FC<BusLinesDrawerProps> = ({
         ? t.buses.driver.geoUnavailable
         : geoError === 'timeout'
           ? t.buses.driver.geoTimeout
-          : geoError === 'unknown'
-            ? t.buses.driver.geoUnknown
-            : null;
+          : geoError === 'out_of_bounds'
+            ? t.buses.driver.geoOutOfBounds
+            : geoError === 'unknown'
+              ? t.buses.driver.geoUnknown
+              : null;
 
   return (
     <div
@@ -714,6 +744,15 @@ export const BusLinesDrawer: React.FC<BusLinesDrawerProps> = ({
                 </div>
               )}
 
+              {isTrackingDisabled && (
+                <div
+                  role="alert"
+                  className="rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs font-semibold text-amber-950"
+                >
+                  {t.buses.driver.trackingDisabledNotice}
+                </div>
+              )}
+
               {/* Start / Stop Shift CTA */}
               {isBroadcasting ? (
                 <button
@@ -727,8 +766,9 @@ export const BusLinesDrawer: React.FC<BusLinesDrawerProps> = ({
               ) : (
                 <button
                   type="button"
-                  onClick={handleStartShift}
-                  className="flex min-h-[46px] w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-sky-600 px-4 py-2.5 text-sm font-extrabold text-white shadow-sm transition-colors hover:bg-sky-700"
+                  disabled={isTrackingDisabled}
+                  onClick={() => void handleStartShift()}
+                  className="flex min-h-[46px] w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-sky-600 px-4 py-2.5 text-sm font-extrabold text-white shadow-sm transition-colors hover:bg-sky-700 disabled:opacity-50"
                 >
                   <Play className="h-4 w-4 shrink-0 fill-current" aria-hidden="true" />
                   {t.buses.driver.startShiftBtn}

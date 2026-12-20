@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import L from 'leaflet';
 import {
+  CircleMarker,
   MapContainer,
   TileLayer,
   ZoomControl,
@@ -168,6 +169,14 @@ export const ParkingMapView: React.FC<ParkingMapViewProps> = ({
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [isSosModalOpen, setIsSosModalOpen] = useState(false);
 
+  // [DEV-ONLY] Temporary coordinate picker for fine-tuning bus stop coordinates in src/data/busRoutes.ts
+  const [isDevCoordPickerActive, setIsDevCoordPickerActive] = useState(false);
+  const [devPickedPin, setDevPickedPin] = useState<{
+    lat: number;
+    lng: number;
+    snippet: string;
+  } | null>(null);
+
   const [isTaxiDrawerOpen, setIsTaxiDrawerOpen] = useState(false);
   const [showTaxiLayer, setShowTaxiLayer] = useState(true);
   const [selectedTaxiCode, setSelectedTaxiCode] = useState<string | null>(null);
@@ -196,6 +205,7 @@ export const ParkingMapView: React.FC<ParkingMapViewProps> = ({
     lastBroadcastAt: lastBusBroadcastAt,
     lastDriverCoords: lastBusDriverCoords,
     geoError: busGeoError,
+    isTrackingDisabled: isBusTrackingDisabled,
     startBroadcast: startBusBroadcast,
     stopBroadcast: stopBusBroadcast,
     updateBroadcastDirection: updateBusBroadcastDirection,
@@ -369,17 +379,32 @@ export const ParkingMapView: React.FC<ParkingMapViewProps> = ({
     setSavedPlates(removePlate(plate));
   }, []);
 
-  const handleMapTap = useCallback((coords: { lat: number; lng: number }) => {
-    mapRef.current?.closePopup();
-    setSelectedSpotId(null);
-    setActionError(null);
-    setFormError(null);
-    setDraftPin({
-      lat: coords.lat,
-      lng: coords.lng,
-      sourceKind: 'tapped',
-    });
-  }, []);
+  const handleMapTap = useCallback(
+    (coords: { lat: number; lng: number }) => {
+      if (import.meta.env.DEV && isDevCoordPickerActive) {
+        const lat = Number(coords.lat.toFixed(5));
+        const lng = Number(coords.lng.toFixed(5));
+        const snippet = `{ lat: ${lat.toFixed(5)}, lng: ${lng.toFixed(5)} },`;
+        setDevPickedPin({ lat, lng, snippet });
+        console.log(snippet);
+        void navigator.clipboard?.writeText(snippet).catch(() => {
+          // Clipboard may be blocked without focus; snippet is logged and shown in badge
+        });
+        showToast(`Copied: ${snippet}`);
+        return;
+      }
+      mapRef.current?.closePopup();
+      setSelectedSpotId(null);
+      setActionError(null);
+      setFormError(null);
+      setDraftPin({
+        lat: coords.lat,
+        lng: coords.lng,
+        sourceKind: 'tapped',
+      });
+    },
+    [isDevCoordPickerActive, showToast]
+  );
 
   const handleMarkHereClick = useCallback(() => {
     mapRef.current?.closePopup();
@@ -885,10 +910,12 @@ export const ParkingMapView: React.FC<ParkingMapViewProps> = ({
               <span className="h-2.5 w-2.5 rounded-sm border border-slate-900/40 bg-yellow-400" />
               {t.taxi.nearest.legendLabel}
             </span>
-            <span className="inline-flex items-center gap-1">
-              <span className="h-2.5 w-2.5 rounded-sm bg-sky-600" />
-              {t.buses.legendLabel}
-            </span>
+            {!isBusTrackingDisabled && (
+              <span className="inline-flex items-center gap-1">
+                <span className="h-2.5 w-2.5 rounded-sm bg-sky-600" />
+                {t.buses.legendLabel}
+              </span>
+            )}
           </div>
         </div>
 
@@ -1173,7 +1200,7 @@ export const ParkingMapView: React.FC<ParkingMapViewProps> = ({
             />
           )}
 
-          {showBusLayer && (
+          {showBusLayer && !isBusTrackingDisabled && (
             <BusMarkerLayer
               buses={buses}
               selectedRouteId={selectedBusRouteId}
@@ -1188,6 +1215,19 @@ export const ParkingMapView: React.FC<ParkingMapViewProps> = ({
           )}
 
           {draftPin && <DraftSpotPin position={{ lat: draftPin.lat, lng: draftPin.lng }} />}
+
+          {import.meta.env.DEV && isDevCoordPickerActive && devPickedPin && (
+            <CircleMarker
+              center={[devPickedPin.lat, devPickedPin.lng]}
+              radius={6}
+              pathOptions={{
+                color: '#0f172a',
+                weight: 2,
+                fillColor: '#f43f5e',
+                fillOpacity: 0.95,
+              }}
+            />
+          )}
         </MapContainer>
 
         {/* Mobile Floating Filter Strip (top overlay, compact) */}
@@ -1282,20 +1322,50 @@ export const ParkingMapView: React.FC<ParkingMapViewProps> = ({
           </div>
         </div>
 
+        {/* [DEV-ONLY] Temporary Coordinate Picker Toggle */}
+        {import.meta.env.DEV && (
+          <div className="pointer-events-none absolute bottom-24 left-14 z-[1001] flex flex-wrap items-center gap-2 lg:bottom-8">
+            <button
+              type="button"
+              onClick={() => {
+                setIsDevCoordPickerActive((prev) => {
+                  const next = !prev;
+                  if (!next) setDevPickedPin(null);
+                  return next;
+                });
+              }}
+              className={`pointer-events-auto inline-flex min-h-[34px] cursor-pointer items-center gap-1.5 rounded-xl border px-2.5 py-1 font-mono text-[11px] font-bold shadow-md backdrop-blur-md transition-colors ${
+                isDevCoordPickerActive
+                  ? 'border-rose-600 bg-rose-600 text-white hover:bg-rose-700'
+                  : 'border-slate-300 bg-white/95 text-slate-700 hover:bg-slate-100'
+              }`}
+            >
+              <span>{isDevCoordPickerActive ? 'Pick coords: ON' : 'Pick coords'}</span>
+            </button>
+            {isDevCoordPickerActive && devPickedPin && (
+              <span className="pointer-events-auto rounded-xl border border-slate-800 bg-slate-900/95 px-2.5 py-1 font-mono text-[11px] font-semibold text-emerald-300 shadow-md">
+                {devPickedPin.snippet}
+              </span>
+            )}
+          </div>
+        )}
+
         {/* Floating Quick Actions: Taksi na mapi + SOS / Blokiran sam + Gde sam parkirao */}
         <div className="pointer-events-none absolute top-16 right-3 left-3 z-[1001] flex flex-wrap items-center justify-end gap-2 lg:left-auto lg:top-4 lg:right-4">
-          <button
-            type="button"
-            onClick={() => setIsBusDrawerOpen(true)}
-            aria-label={t.buses.triggerAria}
-            className="pointer-events-auto inline-flex min-h-[42px] items-center gap-1.5 rounded-2xl border border-sky-700 bg-sky-600 px-3.5 py-2 text-xs font-extrabold text-white shadow-lg transition-all hover:bg-sky-700 active:scale-95 cursor-pointer"
-          >
-            <Bus className="h-4 w-4 shrink-0" aria-hidden="true" />
-            <span>
-              {t.buses.triggerBtn}
-              {buses.length > 0 ? ` (${buses.length})` : ''}
-            </span>
-          </button>
+          {!isBusTrackingDisabled && (
+            <button
+              type="button"
+              onClick={() => setIsBusDrawerOpen(true)}
+              aria-label={t.buses.triggerAria}
+              className="pointer-events-auto inline-flex min-h-[42px] items-center gap-1.5 rounded-2xl border border-sky-700 bg-sky-600 px-3.5 py-2 text-xs font-extrabold text-white shadow-lg transition-all hover:bg-sky-700 active:scale-95 cursor-pointer"
+            >
+              <Bus className="h-4 w-4 shrink-0" aria-hidden="true" />
+              <span>
+                {t.buses.triggerBtn}
+                {buses.length > 0 ? ` (${buses.length})` : ''}
+              </span>
+            </button>
+          )}
 
           <button
             type="button"
@@ -1609,6 +1679,7 @@ export const ParkingMapView: React.FC<ParkingMapViewProps> = ({
           lastBroadcastAt={lastBusBroadcastAt}
           lastDriverCoords={lastBusDriverCoords}
           geoError={busGeoError}
+          isTrackingDisabled={isBusTrackingDisabled}
           onToggleBusLayer={() => setShowBusLayer((prev) => !prev)}
           onSelectRoute={(route) => {
             setShowBusLayer(true);

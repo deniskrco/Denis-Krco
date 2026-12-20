@@ -490,6 +490,7 @@ export const SosAlertListener: React.FC = () => {
       realtimeBroadcastStatus: 'connecting',
     });
 
+    let hadPgError = false;
     const pgChannel = client
       .channel('sos_alerts_global_and_local_watch')
       .on(
@@ -548,11 +549,26 @@ export const SosAlertListener: React.FC = () => {
         updateSosDiagnosticsStatus({ realtimePgStatus: mappedStatus });
         if (mappedStatus === 'SUBSCRIBED') {
           addSosDiagnosticLog('info', 'Realtime postgres_changes subscribed (sos_alerts)');
+          if (hadPgError) {
+            hadPgError = false;
+            void syncActiveAlerts();
+          }
         } else if (mappedStatus === 'CHANNEL_ERROR' || mappedStatus === 'TIMED_OUT') {
+          hadPgError = true;
+          const errMsg = err?.message ?? '';
+          const lowerMsg = errMsg.toLowerCase();
+          const isTransientTransport =
+            mappedStatus === 'TIMED_OUT' ||
+            lowerMsg.includes('transport failure') ||
+            lowerMsg.includes('connection lost') ||
+            lowerMsg.includes('socket closed');
+
           addSosDiagnosticLog(
-            'warn',
-            `Realtime postgres_changes ${mappedStatus}${err ? `: ${err.message}` : ''}`
+            isTransientTransport ? 'info' : 'warn',
+            `Realtime postgres_changes ${mappedStatus}${errMsg ? `: ${errMsg}` : ''}`
           );
+          // Immediately catch up via REST polling while Realtime auto-reconnects
+          void syncActiveAlerts();
         }
       });
 

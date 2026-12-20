@@ -19,6 +19,12 @@ import { HowItWorksModal } from './components/HowItWorksModal';
 import { AdminPinModal } from './components/AdminPinModal';
 import { NotificationToggle } from './components/NotificationToggle';
 import { InstallAppPrompt } from './components/InstallAppPrompt';
+import { AdminPage } from './components/AdminPage';
+
+function isCurrentPathAdmin(): boolean {
+  if (typeof window === 'undefined') return false;
+  return /^\/admin\/?$/i.test(window.location.pathname);
+}
 
 export default function App() {
   const { lang, setLang, t } = useLanguage();
@@ -26,6 +32,20 @@ export default function App() {
   const [user, setUser] = useState<User | null>(null);
   const [authError, setAuthError] = useState<string | null>(null);
   const [isGuideOpen, setIsGuideOpen] = useState(false);
+  const [isAdminRoute, setIsAdminRoute] = useState<boolean>(() => isCurrentPathAdmin());
+
+  useEffect(() => {
+    const onPopState = () => setIsAdminRoute(isCurrentPathAdmin());
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, []);
+
+  const navigateHome = () => {
+    if (typeof window !== 'undefined' && window.location.pathname !== '/') {
+      window.history.pushState({}, '', '/');
+    }
+    setIsAdminRoute(false);
+  };
 
   const {
     spots,
@@ -58,6 +78,10 @@ export default function App() {
       setAuthError(getFriendlyErrorMessage(err, t.hooks.networkError, t.header.signInCancelled));
     }
   };
+
+  if (isAdminRoute) {
+    return <AdminPage onExit={navigateHome} />;
+  }
 
   return (
     <div className="flex h-dvh w-full flex-col overflow-hidden bg-slate-50 text-slate-900">

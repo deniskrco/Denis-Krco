@@ -162,11 +162,17 @@ export function addSosDiagnosticLog(
 
   if (typeof console !== 'undefined' && level === 'warn') {
     const lower = message.toLowerCase();
+    const isTransientRealtimeDrop =
+      lower.includes('transport failure') ||
+      lower.includes('connection lost') ||
+      lower.includes('socket closed') ||
+      lower.includes('timed_out');
     if (
-      lower.includes('err') ||
-      lower.includes('fail') ||
-      lower.includes('exception') ||
-      lower.includes('rejected')
+      !isTransientRealtimeDrop &&
+      (lower.includes('err') ||
+        lower.includes('fail') ||
+        lower.includes('exception') ||
+        lower.includes('rejected'))
     ) {
       console.error('[Parkingsabac SOS]', message);
     }

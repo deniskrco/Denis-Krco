@@ -10,6 +10,11 @@ import {
 } from '../types/parking';
 import { adminDeleteRecord } from '../utils/adminMode';
 import {
+  assertWithinSabacBounds,
+  checkActionCooldown,
+  recordActionCooldown,
+} from '../utils/antiAbuse';
+import {
   getSpotNotificationsEnabledPreference,
   showBrowserNotification,
 } from '../utils/browserNotifications';
@@ -560,6 +565,8 @@ export function useParkingSpots() {
         throw new Error(dict.hooks.duplicateError);
       }
 
+      assertWithinSabacBounds(payload.lat, payload.lng, dict.antiAbuse.outOfBoundsError);
+      checkActionCooldown('parking_report', dict.antiAbuse.cooldownError);
       enforceLocalRateLimit(dict.hooks.rateLimitError);
 
       const nowIso = new Date(currentNow).toISOString();
@@ -666,6 +673,7 @@ export function useParkingSpots() {
         }
 
         const spot = mapRowToParkingSpot(data as SupabaseSpotRow, localMeta);
+        recordActionCooldown('parking_report');
         ownCreatedSpotIdsRef.current.add(spot.id);
         knownSpotIdsRef.current.add(spot.id);
         upsertSpot(spot);
@@ -687,6 +695,7 @@ export function useParkingSpots() {
       }
 
       checkSpotCooldown(spotId, dict.hooks.cooldownError);
+      checkActionCooldown('parking_report', dict.antiAbuse.cooldownError);
       enforceLocalRateLimit(dict.hooks.rateLimitError);
 
       try {
@@ -762,6 +771,7 @@ export function useParkingSpots() {
         }
 
         recordSpotCooldown(spotId);
+        recordActionCooldown('parking_report');
         const spot = mapRowToParkingSpot(updated as SupabaseSpotRow);
         spot.confirmations = nextCount;
         spot.confirmations_count = nextCount;
@@ -784,6 +794,7 @@ export function useParkingSpots() {
       }
 
       checkSpotCooldown(spotId, dict.hooks.cooldownError);
+      checkActionCooldown('parking_report', dict.antiAbuse.cooldownError);
       enforceLocalRateLimit(dict.hooks.rateLimitError);
 
       const localSpot = rawSpotsRef.current.find((s) => s.id === spotId);
@@ -866,6 +877,7 @@ export function useParkingSpots() {
         }
 
         recordSpotCooldown(spotId);
+        recordActionCooldown('parking_report');
         const spot = mapRowToParkingSpot(updated as SupabaseSpotRow);
         upsertSpot(spot);
         setNowMs(Date.now());
