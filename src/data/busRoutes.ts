@@ -1,4 +1,8 @@
 export type BusOperator = "Duga" | "Mačva Express";
+export const BUS_OPERATORS: readonly BusOperator[] = [
+  "Duga",
+  "Mačva Express",
+];
 
 export type BusDirection = "departure" | "return";
 
