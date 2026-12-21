@@ -15,6 +15,7 @@ import {
   Minus,
   Navigation,
   OctagonAlert,
+  Pencil,
   Plus,
   Send,
   ShieldAlert,
@@ -62,6 +63,20 @@ interface ParkingPinProps {
   onUpdateVenueOffer: (spotId: string, nextOffer: string | null) => Promise<void>;
   onTogglePrivateAvailability: (spotId: string, nextFree: boolean) => Promise<void>;
   onDeleteSpot: (spotId: string) => Promise<void>;
+  onAdminUpdateSpot: (
+    spotId: string,
+    updates: Partial<{
+      title: string;
+      description: string | null;
+      status: ParkingSpot['status'];
+      is_free: boolean;
+      venue_name: string | null;
+      capacity: number;
+      available_spots: number;
+      access_note: string | null;
+      daily_offer: string | null;
+    }>
+  ) => Promise<boolean>;
   onAdminDeleteSpot: (spotId: string) => Promise<boolean>;
 }
 
@@ -95,6 +110,7 @@ export const ParkingPin: React.FC<ParkingPinProps> = ({
   onUpdateVenueOffer,
   onTogglePrivateAvailability,
   onDeleteSpot,
+  onAdminUpdateSpot,
   onAdminDeleteSpot,
 }) => {
   const { t } = useLanguage();
@@ -112,10 +128,33 @@ export const ParkingPin: React.FC<ParkingPinProps> = ({
   const [replyDrafts, setReplyDrafts] = useState<Record<string, string>>({});
   const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
   const [adminConfirmOpen, setAdminConfirmOpen] = useState(false);
+  const [adminEditOpen, setAdminEditOpen] = useState(false);
+  const [editTitle, setEditTitle] = useState(spot.title);
+  const [editStatus, setEditStatus] = useState<ParkingSpot['status']>(spot.status);
+  const [editIsFree, setEditIsFree] = useState<boolean>(spot.isFree);
+  const [editDescription, setEditDescription] = useState(spot.description ?? '');
+  const [editVenueName, setEditVenueName] = useState(spot.venue_name ?? '');
+  const [editAccessNote, setEditAccessNote] = useState(spot.access_note ?? '');
+  const [editDailyOffer, setEditDailyOffer] = useState(spot.daily_offer ?? '');
+  const [editCapacity, setEditCapacity] = useState(String(spot.capacity ?? 1));
+  const [editAvailable, setEditAvailable] = useState(String(spot.available_spots ?? 0));
 
   useEffect(() => {
     setOfferDraft(spot.daily_offer ?? '');
   }, [spot.daily_offer]);
+
+  useEffect(() => {
+    if (!adminEditOpen) return;
+    setEditTitle(spot.title);
+    setEditStatus(spot.status);
+    setEditIsFree(spot.isFree);
+    setEditDescription(spot.description ?? '');
+    setEditVenueName(spot.venue_name ?? '');
+    setEditAccessNote(spot.access_note ?? '');
+    setEditDailyOffer(spot.daily_offer ?? '');
+    setEditCapacity(String(spot.capacity ?? 1));
+    setEditAvailable(String(spot.available_spots ?? 0));
+  }, [adminEditOpen, spot]);
 
   const isFreeNow = spot.status === 'free_now';
   const isAlwaysFree = spot.status === 'always_free';
@@ -1117,21 +1156,162 @@ export const ParkingPin: React.FC<ParkingPinProps> = ({
           )}
 
           {isAdmin && (
-            <div className="mt-3 border-t border-slate-200 pt-2.5">
-              {!adminConfirmOpen ? (
-                <button
-                  type="button"
-                  disabled={isUpdating}
-                  onClick={(e) => {
+            <div
+              className="mt-3 border-t border-slate-200 pt-2.5 space-y-2"
+              onClick={(e) => e.stopPropagation()}
+              onMouseDown={(e) => e.stopPropagation()}
+              onTouchStart={(e) => e.stopPropagation()}
+            >
+              {adminEditOpen ? (
+                <form
+                  onSubmit={(e) => {
+                    e.preventDefault();
                     e.stopPropagation();
-                    setAdminConfirmOpen(true);
+                    const cap = Math.max(1, Math.min(500, Math.round(Number(editCapacity) || 1)));
+                    const avail = Math.max(0, Math.min(cap, Math.round(Number(editAvailable) || 0)));
+                    void onAdminUpdateSpot(spot.id, {
+                      title: editTitle.trim() || spot.title,
+                      status: editStatus,
+                      is_free: editIsFree,
+                      description: editDescription.trim() || null,
+                      venue_name: editVenueName.trim() || null,
+                      access_note: editAccessNote.trim() || null,
+                      daily_offer: editDailyOffer.trim() || null,
+                      capacity: cap,
+                      available_spots: avail,
+                    }).then((ok) => {
+                      if (ok) setAdminEditOpen(false);
+                    });
                   }}
-                  className="flex w-full min-h-[36px] items-center justify-center gap-1.5 rounded-xl border border-rose-300 bg-rose-50 px-3 py-1.5 text-xs font-extrabold text-rose-800 transition-colors hover:bg-rose-100 disabled:opacity-50 cursor-pointer"
+                  className="rounded-xl border border-amber-200 bg-amber-50/70 p-2.5 space-y-2"
                 >
-                  <Trash2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                  {t.admin.deleteBtn}
-                </button>
-              ) : (
+                  <p className="text-[11px] font-extrabold text-amber-950">
+                    {t.admin.editSpotHeading}
+                  </p>
+                  <div className="space-y-1.5">
+                    <label className="block text-[10px] font-bold text-slate-700">
+                      {t.admin.fieldTitle}
+                      <input
+                        type="text"
+                        value={editTitle}
+                        onChange={(e) => setEditTitle(e.target.value)}
+                        className="mt-0.5 w-full rounded-lg border border-slate-300 bg-white px-2 py-1 text-xs text-slate-900 focus:border-slate-900 focus:outline-none"
+                      />
+                    </label>
+                    <div className="grid grid-cols-2 gap-1.5">
+                      <label className="block text-[10px] font-bold text-slate-700">
+                        {t.admin.fieldStatus}
+                        <select
+                          value={editStatus}
+                          onChange={(e) => setEditStatus(e.target.value as ParkingSpot['status'])}
+                          className="mt-0.5 w-full rounded-lg border border-slate-300 bg-white px-1.5 py-1 text-[11px] font-semibold text-slate-900 focus:border-slate-900 focus:outline-none"
+                        >
+                          <option value="free_now">free_now</option>
+                          <option value="always_free">always_free</option>
+                          <option value="disabled_spot">disabled_spot</option>
+                          <option value="venue_parking">venue_parking</option>
+                          <option value="private_parking">private_parking</option>
+                          <option value="taken">taken</option>
+                          <option value="do_not_park">do_not_park</option>
+                          <option value="no_parking">no_parking</option>
+                          <option value="roadworks">roadworks</option>
+                          <option value="police">police</option>
+                        </select>
+                      </label>
+                      <label className="flex items-end gap-1.5 pb-1 text-[11px] font-bold text-slate-700">
+                        <input
+                          type="checkbox"
+                          checked={editIsFree}
+                          onChange={(e) => setEditIsFree(e.target.checked)}
+                          className="h-3.5 w-3.5 accent-emerald-600"
+                        />
+                        {t.admin.fieldIsFree}
+                      </label>
+                    </div>
+                    {(editStatus === 'venue_parking' || editStatus === 'private_parking') && (
+                      <>
+                        <label className="block text-[10px] font-bold text-slate-700">
+                          {t.admin.fieldVenueName}
+                          <input
+                            type="text"
+                            value={editVenueName}
+                            onChange={(e) => setEditVenueName(e.target.value)}
+                            className="mt-0.5 w-full rounded-lg border border-slate-300 bg-white px-2 py-1 text-xs text-slate-900 focus:border-slate-900 focus:outline-none"
+                          />
+                        </label>
+                        <div className="grid grid-cols-2 gap-1.5">
+                          <label className="block text-[10px] font-bold text-slate-700">
+                            {t.admin.fieldCapacity}
+                            <input
+                              type="number"
+                              min={1}
+                              max={500}
+                              value={editCapacity}
+                              onChange={(e) => setEditCapacity(e.target.value)}
+                              className="mt-0.5 w-full rounded-lg border border-slate-300 bg-white px-2 py-1 text-xs text-slate-900 focus:border-slate-900 focus:outline-none"
+                            />
+                          </label>
+                          <label className="block text-[10px] font-bold text-slate-700">
+                            {t.admin.fieldAvailable}
+                            <input
+                              type="number"
+                              min={0}
+                              max={500}
+                              value={editAvailable}
+                              onChange={(e) => setEditAvailable(e.target.value)}
+                              className="mt-0.5 w-full rounded-lg border border-slate-300 bg-white px-2 py-1 text-xs text-slate-900 focus:border-slate-900 focus:outline-none"
+                            />
+                          </label>
+                        </div>
+                        <label className="block text-[10px] font-bold text-slate-700">
+                          {t.admin.fieldOffer}
+                          <input
+                            type="text"
+                            value={editDailyOffer}
+                            onChange={(e) => setEditDailyOffer(e.target.value)}
+                            className="mt-0.5 w-full rounded-lg border border-slate-300 bg-white px-2 py-1 text-xs text-slate-900 focus:border-slate-900 focus:outline-none"
+                          />
+                        </label>
+                      </>
+                    )}
+                    <label className="block text-[10px] font-bold text-slate-700">
+                      {t.admin.fieldDescription}
+                      <input
+                        type="text"
+                        value={editDescription}
+                        onChange={(e) => setEditDescription(e.target.value)}
+                        className="mt-0.5 w-full rounded-lg border border-slate-300 bg-white px-2 py-1 text-xs text-slate-900 focus:border-slate-900 focus:outline-none"
+                      />
+                    </label>
+                    <label className="block text-[10px] font-bold text-slate-700">
+                      {t.admin.fieldAccessNote}
+                      <input
+                        type="text"
+                        value={editAccessNote}
+                        onChange={(e) => setEditAccessNote(e.target.value)}
+                        className="mt-0.5 w-full rounded-lg border border-slate-300 bg-white px-2 py-1 text-xs text-slate-900 focus:border-slate-900 focus:outline-none"
+                      />
+                    </label>
+                  </div>
+                  <div className="grid grid-cols-2 gap-1.5 pt-0.5">
+                    <button
+                      type="submit"
+                      disabled={isUpdating}
+                      className="min-h-[32px] rounded-lg bg-slate-900 px-2.5 py-1 text-xs font-bold text-white hover:bg-slate-800 disabled:opacity-50 cursor-pointer"
+                    >
+                      {isUpdating ? t.admin.savingBtn : t.admin.saveBtn}
+                    </button>
+                    <button
+                      type="button"
+                      disabled={isUpdating}
+                      onClick={() => setAdminEditOpen(false)}
+                      className="min-h-[32px] rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer"
+                    >
+                      {t.admin.cancelBtn}
+                    </button>
+                  </div>
+                </form>
+              ) : adminConfirmOpen ? (
                 <div className="rounded-xl border border-rose-200 bg-rose-50/90 p-2 space-y-1.5">
                   <p className="text-[11px] font-bold text-rose-900">
                     {t.admin.confirmPinDelete}
@@ -1140,8 +1320,7 @@ export const ParkingPin: React.FC<ParkingPinProps> = ({
                     <button
                       type="button"
                       disabled={isUpdating}
-                      onClick={(e) => {
-                        e.stopPropagation();
+                      onClick={() => {
                         void onAdminDeleteSpot(spot.id).then((ok) => {
                           if (ok) setAdminConfirmOpen(false);
                         });
@@ -1153,15 +1332,39 @@ export const ParkingPin: React.FC<ParkingPinProps> = ({
                     <button
                       type="button"
                       disabled={isUpdating}
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        setAdminConfirmOpen(false);
-                      }}
+                      onClick={() => setAdminConfirmOpen(false)}
                       className="min-h-[32px] rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer"
                     >
                       {t.admin.cancelDeleteBtn}
                     </button>
                   </div>
+                </div>
+              ) : (
+                <div className="grid grid-cols-2 gap-1.5">
+                  <button
+                    type="button"
+                    disabled={isUpdating}
+                    onClick={() => {
+                      setAdminConfirmOpen(false);
+                      setAdminEditOpen(true);
+                    }}
+                    className="flex min-h-[36px] items-center justify-center gap-1.5 rounded-xl border border-amber-300 bg-amber-50 px-2.5 py-1.5 text-xs font-extrabold text-amber-900 transition-colors hover:bg-amber-100 disabled:opacity-50 cursor-pointer"
+                  >
+                    <Pencil className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                    {t.admin.editBtn}
+                  </button>
+                  <button
+                    type="button"
+                    disabled={isUpdating}
+                    onClick={() => {
+                      setAdminEditOpen(false);
+                      setAdminConfirmOpen(true);
+                    }}
+                    className="flex min-h-[36px] items-center justify-center gap-1.5 rounded-xl border border-rose-300 bg-rose-50 px-2.5 py-1.5 text-xs font-extrabold text-rose-800 transition-colors hover:bg-rose-100 disabled:opacity-50 cursor-pointer"
+                  >
+                    <Trash2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                    {t.admin.deleteBtn}
+                  </button>
                 </div>
               )}
             </div>

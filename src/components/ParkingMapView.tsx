@@ -88,6 +88,20 @@ interface ParkingMapViewProps {
   onUpdateVenueOffer: (spotId: string, nextOffer: string | null) => Promise<ParkingSpot>;
   onTogglePrivateAvailability: (spotId: string, nextFree: boolean) => Promise<ParkingSpot>;
   onDeleteSpot: (spotId: string) => Promise<void>;
+  onAdminUpdateSpot: (
+    spotId: string,
+    updates: Partial<{
+      title: string;
+      description: string | null;
+      status: ParkingSpot['status'];
+      is_free: boolean;
+      venue_name: string | null;
+      capacity: number;
+      available_spots: number;
+      access_note: string | null;
+      daily_offer: string | null;
+    }>
+  ) => Promise<ParkingSpot>;
   onAdminDeleteSpot: (spotId: string) => Promise<boolean>;
 }
 
@@ -132,6 +146,7 @@ export const ParkingMapView: React.FC<ParkingMapViewProps> = ({
   onUpdateVenueOffer,
   onTogglePrivateAvailability,
   onDeleteSpot,
+  onAdminUpdateSpot,
   onAdminDeleteSpot,
 }) => {
   const { t } = useLanguage();
@@ -711,6 +726,43 @@ export const ParkingMapView: React.FC<ParkingMapViewProps> = ({
     [onDeleteSpot, showToast]
   );
 
+  const handleAdminUpdateSpot = useCallback(
+    async (
+      spotId: string,
+      updates: Partial<{
+        title: string;
+        description: string | null;
+        status: ParkingSpot['status'];
+        is_free: boolean;
+        venue_name: string | null;
+        capacity: number;
+        available_spots: number;
+        access_note: string | null;
+        daily_offer: string | null;
+      }>
+    ): Promise<boolean> => {
+      setIsUpdating(true);
+      setActionError(null);
+      try {
+        await onAdminUpdateSpot(spotId, updates);
+        showToast(tRef.current.map.toasts.adminUpdatedSpot);
+        return true;
+      } catch (err: unknown) {
+        setActionError(
+          getFriendlyErrorMessage(
+            err,
+            tRef.current.hooks.networkError,
+            tRef.current.map.errors.adminUpdateFailed
+          )
+        );
+        return false;
+      } finally {
+        setIsUpdating(false);
+      }
+    },
+    [onAdminUpdateSpot, showToast]
+  );
+
   const handleAdminDeleteSpot = useCallback(
     async (spotId: string): Promise<boolean> => {
       setIsUpdating(true);
@@ -1183,6 +1235,7 @@ export const ParkingMapView: React.FC<ParkingMapViewProps> = ({
               onUpdateVenueOffer={handleUpdateVenueOffer}
               onTogglePrivateAvailability={handleTogglePrivateAvailability}
               onDeleteSpot={handleDeleteSpot}
+              onAdminUpdateSpot={handleAdminUpdateSpot}
               onAdminDeleteSpot={handleAdminDeleteSpot}
             />
           ))}

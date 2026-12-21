@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { onAuthStateChanged, type User } from 'firebase/auth';
-import { HelpCircle, Lock, LogOut, Shield, User as UserIcon } from 'lucide-react';
+import { HelpCircle, LogOut, Shield, User as UserIcon } from 'lucide-react';
 import { useAdmin } from './context/AdminContext';
 import { useLanguage } from './i18n/LanguageContext';
 import { getFriendlyErrorMessage } from './utils/networkError';
@@ -16,7 +16,6 @@ import { PWAInstallButton } from './components/PWAInstallButton';
 import { OfflineIndicator } from './components/OfflineIndicator';
 import { SosAlertListener } from './components/SosAlertListener';
 import { HowItWorksModal } from './components/HowItWorksModal';
-import { AdminPinModal } from './components/AdminPinModal';
 import { NotificationToggle } from './components/NotificationToggle';
 import { InstallAppPrompt } from './components/InstallAppPrompt';
 import { AdminPage } from './components/AdminPage';
@@ -28,7 +27,7 @@ function isCurrentPathAdmin(): boolean {
 
 export default function App() {
   const { lang, setLang, t } = useLanguage();
-  const { isAdmin, openPinModal, logoutAdmin } = useAdmin();
+  const { isAdmin, logoutAdmin } = useAdmin();
   const [user, setUser] = useState<User | null>(null);
   const [authError, setAuthError] = useState<string | null>(null);
   const [isGuideOpen, setIsGuideOpen] = useState(false);
@@ -47,6 +46,13 @@ export default function App() {
     setIsAdminRoute(false);
   };
 
+  const navigateAdmin = () => {
+    if (typeof window !== 'undefined' && !isCurrentPathAdmin()) {
+      window.history.pushState({}, '', '/admin');
+    }
+    setIsAdminRoute(true);
+  };
+
   const {
     spots,
     nowMs,
@@ -59,6 +65,7 @@ export default function App() {
     updateVenueOffer,
     togglePrivateAvailability,
     deleteSpot,
+    adminUpdateSpot,
     adminDeleteSpot,
   } = useParkingSpots();
 
@@ -110,27 +117,27 @@ export default function App() {
         </nav>
 
         <div className="flex items-center gap-2 shrink-0">
-          {isAdmin ? (
-            <button
-              type="button"
-              onClick={logoutAdmin}
-              title={t.admin.activeBadge}
-              className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border border-amber-300 bg-amber-50 px-2.5 py-1.5 text-xs font-bold text-amber-900 transition-colors hover:bg-amber-100 whitespace-nowrap shrink-0 cursor-pointer"
-            >
-              <Shield className="h-3.5 w-3.5 text-amber-700 shrink-0" aria-hidden="true" />
-              <span className="hidden sm:inline">{t.admin.logoutBtn}</span>
-            </button>
-          ) : (
-            <button
-              type="button"
-              onClick={openPinModal}
-              aria-label={t.admin.triggerAria}
-              title={t.admin.triggerBtn}
-              className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-600 transition-colors hover:bg-slate-50 hover:text-slate-900 whitespace-nowrap shrink-0 cursor-pointer"
-            >
-              <Lock className="h-3.5 w-3.5 text-slate-500 shrink-0" aria-hidden="true" />
-              <span className="hidden sm:inline">{t.admin.triggerBtn}</span>
-            </button>
+          {isAdmin && (
+            <div className="flex items-center gap-1.5 shrink-0">
+              <button
+                type="button"
+                onClick={navigateAdmin}
+                title={t.admin.activeBadge}
+                className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border border-amber-300 bg-amber-50 px-2.5 py-1.5 text-xs font-bold text-amber-900 transition-colors hover:bg-amber-100 whitespace-nowrap shrink-0 cursor-pointer"
+              >
+                <Shield className="h-3.5 w-3.5 text-amber-700 shrink-0" aria-hidden="true" />
+                <span className="hidden sm:inline">{t.admin.triggerBtn}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => void logoutAdmin()}
+                title={t.admin.logoutBtn}
+                aria-label={t.admin.logoutBtn}
+                className="inline-flex min-h-[36px] items-center justify-center rounded-lg border border-rose-200 bg-rose-50 px-2 py-1.5 text-xs font-bold text-rose-700 transition-colors hover:bg-rose-100 shrink-0 cursor-pointer"
+              >
+                <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
+              </button>
+            </div>
           )}
 
           <NotificationToggle variant="header" />
@@ -227,11 +234,11 @@ export default function App() {
         onUpdateVenueOffer={updateVenueOffer}
         onTogglePrivateAvailability={togglePrivateAvailability}
         onDeleteSpot={deleteSpot}
+        onAdminUpdateSpot={adminUpdateSpot}
         onAdminDeleteSpot={adminDeleteSpot}
       />
 
       <HowItWorksModal isOpen={isGuideOpen} onClose={() => setIsGuideOpen(false)} />
-      <AdminPinModal />
       <InstallAppPrompt />
     </div>
   );

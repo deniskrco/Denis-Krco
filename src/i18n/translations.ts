@@ -145,6 +145,7 @@ export interface TranslationDictionary {
         privateFreeToast: string;
         privateTakenToast: string;
         spotDeletedToast: string;
+        adminUpdatedSpot: string;
         adminDeletedSpot: string;
       };
       errors: {
@@ -155,6 +156,7 @@ export interface TranslationDictionary {
         updateOffer: string;
         updatePrivateStatus: string;
         deleteSpot: string;
+        adminUpdateFailed: string;
         adminDeleteFailed: string;
       };
     };
@@ -469,6 +471,19 @@ export interface TranslationDictionary {
     invalidPinError: string;
     verifyFailedError: string;
     unlockedNotice: string;
+    editBtn: string;
+    editSpotHeading: string;
+    fieldTitle: string;
+    fieldStatus: string;
+    fieldIsFree: string;
+    fieldVenueName: string;
+    fieldCapacity: string;
+    fieldAvailable: string;
+    fieldDescription: string;
+    fieldAccessNote: string;
+    fieldOffer: string;
+    saveBtn: string;
+    savingBtn: string;
     deleteBtn: string;
     deletingBtn: string;
     confirmPinDelete: string;
@@ -693,6 +708,36 @@ export interface TranslationDictionary {
     disabledStatus: string;
     disablePinBtn: string;
     enablePinBtn: string;
+    editBtn: string;
+    searchPlaceholder: string;
+    freeLabel: string;
+    occupiedLabel: string;
+    noSpots: string;
+    spotsLoadError: string;
+    spotsUpdateError: string;
+    spotsDeleteError: string;
+    sosUpdateError: string;
+    locationHintPlaceholder: string;
+    taxisHeading: string;
+    taxisTableMissing: string;
+    taxisLoadError: string;
+    taxisUpdateError: string;
+    taxisDeleteError: string;
+    noTaxis: string;
+    taxiAssociationPlaceholder: string;
+    taxiPhonePlaceholder: string;
+    tabs: {
+      spots: string;
+      sos: string;
+      busDrivers: string;
+      taxiDrivers: string;
+    };
+    spotFilters: {
+      all: string;
+      private: string;
+      venues: string;
+      alerts: string;
+    };
   };
   antiAbuse: {
     outOfBoundsError: string;
@@ -872,6 +917,7 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
         privateFreeToast: 'Privatno mesto označeno kao slobodno.',
         privateTakenToast: 'Privatno mesto označeno kao zauzeto.',
         spotDeletedToast: 'Objava privatnog mesta je obrisana.',
+        adminUpdatedSpot: 'Pin je uspešno ažuriran (Admin).',
         adminDeletedSpot: 'Pin je obrisan (Admin).',
       },
       errors: {
@@ -882,7 +928,8 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
         updateOffer: 'Nije uspela izmena dnevne ponude.',
         updatePrivateStatus: 'Nije uspela izmena statusa privatnog mesta.',
         deleteSpot: 'Nije uspelo brisanje objave.',
-        adminDeleteFailed: 'Admin brisanje nije uspelo. Proverite Admin PIN.',
+        adminUpdateFailed: 'Admin izmena nije uspela. Proverite app_admins RLS politiku.',
+        adminDeleteFailed: 'Admin brisanje nije uspelo. Proverite app_admins RLS politiku.',
       },
     },
     createSheet: {
@@ -1278,8 +1325,21 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
       cancelBtn: 'Otkaži',
       invalidPinError: 'Pogrešan Admin PIN.',
       verifyFailedError: 'Provera Admin PIN-a nije uspela.',
-      unlockedNotice: 'Admin režim je otključan na ovom uređaju.',
-      deleteBtn: 'Obriši (Admin)',
+      unlockedNotice: 'Admin režim je aktivan na ovom uređaju.',
+      editBtn: 'Izmeni',
+      editSpotHeading: 'Izmena markera (Admin)',
+      fieldTitle: 'Naslov',
+      fieldStatus: 'Status',
+      fieldIsFree: 'Slobodno',
+      fieldVenueName: 'Naziv lokala / mesta',
+      fieldCapacity: 'Kapacitet',
+      fieldAvailable: 'Slobodnih mesta',
+      fieldDescription: 'Opis',
+      fieldAccessNote: 'Napomena o pristupu',
+      fieldOffer: 'Dnevna ponuda',
+      saveBtn: 'Sačuvaj',
+      savingBtn: 'Čuvanje...',
+      deleteBtn: 'Obriši',
       deletingBtn: 'Brisanje...',
       confirmPinDelete: 'Obrisati ovaj pin trajno?',
       confirmSosDelete: 'Obrisati ovaj SOS poziv?',
@@ -1289,7 +1349,7 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
       loadingSos: 'Učitavanje aktivnih SOS poziva...',
       noActiveSos: 'Nema aktivnih SOS poziva.',
       sosDeletedToast: 'SOS poziv je obrisan (Admin).',
-      sosDeleteFailed: 'Brisanje SOS poziva nije uspelo. Proverite Admin PIN.',
+      sosDeleteFailed: 'Brisanje SOS poziva nije uspelo. Proverite app_admins RLS politiku.',
     },
     notifications: {
       triggerBtn: 'Obaveštenja',
@@ -1510,6 +1570,36 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
       disabledStatus: 'Isključen',
       disablePinBtn: 'Onemogući PIN',
       enablePinBtn: 'Aktiviraj PIN',
+      editBtn: 'Izmeni',
+      searchPlaceholder: 'Pretraga po nazivu, opisu...',
+      freeLabel: 'Slobodno',
+      occupiedLabel: 'Zauzeto',
+      noSpots: 'Nema zapisa za izabrani filter.',
+      spotsLoadError: 'Nije uspelo učitavanje parking mesta.',
+      spotsUpdateError: 'Nije uspela izmena zapisa. Proverite app_admins RLS politiku.',
+      spotsDeleteError: 'Nije uspelo brisanje zapisa. Proverite app_admins RLS politiku.',
+      sosUpdateError: 'Nije uspela izmena SOS poziva.',
+      locationHintPlaceholder: 'Lokacija (opciono)',
+      taxisHeading: 'Taksi vozači (taxi_drivers)',
+      taxisTableMissing: 'Tabela taxi_drivers nije dostupna u bazi.',
+      taxisLoadError: 'Nije uspelo učitavanje taksi vozača.',
+      taxisUpdateError: 'Nije uspela izmena taksi vozača.',
+      taxisDeleteError: 'Nije uspelo brisanje taksi vozača.',
+      noTaxis: 'Nema aktivnih taksi vozača.',
+      taxiAssociationPlaceholder: 'Udruženje',
+      taxiPhonePlaceholder: 'Telefon',
+      tabs: {
+        spots: 'Mapa / Parking',
+        sos: 'SOS pozivi',
+        busDrivers: 'Vozači autobusa',
+        taxiDrivers: 'Taksi vozači',
+      },
+      spotFilters: {
+        all: 'Svi',
+        private: 'Privatni parking',
+        venues: 'Lokali',
+        alerts: 'Upozorenja',
+      },
     },
     antiAbuse: {
       outOfBoundsError: 'Koordinate su van područja Šapca.',
@@ -1687,6 +1777,7 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
         privateFreeToast: 'Private spot marked as available.',
         privateTakenToast: 'Private spot marked as taken.',
         spotDeletedToast: 'Private spot listing deleted.',
+        adminUpdatedSpot: 'Pin updated (Admin).',
         adminDeletedSpot: 'Pin deleted (Admin).',
       },
       errors: {
@@ -1697,7 +1788,8 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
         updateOffer: 'Unable to update daily offer.',
         updatePrivateStatus: 'Unable to update private spot status.',
         deleteSpot: 'Unable to delete listing.',
-        adminDeleteFailed: 'Admin delete failed. Check your Admin PIN.',
+        adminUpdateFailed: 'Admin update failed. Check app_admins RLS policy.',
+        adminDeleteFailed: 'Admin delete failed. Check app_admins RLS policy.',
       },
     },
     createSheet: {
@@ -2095,8 +2187,21 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
       cancelBtn: 'Cancel',
       invalidPinError: 'Incorrect Admin PIN.',
       verifyFailedError: 'Admin PIN verification failed.',
-      unlockedNotice: 'Admin mode is unlocked on this device.',
-      deleteBtn: 'Obriši (Admin)',
+      unlockedNotice: 'Admin mode is active on this device.',
+      editBtn: 'Edit',
+      editSpotHeading: 'Edit Marker (Admin)',
+      fieldTitle: 'Title',
+      fieldStatus: 'Status',
+      fieldIsFree: 'Available',
+      fieldVenueName: 'Venue / spot name',
+      fieldCapacity: 'Capacity',
+      fieldAvailable: 'Available spots',
+      fieldDescription: 'Description',
+      fieldAccessNote: 'Access note',
+      fieldOffer: 'Daily offer',
+      saveBtn: 'Save',
+      savingBtn: 'Saving...',
+      deleteBtn: 'Delete',
       deletingBtn: 'Deleting...',
       confirmPinDelete: 'Permanently delete this pin?',
       confirmSosDelete: 'Delete this SOS alert?',
@@ -2106,7 +2211,7 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
       loadingSos: 'Loading active SOS alerts...',
       noActiveSos: 'No active SOS alerts.',
       sosDeletedToast: 'SOS alert deleted (Admin).',
-      sosDeleteFailed: 'Failed to delete SOS alert. Check your Admin PIN.',
+      sosDeleteFailed: 'Failed to delete SOS alert. Check your app_admins RLS policy.',
     },
     notifications: {
       triggerBtn: 'Notifications',
@@ -2327,6 +2432,36 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
       disabledStatus: 'Disabled',
       disablePinBtn: 'Disable PIN',
       enablePinBtn: 'Enable PIN',
+      editBtn: 'Edit',
+      searchPlaceholder: 'Search by title, note...',
+      freeLabel: 'Available',
+      occupiedLabel: 'Occupied',
+      noSpots: 'No records match this filter.',
+      spotsLoadError: 'Failed to load parking spots.',
+      spotsUpdateError: 'Failed to update record. Check app_admins RLS policy.',
+      spotsDeleteError: 'Failed to delete record. Check app_admins RLS policy.',
+      sosUpdateError: 'Failed to update SOS alert.',
+      locationHintPlaceholder: 'Location hint (optional)',
+      taxisHeading: 'Taxi Drivers (taxi_drivers)',
+      taxisTableMissing: 'The taxi_drivers table is not available.',
+      taxisLoadError: 'Failed to load taxi drivers.',
+      taxisUpdateError: 'Failed to update taxi driver.',
+      taxisDeleteError: 'Failed to delete taxi driver.',
+      noTaxis: 'No taxi drivers found.',
+      taxiAssociationPlaceholder: 'Association',
+      taxiPhonePlaceholder: 'Phone',
+      tabs: {
+        spots: 'Map / Parking',
+        sos: 'SOS Alerts',
+        busDrivers: 'Bus Drivers',
+        taxiDrivers: 'Taxi Drivers',
+      },
+      spotFilters: {
+        all: 'All',
+        private: 'Private parking',
+        venues: 'Venues',
+        alerts: 'Alerts',
+      },
     },
     antiAbuse: {
       outOfBoundsError: 'Coordinates are outside the Šabac area.',

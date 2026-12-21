@@ -8,7 +8,6 @@ import {
   type ParkingSpot,
   type SpotStatus,
 } from '../types/parking';
-import { adminDeleteRecord } from '../utils/adminMode';
 import {
   assertWithinSabacBounds,
   checkActionCooldown,
@@ -1082,15 +1081,95 @@ export function useParkingSpots() {
     }
   }, []);
 
+  const adminUpdateSpot = useCallback(
+    async (
+      spotId: string,
+      updates: Partial<{
+        title: string;
+        description: string | null;
+        status: SpotStatus;
+        is_free: boolean;
+        venue_name: string | null;
+        capacity: number;
+        available_spots: number;
+        access_note: string | null;
+        daily_offer: string | null;
+      }>
+    ): Promise<ParkingSpot> => {
+      const client = supabase;
+      const dict = tRef.current;
+      if (!isSupabaseConfigured || !client) {
+        throw new Error(supabaseConfigError || dict.hooks.supabaseMissing);
+      }
+
+      const payload: Record<string, unknown> = {
+        ...updates,
+        updated_at: new Date().toISOString(),
+      };
+
+      const runUpdate = async (body: Record<string, unknown>) =>
+        client.from('parking_spots').update(body).eq('id', spotId).select('*').single();
+
+      try {
+        let { data: updated, error: updateError } = await runUpdate(payload);
+
+        if (updateError && isMissingColumnError(updateError)) {
+          const corePayload: Record<string, unknown> = {
+            updated_at: payload.updated_at,
+          };
+          if (updates.title !== undefined) corePayload.title = updates.title;
+          if (updates.description !== undefined) corePayload.description = updates.description;
+          if (updates.status !== undefined) corePayload.status = updates.status;
+          if (updates.is_free !== undefined) corePayload.is_free = updates.is_free;
+          const retry = await runUpdate(corePayload);
+          updated = retry.data;
+          updateError = retry.error;
+        }
+
+        if (updateError || !updated) {
+          throw toFriendlyError(
+            updateError,
+            dict.hooks.networkError,
+            dict.map.errors.adminUpdateFailed
+          );
+        }
+
+        writeVenueMeta(spotId, {
+          ...(updates.venue_name !== undefined ? { venue_name: updates.venue_name } : {}),
+          ...(updates.capacity !== undefined ? { capacity: updates.capacity } : {}),
+          ...(updates.available_spots !== undefined
+            ? { available_spots: updates.available_spots }
+            : {}),
+          ...(updates.access_note !== undefined ? { access_note: updates.access_note } : {}),
+          ...(updates.daily_offer !== undefined ? { daily_offer: updates.daily_offer } : {}),
+        });
+
+        const spot = mapRowToParkingSpot(updated as SupabaseSpotRow);
+        upsertSpot(spot);
+        setNowMs(Date.now());
+        return spot;
+      } catch (err: unknown) {
+        throw toFriendlyError(err, dict.hooks.networkError, dict.map.errors.adminUpdateFailed);
+      }
+    },
+    [upsertSpot]
+  );
+
   const adminDeleteSpot = useCallback(async (spotId: string): Promise<boolean> => {
+    const client = supabase;
     const dict = tRef.current;
+    if (!isSupabaseConfigured || !client) {
+      throw new Error(supabaseConfigError || dict.hooks.supabaseMissing);
+    }
+
     try {
-      const ok = await adminDeleteRecord({
-        tableName: 'parking_spots',
-        recordId: spotId,
-      });
-      if (!ok) {
-        return false;
+      const { error: deleteError } = await client
+        .from('parking_spots')
+        .delete()
+        .eq('id', spotId);
+
+      if (deleteError) {
+        throw toFriendlyError(deleteError, dict.hooks.networkError, dict.map.errors.adminDeleteFailed);
       }
 
       lockVenuePin(spotId);
@@ -1122,6 +1201,7 @@ export function useParkingSpots() {
     updateVenueOffer,
     togglePrivateAvailability,
     deleteSpot,
+    adminUpdateSpot,
     adminDeleteSpot,
   };
 }
