@@ -169,6 +169,8 @@ export interface TranslationDictionary {
     closeAria: string;
     voiceTakenNotice: string;
     voiceBackToFree: string;
+    verifyGpsLabel: string;
+    verifyingGpsBtn: string;
     groupParking: string;
     groupAlerts: string;
     options: {
@@ -380,6 +382,14 @@ export interface TranslationDictionary {
       statusActive: string;
       statusAcknowledged: string;
       statusResolved: string;
+      gpsNoticeWithTarget: (label: string) => string;
+      gpsNoticeNoTarget: string;
+      gpsCheckingBtn: string;
+      gpsTooFarError: (distanceMeters: number) => string;
+      gpsDeniedError: string;
+      gpsTimeoutError: string;
+      gpsUnavailableError: string;
+      gpsUnsupportedError: string;
     };
     myPlatesTab: {
       privacyBadge: string;
@@ -628,6 +638,10 @@ export interface TranslationDictionary {
     freshNow: string;
     freshSecondsAgo: (sec: number) => string;
     freshMinsAgo: (mins: number) => string;
+    statusLive: string;
+    statusSchedule: string;
+    statusJustNow: string;
+    showOnMapBtn: string;
     driver: {
       broadcastNote: string;
       pinLabelOptional: string;
@@ -738,6 +752,18 @@ export interface TranslationDictionary {
       venues: string;
       alerts: string;
     };
+    confirmBusBtn: string;
+    confirmTaxiBtn: string;
+    confirmingMetaBtn: string;
+    metaHeading: string;
+    metaLastVerified: (dateLabel: string) => string;
+    metaNotVerified: string;
+    metaUpdatedSuccess: string;
+    metaUpdateError: string;
+  };
+  freshness: {
+    busBannerText: (formattedDate: string) => string;
+    taxiBannerText: (formattedDate: string) => string;
   };
   antiAbuse: {
     outOfBoundsError: string;
@@ -941,6 +967,8 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
       closeAria: 'Otkaži dodavanje pina',
       voiceTakenNotice: 'Glasom izabran status: Zauzeto',
       voiceBackToFree: 'Vrati na slobodno',
+      verifyGpsLabel: 'Potvrdi mojom GPS lokacijom (≤ 20m)',
+      verifyingGpsBtn: 'Provera GPS lokacije...',
       groupParking: 'Parking',
       groupAlerts: 'Zabrane i upozorenja',
       options: {
@@ -1180,6 +1208,18 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
         statusActive: 'Čeka se odgovor vlasnika...',
         statusAcknowledged: 'Vlasnik je video poziv: Stižem za 2 min!',
         statusResolved: 'Vlasnik je označio da je pomerio auto.',
+        gpsNoticeWithTarget: (label) =>
+          `GPS provera aktivna: morate biti na manje od 20m od "${label}".`,
+        gpsNoticeNoTarget:
+          'Pre slanja SOS alarma proverava se vaša tačna GPS lokacija (obavezna dozvola).',
+        gpsCheckingBtn: 'Provera GPS lokacije...',
+        gpsTooFarError: (distanceMeters) =>
+          `Morate biti na manje od 20m od lokacije da biste poslali SOS alarm (trenutna udaljenost: ${distanceMeters} m).`,
+        gpsDeniedError:
+          'Dozvola za lokaciju je odbijena. Ne možete poslati SOS alarm bez GPS potvrde.',
+        gpsTimeoutError: 'Isteklo je vreme za očitavanje GPS lokacije. Pokušajte ponovo.',
+        gpsUnavailableError: 'Trenutno nije moguće odrediti vašu GPS lokaciju.',
+        gpsUnsupportedError: 'Vaš pregledač ne podržava GPS geolokaciju.',
       },
       myPlatesTab: {
         privacyBadge:
@@ -1489,6 +1529,10 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
       freshNow: 'upravo sada',
       freshSecondsAgo: (sec) => `pre ${sec}s`,
       freshMinsAgo: (mins) => `pre ${mins} min`,
+      statusLive: 'UŽIVO',
+      statusSchedule: 'Red vožnje',
+      statusJustNow: 'upravo sad',
+      showOnMapBtn: 'Prikaži na mapi',
       driver: {
         broadcastNote:
           'GPS pozicija se emituje direktno uživo na kanal bez upisa u bazu i automatski nestaje posle 3 min neaktivnosti.',
@@ -1600,6 +1644,20 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
         venues: 'Lokali',
         alerts: 'Upozorenja',
       },
+      confirmBusBtn: 'Potvrdi ažurnost autobusa',
+      confirmTaxiBtn: 'Potvrdi ažurnost taksija',
+      confirmingMetaBtn: 'Čuvanje...',
+      metaHeading: 'Potvrda ažurnosti (app_meta)',
+      metaLastVerified: (dateLabel) => `Poslednja provera: ${dateLabel}`,
+      metaNotVerified: 'Još nije potvrđeno',
+      metaUpdatedSuccess: 'Datum poslednje provere je ažuriran.',
+      metaUpdateError: 'Nije uspelo ažuriranje app_meta tabele.',
+    },
+    freshness: {
+      busBannerText: (formattedDate) =>
+        `Poslednja provera: ${formattedDate} Uživo GPS lokacija je vidljiva kada je vozač aktivan na liniji; u suprotnom važi informativni red vožnje.`,
+      taxiBannerText: (formattedDate) =>
+        `Poslednja provera: ${formattedDate} Spisak taksi službi je informativnog karaktera.`,
     },
     antiAbuse: {
       outOfBoundsError: 'Koordinate su van područja Šapca.',
@@ -1801,6 +1859,8 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
       closeAria: 'Cancel adding pin',
       voiceTakenNotice: 'Voice detected status: Taken',
       voiceBackToFree: 'Switch to available',
+      verifyGpsLabel: 'Verify with my GPS location (≤ 20m)',
+      verifyingGpsBtn: 'Checking GPS location...',
       groupParking: 'Parking',
       groupAlerts: 'Warnings & Restrictions',
       options: {
@@ -2042,6 +2102,18 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
         statusActive: 'Waiting for owner response...',
         statusAcknowledged: 'Owner saw your alert: Coming in 2 min!',
         statusResolved: 'Owner marked their car as moved.',
+        gpsNoticeWithTarget: (label) =>
+          `GPS check active: you must be within 20m of "${label}".`,
+        gpsNoticeNoTarget:
+          'Your precise GPS location is checked before sending an SOS alert (permission required).',
+        gpsCheckingBtn: 'Checking GPS location...',
+        gpsTooFarError: (distanceMeters) =>
+          `You must be within 20m of the location to send an SOS alert (current distance: ${distanceMeters} m).`,
+        gpsDeniedError:
+          'Location permission was denied. You cannot send an SOS alert without GPS verification.',
+        gpsTimeoutError: 'GPS location request timed out. Please try again.',
+        gpsUnavailableError: 'Unable to determine your GPS location right now.',
+        gpsUnsupportedError: 'Your browser does not support GPS geolocation.',
       },
       myPlatesTab: {
         privacyBadge:
@@ -2351,6 +2423,10 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
       freshNow: 'just now',
       freshSecondsAgo: (sec) => `${sec}s ago`,
       freshMinsAgo: (mins) => `${mins} min ago`,
+      statusLive: 'LIVE',
+      statusSchedule: 'Schedule',
+      statusJustNow: 'just now',
+      showOnMapBtn: 'Show on map',
       driver: {
         broadcastNote:
           'GPS coordinates broadcast directly over a live channel with zero database writes and auto-expire after 3 minutes of inactivity.',
@@ -2462,6 +2538,20 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
         venues: 'Venues',
         alerts: 'Alerts',
       },
+      confirmBusBtn: 'Verify bus schedule freshness',
+      confirmTaxiBtn: 'Verify taxi list freshness',
+      confirmingMetaBtn: 'Saving...',
+      metaHeading: 'Data freshness verification (app_meta)',
+      metaLastVerified: (dateLabel) => `Last verified: ${dateLabel}`,
+      metaNotVerified: 'Not verified yet',
+      metaUpdatedSuccess: 'Last verified timestamp updated.',
+      metaUpdateError: 'Failed to update app_meta table.',
+    },
+    freshness: {
+      busBannerText: (formattedDate) =>
+        `Last verified: ${formattedDate} Live GPS location is visible when a driver is active on the route; otherwise the informational timetable applies.`,
+      taxiBannerText: (formattedDate) =>
+        `Last verified: ${formattedDate} The taxi service list is for informational purposes.`,
     },
     antiAbuse: {
       outOfBoundsError: 'Coordinates are outside the Šabac area.',

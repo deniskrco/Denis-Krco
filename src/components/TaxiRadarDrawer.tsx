@@ -18,6 +18,7 @@ import { useLanguage } from '../i18n/LanguageContext';
 import type { TaxiDriverLocation } from '../types/parking';
 import { getFriendlyErrorMessage, isNetworkError } from '../utils/networkError';
 import { calculateDistanceMeters, formatDistance } from '../utils/session';
+import { FreshnessBanner } from './FreshnessBanner';
 import {
   buildTaxiGoogleMapsUrl,
   extractSupabaseErrorInfo,
@@ -440,6 +441,8 @@ export const TaxiRadarDrawer: React.FC<TaxiRadarDrawerProps> = ({
 
         {/* Scrollable Content */}
         <div className="flex-1 overflow-y-auto px-5 py-4 space-y-3.5">
+          <FreshnessBanner metaKey="taxi_list" />
+
           {activeTab === 'nearest' ? (
             <>
               <div className="flex items-center justify-between gap-2">

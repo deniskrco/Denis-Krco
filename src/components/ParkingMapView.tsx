@@ -1692,6 +1692,26 @@ export const ParkingMapView: React.FC<ParkingMapViewProps> = ({
           isOpen={isSosModalOpen}
           onClose={() => setIsSosModalOpen(false)}
           onToast={showToast}
+          targetCoords={(() => {
+            if (selectedSpotId) {
+              const selected = spots.find((s) => s.id === selectedSpotId);
+              if (selected) {
+                return {
+                  lat: selected.lat,
+                  lng: selected.lng,
+                  label: selected.venue_name || selected.title || undefined,
+                };
+              }
+            }
+            if (savedCar) {
+              return {
+                lat: savedCar.lat,
+                lng: savedCar.lng,
+                label: t.map.car.myCarBtn,
+              };
+            }
+            return null;
+          })()}
         />
 
         {/* Live Taxi Radar Drawer (Rider Nearest List + Driver Mode) */}

@@ -19,7 +19,7 @@ import {
   BUS_OPERATORS,
   BUS_ROUTES,
   findNearestUpcomingStop,
-  formatBusFreshness,
+  getBusOperatorColor,
   getBusRouteById,
   type BusDirection,
   type BusOperator,
@@ -33,6 +33,25 @@ import type {
 } from '../hooks/useLiveBuses';
 import { useLanguage } from '../i18n/LanguageContext';
 import { isSupabaseConfigured, supabase } from '../lib/supabase';
+import { BusLiveBadge, isBusTimestampLive } from './BusLiveBadge';
+import { FreshnessBanner } from './FreshnessBanner';
+
+function getPacketTimestampIso(bus: LiveBusPacket): string | null {
+  const raw =
+    (bus as LiveBusPacket & { updatedAt?: number }).updatedAt ?? bus.timestamp;
+  if (typeof raw !== 'number' || !Number.isFinite(raw)) return null;
+  return new Date(raw).toISOString();
+}
+
+function getPacketTimestampMs(bus: LiveBusPacket): number {
+  const raw =
+    (bus as LiveBusPacket & { updatedAt?: number }).updatedAt ?? bus.timestamp;
+  return typeof raw === 'number' && Number.isFinite(raw) ? raw : 0;
+}
+
+function getPacketRouteId(bus: LiveBusPacket): string | undefined {
+  return (bus as LiveBusPacket & { lineId?: string }).lineId ?? bus.routeId;
+}
 
 type BusDrawerTab = 'lines' | 'driver';
 
@@ -157,12 +176,25 @@ export const BusLinesDrawer: React.FC<BusLinesDrawerProps> = ({
     return BUS_ROUTES.filter((r) => r.operator === operatorFilter);
   }, [operatorFilter]);
 
-  const activeCountsByRoute = useMemo(() => {
-    const counts = new Map<string, number>();
+  const latestBusByRoute = useMemo(() => {
+    const map = new Map<string, LiveBusPacket>();
     buses.forEach((bus) => {
-      counts.set(bus.lineId, (counts.get(bus.lineId) ?? 0) + 1);
+      const routeId = getPacketRouteId(bus);
+      const busMs = getPacketTimestampMs(bus);
+      if (routeId) {
+        const existing = map.get(routeId);
+        if (!existing || busMs >= getPacketTimestampMs(existing)) {
+          map.set(routeId, bus);
+        }
+      }
+      if (bus.lineCode) {
+        const existingByCode = map.get(bus.lineCode);
+        if (!existingByCode || busMs >= getPacketTimestampMs(existingByCode)) {
+          map.set(bus.lineCode, bus);
+        }
+      }
     });
-    return counts;
+    return map;
   }, [buses]);
 
   const selectedRouteObj = useMemo(() => getBusRouteById(selectedRouteId), [selectedRouteId]);
@@ -364,6 +396,8 @@ export const BusLinesDrawer: React.FC<BusLinesDrawerProps> = ({
 
         {/* Scrollable Content */}
         <div className="flex-1 space-y-4 overflow-y-auto px-5 py-4">
+          <FreshnessBanner metaKey="bus_schedule" />
+
           {!isRealtimeReady && (
             <div className="rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs font-medium text-amber-950">
               {t.buses.realtimeUnavailable}
@@ -406,11 +440,6 @@ export const BusLinesDrawer: React.FC<BusLinesDrawerProps> = ({
                         bus.lat,
                         bus.lng
                       );
-                      const freshness = formatBusFreshness(bus.updatedAt, nowMs, {
-                        justNow: t.buses.freshNow,
-                        secondsAgo: t.buses.freshSecondsAgo,
-                        minutesAgo: t.buses.freshMinsAgo,
-                      });
                       const dirLabel =
                         bus.direction === 'outbound'
                           ? t.buses.directionOutbound
@@ -443,13 +472,14 @@ export const BusLinesDrawer: React.FC<BusLinesDrawerProps> = ({
                               {upcoming ? ` · ${t.buses.nextStopShort}: ${upcoming.name}` : ''}
                             </p>
                           </div>
-                          <div className="shrink-0 text-right">
-                            <span className="block font-mono text-[11px] font-bold text-emerald-700">
-                              {freshness}
-                            </span>
-                            <span className="mt-0.5 inline-flex items-center gap-0.5 text-[10px] font-bold text-sky-700">
+                          <div className="flex shrink-0 flex-col items-end gap-1">
+                            <BusLiveBadge
+                              lastUpdatedAt={getPacketTimestampIso(bus)}
+                              nowMs={nowMs}
+                            />
+                            <span className="inline-flex items-center gap-0.5 text-[10px] font-bold text-sky-700">
                               <MapPin className="h-3 w-3" aria-hidden="true" />
-                              {t.buses.focusBtn}
+                              {t.buses.showOnMapBtn}
                             </span>
                           </div>
                         </button>
@@ -498,53 +528,82 @@ export const BusLinesDrawer: React.FC<BusLinesDrawerProps> = ({
                 <div className="space-y-2">
                   {filteredRoutes.map((route) => {
                     const isSelected = selectedRouteId === route.id;
-                    const count = activeCountsByRoute.get(route.id) ?? 0;
+                    const latestBus =
+                      latestBusByRoute.get(route.id) ??
+                      latestBusByRoute.get(route.lineCode) ??
+                      null;
+                    const latestUpdatedAt = latestBus
+                      ? getPacketTimestampIso(latestBus)
+                      : null;
+                    const isLive = isBusTimestampLive(latestUpdatedAt, nowMs);
+                    const badgeColor = getBusOperatorColor(route.operator);
+
                     return (
-                      <button
+                      <div
                         key={route.id}
-                        type="button"
-                        onClick={() => {
-                          onSelectRoute(isSelected ? null : route);
-                          if (!isSelected) {
-                            onClose();
-                          }
-                        }}
-                        className={`flex w-full cursor-pointer items-center justify-between gap-3 rounded-2xl border p-3 text-left transition-all ${
+                        className={`rounded-2xl border p-3 transition-all ${
                           isSelected
                             ? 'border-sky-500 bg-sky-50 shadow-xs'
-                            : 'border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50/70'
+                            : isLive
+                              ? 'border-emerald-200 bg-white hover:border-emerald-300'
+                              : 'border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50/70'
                         }`}
                       >
-                        <div className="min-w-0 space-y-1">
-                          <div className="flex flex-wrap items-center gap-1.5">
-                            <span
-                              className="rounded-md px-2 py-0.5 text-[11px] font-black text-white"
-                              style={{ backgroundColor: route.color }}
-                            >
-                              {route.lineCode}
-                            </span>
-                            <span className="truncate text-xs font-extrabold text-slate-900">
-                              {route.name}
-                            </span>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            onSelectRoute(isSelected ? null : route);
+                            if (!isSelected) {
+                              onClose();
+                            }
+                          }}
+                          className="flex w-full cursor-pointer items-start justify-between gap-2.5 text-left"
+                        >
+                          <div className="min-w-0 space-y-1">
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <span
+                                className="rounded-md px-2 py-0.5 text-[11px] font-black text-white"
+                                style={{ backgroundColor: badgeColor }}
+                              >
+                                {route.lineCode}
+                              </span>
+                              <span className="truncate text-xs font-extrabold text-slate-900">
+                                {route.name}
+                              </span>
+                            </div>
+                            <p className="text-[11px] font-medium text-slate-500">
+                              {route.operator} · {t.buses.stopsCount(route.stops.length)}
+                            </p>
                           </div>
-                          <p className="text-[11px] font-medium text-slate-500">
-                            {route.operator} · {t.buses.stopsCount(route.stops.length)}
-                          </p>
-                        </div>
 
-                        <div className="flex shrink-0 items-center gap-1.5">
-                          {count > 0 && (
-                            <span className="inline-flex items-center gap-1 rounded-md border border-emerald-200 bg-emerald-50 px-1.5 py-0.5 text-[10px] font-extrabold text-emerald-800">
-                              <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
-                              {count}
-                            </span>
-                          )}
-                          <Navigation
-                            className={`h-3.5 w-3.5 ${isSelected ? 'text-sky-600' : 'text-slate-400'}`}
-                            aria-hidden="true"
-                          />
-                        </div>
-                      </button>
+                          <div className="flex shrink-0 flex-col items-end gap-1.5">
+                            <BusLiveBadge
+                              lastUpdatedAt={latestUpdatedAt}
+                              nowMs={nowMs}
+                            />
+                            <Navigation
+                              className={`h-3.5 w-3.5 ${isSelected ? 'text-sky-600' : 'text-slate-400'}`}
+                              aria-hidden="true"
+                            />
+                          </div>
+                        </button>
+
+                        {isLive && latestBus && (
+                          <div className="mt-2.5 flex justify-end border-t border-slate-100 pt-2">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                onSelectBusOnMap(latestBus);
+                                onClose();
+                              }}
+                              className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-1.5 text-[11px] font-extrabold text-white shadow-2xs transition-colors hover:bg-emerald-700"
+                            >
+                              <MapPin className="h-3.5 w-3.5" aria-hidden="true" />
+                              {t.buses.showOnMapBtn}
+                            </button>
+                          </div>
+                        )}
+                      </div>
                     );
                   })}
                 </div>

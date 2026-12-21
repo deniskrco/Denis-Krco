@@ -39,18 +39,34 @@ import {
   type SentSosRecord,
 } from '../utils/sosAlerts';
 import type { SosAlert } from '../types/parking';
+import {
+  GeoProximityError,
+  verifyGpsProximityToTarget,
+} from '../utils/geoProximity';
 import { getFriendlyErrorMessage } from '../utils/networkError';
 import { formatElapsedTime } from '../utils/session';
+
+export interface SosTargetLocation {
+  lat: number;
+  lng: number;
+  label?: string;
+}
 
 interface SosPlateModalProps {
   isOpen: boolean;
   onClose: () => void;
   onToast?: (message: string) => void;
+  targetCoords?: SosTargetLocation | null;
 }
 
 type SosTab = 'send' | 'myPlates';
 
-export const SosPlateModal: React.FC<SosPlateModalProps> = ({ isOpen, onClose, onToast }) => {
+export const SosPlateModal: React.FC<SosPlateModalProps> = ({
+  isOpen,
+  onClose,
+  onToast,
+  targetCoords,
+}) => {
   const { t } = useLanguage();
   const { isAdmin, deleteRecordAsAdmin } = useAdmin();
   const [activeTab, setActiveTab] = useState<SosTab>('send');
@@ -59,6 +75,7 @@ export const SosPlateModal: React.FC<SosPlateModalProps> = ({ isOpen, onClose, o
   const [plateInput, setPlateInput] = useState('');
   const [locationHint, setLocationHint] = useState('');
   const [messageText, setMessageText] = useState('');
+  const [isCheckingGps, setIsCheckingGps] = useState(false);
   const [isSending, setIsSending] = useState(false);
   const [sendError, setSendError] = useState<string | null>(null);
   const [sentAlerts, setSentAlerts] = useState<SentSosRecord[]>(() => getSentSosRecords());
@@ -310,6 +327,34 @@ export const SosPlateModal: React.FC<SosPlateModalProps> = ({ isOpen, onClose, o
       return;
     }
 
+    setIsCheckingGps(true);
+    let gpsReading: { lat: number; lng: number; accuracy: number };
+    try {
+      const check = await verifyGpsProximityToTarget(targetCoords);
+      gpsReading = check.reading;
+      if (!check.allowed && check.distanceMeters !== null) {
+        setSendError(t.sos.sendTab.gpsTooFarError(Math.round(check.distanceMeters)));
+        return;
+      }
+    } catch (err: unknown) {
+      if (err instanceof GeoProximityError) {
+        if (err.code === 'denied') {
+          setSendError(t.sos.sendTab.gpsDeniedError);
+        } else if (err.code === 'timeout') {
+          setSendError(t.sos.sendTab.gpsTimeoutError);
+        } else if (err.code === 'unsupported') {
+          setSendError(t.sos.sendTab.gpsUnsupportedError);
+        } else {
+          setSendError(t.sos.sendTab.gpsUnavailableError);
+        }
+      } else {
+        setSendError(t.sos.sendTab.gpsUnavailableError);
+      }
+      return;
+    } finally {
+      setIsCheckingGps(false);
+    }
+
     setIsSending(true);
     try {
       const [plateHash, ownerProofHash] = await Promise.all([
@@ -321,6 +366,9 @@ export const SosPlateModal: React.FC<SosPlateModalProps> = ({ isOpen, onClose, o
         ownerProofHash,
         messageText: cleanMessage,
         locationHint: locationHint.trim() || undefined,
+        senderLat: gpsReading.lat,
+        senderLng: gpsReading.lng,
+        accuracy: gpsReading.accuracy,
       });
 
       setSentAlerts(getSentSosRecords());
@@ -467,6 +515,19 @@ export const SosPlateModal: React.FC<SosPlateModalProps> = ({ isOpen, onClose, o
                 <p className="leading-relaxed font-medium">{t.sos.sendTab.privacyNote}</p>
               </div>
 
+              {/* GPS proximity verification notice */}
+              <div className="flex items-start gap-2.5 rounded-xl border border-sky-200 bg-sky-50/80 p-3 text-xs text-sky-950">
+                <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-sky-700" aria-hidden="true" />
+                <p className="leading-relaxed font-medium">
+                  {targetCoords
+                    ? t.sos.sendTab.gpsNoticeWithTarget(
+                        targetCoords.label ||
+                          `${targetCoords.lat.toFixed(5)}, ${targetCoords.lng.toFixed(5)}`
+                      )
+                    : t.sos.sendTab.gpsNoticeNoTarget}
+                </p>
+              </div>
+
               <form onSubmit={(e) => void handleSendSos(e)} className="space-y-3.5">
                 <div>
                   <label
@@ -577,11 +638,15 @@ export const SosPlateModal: React.FC<SosPlateModalProps> = ({ isOpen, onClose, o
 
                 <button
                   type="submit"
-                  disabled={isSending}
+                  disabled={isCheckingGps || isSending}
                   className="flex w-full min-h-[46px] items-center justify-center gap-2 rounded-xl bg-rose-600 px-4 py-2.5 text-sm font-bold text-white shadow-sm transition-colors hover:bg-rose-700 disabled:opacity-60 cursor-pointer"
                 >
                   <Send className="h-4 w-4" aria-hidden="true" />
-                  {isSending ? t.sos.sendTab.submittingBtn : t.sos.sendTab.submitBtn}
+                  {isCheckingGps
+                    ? t.sos.sendTab.gpsCheckingBtn
+                    : isSending
+                      ? t.sos.sendTab.submittingBtn
+                      : t.sos.sendTab.submitBtn}
                 </button>
               </form>
 

@@ -239,11 +239,26 @@ export function removeSentSosRecord(alertId: string): SentSosRecord[] {
   return next;
 }
 
+function isMissingOptionalSenderColumn(
+  err: { code?: string; message?: string } | null | undefined
+): boolean {
+  if (!err) return false;
+  if (err.code === '42703' || err.code === 'PGRST204') return true;
+  const msg = (err.message || '').toLowerCase();
+  return (
+    (msg.includes('column') || msg.includes('schema cache')) &&
+    (msg.includes('sender_lat') || msg.includes('sender_lng') || msg.includes('accuracy'))
+  );
+}
+
 export async function createSosAlert(params: {
   plateHash: string;
   ownerProofHash: string;
   messageText: string;
   locationHint?: string;
+  senderLat?: number;
+  senderLng?: number;
+  accuracy?: number;
 }): Promise<SosAlert> {
   const plate_hash = params.plateHash.trim().toLowerCase();
   const owner_proof_hash = params.ownerProofHash.trim().toLowerCase();
@@ -262,19 +277,48 @@ export async function createSosAlert(params: {
   const client = supabase;
   if (isSupabaseConfigured && client) {
     try {
-      const { data, error, status, statusText } = await client
+      const baseInsertPayload: Record<string, unknown> = {
+        plate_hash,
+        owner_proof_hash,
+        message_text,
+        location_hint: cleanHint,
+        status: 'active',
+        created_at,
+        expires_at,
+      };
+
+      const insertWithCoords: Record<string, unknown> = { ...baseInsertPayload };
+      const hasSenderCoords =
+        typeof params.senderLat === 'number' &&
+        Number.isFinite(params.senderLat) &&
+        typeof params.senderLng === 'number' &&
+        Number.isFinite(params.senderLng);
+
+      if (hasSenderCoords) {
+        insertWithCoords.sender_lat = params.senderLat;
+        insertWithCoords.sender_lng = params.senderLng;
+        if (typeof params.accuracy === 'number' && Number.isFinite(params.accuracy)) {
+          insertWithCoords.accuracy = params.accuracy;
+        }
+      }
+
+      let { data, error, status, statusText } = await client
         .from('sos_alerts')
-        .insert({
-          plate_hash,
-          owner_proof_hash,
-          message_text,
-          location_hint: cleanHint,
-          status: 'active',
-          created_at,
-          expires_at,
-        })
+        .insert(insertWithCoords)
         .select('id, plate_hash, message_text, location_hint, status, created_at, expires_at')
         .single();
+
+      if (error && hasSenderCoords && isMissingOptionalSenderColumn(error)) {
+        const retry = await client
+          .from('sos_alerts')
+          .insert(baseInsertPayload)
+          .select('id, plate_hash, message_text, location_hint, status, created_at, expires_at')
+          .single();
+        data = retry.data;
+        error = retry.error;
+        status = retry.status;
+        statusText = retry.statusText;
+      }
 
       const shortHash = plate_hash.slice(0, 8);
       if (!error && data) {

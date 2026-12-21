@@ -5,6 +5,7 @@ import {
   ArrowLeft,
   Bus,
   Car,
+  CheckCircle2,
   Eye,
   EyeOff,
   Loader2,
@@ -30,6 +31,11 @@ import {
 import { isBusTrackingDisabled, setBusTrackingDisabled } from '../utils/antiAbuse';
 import { extractErrorMessage } from '../utils/networkError';
 import { broadcastSosDeleted } from '../utils/sosAlerts';
+import {
+  formatVerifiedDate,
+  notifyAppMetaUpdated,
+  type AppMetaKey,
+} from './FreshnessBanner';
 
 interface AdminPageProps {
   onExit: () => void;
@@ -257,6 +263,15 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onExit }) => {
   // Quick bus visibility toggle
   const [busDisabled, setBusDisabled] = useState<boolean>(() => isBusTrackingDisabled());
 
+  // App meta freshness verification state
+  const [metaVerifiedAt, setMetaVerifiedAt] = useState<Record<AppMetaKey, string | null>>({
+    bus_schedule: null,
+    taxi_list: null,
+  });
+  const [busyMetaKey, setBusyMetaKey] = useState<AppMetaKey | null>(null);
+  const [metaMessage, setMetaMessage] = useState<string | null>(null);
+  const [metaError, setMetaError] = useState<string | null>(null);
+
   const verifyAdminRole = useCallback(
     async (activeUser: User | null) => {
       const client = supabase;
@@ -443,12 +458,76 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onExit }) => {
     }
   }, [ap.taxisLoadError]);
 
+  const loadAppMeta = useCallback(async () => {
+    const client = supabase;
+    if (!client) return;
+    try {
+      const { data, error } = await client
+        .from('app_meta')
+        .select('key, verified_at')
+        .in('key', ['bus_schedule', 'taxi_list']);
+
+      if (error || !data) return;
+      const next: Record<AppMetaKey, string | null> = {
+        bus_schedule: null,
+        taxi_list: null,
+      };
+      for (const row of data as Array<{ key?: string; verified_at?: string | null }>) {
+        if (row.key === 'bus_schedule' || row.key === 'taxi_list') {
+          next[row.key] = typeof row.verified_at === 'string' ? row.verified_at : null;
+        }
+      }
+      setMetaVerifiedAt(next);
+    } catch {
+      // Non-fatal if app_meta is not yet provisioned
+    }
+  }, []);
+
+  const handleConfirmAppMeta = useCallback(
+    async (key: AppMetaKey) => {
+      const client = supabase;
+      if (!client) return;
+      setBusyMetaKey(key);
+      setMetaError(null);
+      setMetaMessage(null);
+      const nowIso = new Date().toISOString();
+      try {
+        let { error } = await client
+          .from('app_meta')
+          .upsert({ key, verified_at: nowIso }, { onConflict: 'key' });
+
+        if (error) {
+          const fallback = await client
+            .from('app_meta')
+            .update({ verified_at: nowIso })
+            .eq('key', key);
+          error = fallback.error;
+        }
+
+        if (error) {
+          setMetaError(extractErrorMessage(error) || ap.metaUpdateError);
+          return;
+        }
+
+        setMetaVerifiedAt((prev) => ({ ...prev, [key]: nowIso }));
+        notifyAppMetaUpdated(key, nowIso);
+        setMetaMessage(ap.metaUpdatedSuccess);
+      } catch (err: unknown) {
+        setMetaError(extractErrorMessage(err) || ap.metaUpdateError);
+      } finally {
+        setBusyMetaKey(null);
+      }
+    },
+    [ap.metaUpdateError, ap.metaUpdatedSuccess]
+  );
+
   const refreshAll = useCallback(() => {
     void loadSpots();
     void loadSosAlerts();
     void loadBusDrivers();
     void loadTaxiDrivers();
-  }, [loadBusDrivers, loadSosAlerts, loadSpots, loadTaxiDrivers]);
+    void loadAppMeta();
+  }, [loadAppMeta, loadBusDrivers, loadSosAlerts, loadSpots, loadTaxiDrivers]);
 
   useEffect(() => {
     if (!isAdminVerified) return;
@@ -1188,6 +1267,63 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onExit }) => {
                 >
                   <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
                   {ap.refreshBtn}
+                </button>
+              </div>
+            </div>
+
+            {/* Data freshness verification (app_meta) */}
+            <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-2xs space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="text-xs font-extrabold uppercase tracking-wider text-slate-600">
+                  {ap.metaHeading}
+                </p>
+                {metaMessage && (
+                  <span className="text-xs font-bold text-emerald-700">{metaMessage}</span>
+                )}
+              </div>
+
+              {metaError && (
+                <div
+                  role="alert"
+                  className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-800"
+                >
+                  {metaError}
+                </div>
+              )}
+
+              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                <button
+                  type="button"
+                  disabled={busyMetaKey !== null}
+                  onClick={() => void handleConfirmAppMeta('bus_schedule')}
+                  className="flex min-h-[44px] cursor-pointer items-center justify-between gap-3 rounded-xl border border-sky-300 bg-sky-50 px-4 py-2.5 text-left transition-colors hover:bg-sky-100 disabled:opacity-60"
+                >
+                  <div className="flex items-center gap-2 min-w-0">
+                    <CheckCircle2 className="h-4 w-4 shrink-0 text-sky-700" aria-hidden="true" />
+                    <span className="text-xs font-extrabold text-sky-950 truncate">
+                      {busyMetaKey === 'bus_schedule' ? ap.confirmingMetaBtn : ap.confirmBusBtn}
+                    </span>
+                  </div>
+                  <span className="shrink-0 text-[11px] font-semibold text-sky-800">
+                    {formatVerifiedDate(metaVerifiedAt.bus_schedule) ?? ap.metaNotVerified}
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  disabled={busyMetaKey !== null}
+                  onClick={() => void handleConfirmAppMeta('taxi_list')}
+                  className="flex min-h-[44px] cursor-pointer items-center justify-between gap-3 rounded-xl border border-amber-300 bg-amber-50 px-4 py-2.5 text-left transition-colors hover:bg-amber-100 disabled:opacity-60"
+                >
+                  <div className="flex items-center gap-2 min-w-0">
+                    <CheckCircle2 className="h-4 w-4 shrink-0 text-amber-700" aria-hidden="true" />
+                    <span className="text-xs font-extrabold text-amber-950 truncate">
+                      {busyMetaKey === 'taxi_list' ? ap.confirmingMetaBtn : ap.confirmTaxiBtn}
+                    </span>
+                  </div>
+                  <span className="shrink-0 text-[11px] font-semibold text-amber-800">
+                    {formatVerifiedDate(metaVerifiedAt.taxi_list) ?? ap.metaNotVerified}
+                  </span>
                 </button>
               </div>
             </div>

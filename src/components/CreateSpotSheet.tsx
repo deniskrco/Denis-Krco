@@ -22,6 +22,10 @@ import {
   type CreateSpotPayload,
   type SpotStatus,
 } from '../types/parking';
+import {
+  GeoProximityError,
+  verifyGpsProximityToTarget,
+} from '../utils/geoProximity';
 import type { VoiceParseResult } from '../utils/parseVoiceStatus';
 import { VoiceReportButton } from './VoiceReportButton';
 
@@ -56,6 +60,8 @@ export const CreateSpotSheet: React.FC<CreateSpotSheetProps> = ({
   const [accessNote, setAccessNote] = useState('');
   const [venuePin, setVenuePin] = useState('');
   const [dailyOffer, setDailyOffer] = useState('');
+  const [requireGpsCheck, setRequireGpsCheck] = useState(false);
+  const [isCheckingGps, setIsCheckingGps] = useState(false);
   const [localError, setLocalError] = useState<string | null>(null);
 
   const alertSelected = isAlertStatus(status);
@@ -171,6 +177,34 @@ export const CreateSpotSheet: React.FC<CreateSpotSheetProps> = ({
         is_private_host: true,
       });
       return;
+    }
+
+    if (status === 'free_now' && requireGpsCheck) {
+      setIsCheckingGps(true);
+      try {
+        const check = await verifyGpsProximityToTarget(coordinates);
+        if (!check.allowed && check.distanceMeters !== null) {
+          setLocalError(t.sos.sendTab.gpsTooFarError(Math.round(check.distanceMeters)));
+          return;
+        }
+      } catch (err: unknown) {
+        if (err instanceof GeoProximityError) {
+          if (err.code === 'denied') {
+            setLocalError(t.sos.sendTab.gpsDeniedError);
+          } else if (err.code === 'timeout') {
+            setLocalError(t.sos.sendTab.gpsTimeoutError);
+          } else if (err.code === 'unsupported') {
+            setLocalError(t.sos.sendTab.gpsUnsupportedError);
+          } else {
+            setLocalError(t.sos.sendTab.gpsUnavailableError);
+          }
+        } else {
+          setLocalError(t.sos.sendTab.gpsUnavailableError);
+        }
+        return;
+      } finally {
+        setIsCheckingGps(false);
+      }
     }
 
     await onSubmit({
@@ -828,6 +862,21 @@ export const CreateSpotSheet: React.FC<CreateSpotSheetProps> = ({
             </>
           )}
 
+          {status === 'free_now' && (
+            <label className="flex cursor-pointer items-center gap-2.5 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-xs font-semibold text-slate-700">
+              <input
+                type="checkbox"
+                checked={requireGpsCheck}
+                onChange={(e) => {
+                  setRequireGpsCheck(e.target.checked);
+                  if (localError) setLocalError(null);
+                }}
+                className="h-4 w-4 accent-emerald-600"
+              />
+              <span>{t.createSheet.verifyGpsLabel}</span>
+            </label>
+          )}
+
           {displayedError && (
             <div
               role="alert"
@@ -839,22 +888,24 @@ export const CreateSpotSheet: React.FC<CreateSpotSheetProps> = ({
 
           <button
             type="submit"
-            disabled={isSubmitting}
+            disabled={isSubmitting || isCheckingGps}
             className={`w-full min-h-[48px] rounded-xl px-5 py-3 text-sm font-bold text-white shadow-sm transition-all active:scale-[0.99] disabled:opacity-60 cursor-pointer ${submitButtonClass}`}
           >
-            {isSubmitting
-              ? t.createSheet.submit.submitting
-              : isVenueSelected
-                ? t.createSheet.submit.venue
-                : isPrivateSelected
-                  ? t.createSheet.submit.private
-                  : alertSelected
-                    ? t.createSheet.submit.alert
-                    : isTakenSelected
-                      ? t.createSheet.submit.taken
-                      : status === 'always_free'
-                        ? t.createSheet.submit.freeParking
-                        : t.createSheet.submit.free}
+            {isCheckingGps
+              ? t.createSheet.verifyingGpsBtn
+              : isSubmitting
+                ? t.createSheet.submit.submitting
+                : isVenueSelected
+                  ? t.createSheet.submit.venue
+                  : isPrivateSelected
+                    ? t.createSheet.submit.private
+                    : alertSelected
+                      ? t.createSheet.submit.alert
+                      : isTakenSelected
+                        ? t.createSheet.submit.taken
+                        : status === 'always_free'
+                          ? t.createSheet.submit.freeParking
+                          : t.createSheet.submit.free}
           </button>
         </form>
       </div>
