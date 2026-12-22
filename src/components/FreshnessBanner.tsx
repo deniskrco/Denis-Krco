@@ -81,7 +81,7 @@ export const FreshnessBanner: React.FC<FreshnessBannerProps> = ({ metaKey, class
   return (
     <div
       role="status"
-      className={`flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50/90 px-3.5 py-2.5 text-xs text-amber-950 ${className}`}
+      className={`flex items-start gap-2.5 rounded-2xl border border-amber-200/70 bg-amber-50/85 px-4 py-3 text-xs text-amber-950 shadow-2xs backdrop-blur-sm ${className}`}
     >
       <Info className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-700" aria-hidden="true" />
       <p className="leading-snug font-medium">

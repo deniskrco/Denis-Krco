@@ -355,7 +355,7 @@ export const TaxiRadarDrawer: React.FC<TaxiRadarDrawerProps> = ({
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="flex max-h-[90dvh] w-full flex-col overflow-hidden rounded-t-3xl border border-slate-200 bg-white shadow-2xl sm:max-w-lg sm:rounded-2xl">
+      <div className="flex max-h-[90dvh] w-full flex-col overflow-hidden rounded-t-3xl border border-slate-200/70 bg-white/95 shadow-2xl backdrop-blur-md sm:max-w-lg sm:rounded-3xl">
         {/* Header */}
         <div className="flex items-start justify-between gap-3 border-b border-slate-100 bg-slate-900 px-5 py-4 text-white">
           <div className="flex items-center gap-3 min-w-0">
@@ -389,14 +389,14 @@ export const TaxiRadarDrawer: React.FC<TaxiRadarDrawerProps> = ({
         </div>
 
         {/* Tabs + Layer Toggle */}
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 bg-slate-50 px-4 py-2.5">
-          <div className="inline-flex flex-1 min-w-[210px] rounded-xl border border-slate-200 bg-slate-100 p-0.5">
+        <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-slate-200/70 bg-slate-50/80 px-4 py-3 backdrop-blur-sm">
+          <div className="inline-flex flex-1 min-w-[210px] rounded-full border border-slate-200/70 bg-slate-100/90 p-1">
             <button
               type="button"
               role="tab"
               aria-selected={activeTab === 'nearest'}
               onClick={() => setActiveTab('nearest')}
-              className={`flex-1 min-h-[36px] rounded-lg px-2.5 py-1.5 text-xs font-extrabold transition-all cursor-pointer ${
+              className={`flex-1 min-h-[36px] rounded-full px-3 py-1.5 text-xs font-extrabold transition-all duration-200 active:scale-[0.98] cursor-pointer ${
                 activeTab === 'nearest'
                   ? 'bg-yellow-400 text-slate-950 shadow-xs'
                   : 'text-slate-600 hover:text-slate-900'
@@ -409,7 +409,7 @@ export const TaxiRadarDrawer: React.FC<TaxiRadarDrawerProps> = ({
               role="tab"
               aria-selected={activeTab === 'driver'}
               onClick={() => setActiveTab('driver')}
-              className={`flex-1 min-h-[36px] rounded-lg px-2.5 py-1.5 text-xs font-extrabold transition-all cursor-pointer ${
+              className={`flex-1 min-h-[36px] rounded-full px-3 py-1.5 text-xs font-extrabold transition-all duration-200 active:scale-[0.98] cursor-pointer ${
                 activeTab === 'driver'
                   ? 'bg-slate-900 text-white shadow-xs'
                   : 'text-slate-600 hover:text-slate-900'
@@ -422,10 +422,10 @@ export const TaxiRadarDrawer: React.FC<TaxiRadarDrawerProps> = ({
           <button
             type="button"
             onClick={onToggleTaxiLayer}
-            className={`inline-flex min-h-[36px] items-center gap-1.5 rounded-xl border px-2.5 py-1.5 text-[11px] font-bold transition-colors cursor-pointer shrink-0 ${
+            className={`inline-flex min-h-[36px] items-center gap-1.5 rounded-full border px-3 py-1.5 text-[11px] font-bold transition-all duration-200 active:scale-[0.98] cursor-pointer shrink-0 ${
               showTaxiLayer
-                ? 'border-yellow-400 bg-yellow-50 text-slate-900 hover:bg-yellow-100'
-                : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-100'
+                ? 'border-yellow-400/80 bg-yellow-50/90 text-slate-900 hover:bg-yellow-100'
+                : 'border-slate-200/70 bg-white/90 text-slate-600 hover:bg-slate-100'
             }`}
           >
             {showTaxiLayer ? (
@@ -440,7 +440,7 @@ export const TaxiRadarDrawer: React.FC<TaxiRadarDrawerProps> = ({
         </div>
 
         {/* Scrollable Content */}
-        <div className="flex-1 overflow-y-auto px-5 py-4 space-y-3.5">
+        <div className="flex-1 overflow-y-auto p-5 space-y-4">
           <FreshnessBanner metaKey="taxi_list" />
 
           {activeTab === 'nearest' ? (
@@ -561,7 +561,7 @@ export const TaxiRadarDrawer: React.FC<TaxiRadarDrawerProps> = ({
                     return (
                       <div
                         key={taxi.driver_code}
-                        className="rounded-2xl border border-slate-200 bg-white p-3.5 shadow-2xs transition-colors hover:border-yellow-400"
+                        className="rounded-2xl border border-slate-200/70 bg-white/95 p-4 shadow-2xs transition-all duration-200 hover:border-yellow-400/80"
                       >
                         <div className="flex items-start justify-between gap-2.5">
                           <div className="min-w-0">

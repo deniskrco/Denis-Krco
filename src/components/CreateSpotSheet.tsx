@@ -220,7 +220,7 @@ export const CreateSpotSheet: React.FC<CreateSpotSheetProps> = ({
 
   return (
     <div className="fixed inset-x-0 bottom-0 z-[1100] sm:inset-auto sm:right-6 sm:bottom-6 sm:w-[430px]">
-      <div className="max-h-[88dvh] overflow-y-auto rounded-t-3xl sm:rounded-2xl border border-slate-200 bg-white p-5 shadow-2xl">
+      <div className="max-h-[88dvh] overflow-y-auto rounded-t-3xl sm:rounded-3xl border border-slate-200/70 bg-white/95 p-5 shadow-2xl backdrop-blur-md">
         <div className="mx-auto mb-3 h-1.5 w-10 rounded-full bg-slate-200 sm:hidden" />
 
         <div className="flex items-start justify-between gap-3">

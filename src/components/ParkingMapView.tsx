@@ -1286,7 +1286,7 @@ export const ParkingMapView: React.FC<ParkingMapViewProps> = ({
         {/* Mobile Floating Filter Strip (top overlay, compact) */}
         <div className="pointer-events-none absolute inset-x-3 top-3 z-[1001] flex items-center justify-between gap-2 lg:hidden">
           <div
-            className="pointer-events-auto flex max-w-full items-center gap-1 overflow-x-auto rounded-xl border border-slate-200/80 bg-white/95 p-1 shadow-md backdrop-blur-md"
+            className="pointer-events-auto flex max-w-full items-center gap-1 overflow-x-auto rounded-full border border-slate-200/70 bg-white/90 p-1 shadow-lg backdrop-blur-md"
             role="tablist"
             aria-label={t.map.filtersMobileAria}
           >
@@ -1295,8 +1295,8 @@ export const ParkingMapView: React.FC<ParkingMapViewProps> = ({
               role="tab"
               aria-selected={filterMode === 'all'}
               onClick={() => setFilterMode('all')}
-              className={`min-h-[36px] rounded-lg px-2 py-1 text-xs font-semibold whitespace-nowrap cursor-pointer ${
-                filterMode === 'all' ? 'bg-slate-900 text-white' : 'text-slate-700'
+              className={`min-h-[36px] rounded-full px-3 py-1 text-xs font-semibold whitespace-nowrap cursor-pointer transition-all duration-200 active:scale-[0.98] ${
+                filterMode === 'all' ? 'bg-slate-900 text-white shadow-xs' : 'text-slate-700 hover:bg-slate-100/80'
               }`}
             >
               {t.map.filters.all} ({counts.all})
@@ -1306,8 +1306,8 @@ export const ParkingMapView: React.FC<ParkingMapViewProps> = ({
               role="tab"
               aria-selected={filterMode === 'free_now'}
               onClick={() => setFilterMode('free_now')}
-              className={`min-h-[36px] rounded-lg px-2 py-1 text-xs font-semibold whitespace-nowrap cursor-pointer ${
-                filterMode === 'free_now' ? 'bg-emerald-600 text-white' : 'text-slate-700'
+              className={`min-h-[36px] rounded-full px-3 py-1 text-xs font-semibold whitespace-nowrap cursor-pointer transition-all duration-200 active:scale-[0.98] ${
+                filterMode === 'free_now' ? 'bg-emerald-600 text-white shadow-xs' : 'text-slate-700 hover:bg-slate-100/80'
               }`}
             >
               {t.map.filters.free} ({counts.free})
@@ -1317,8 +1317,8 @@ export const ParkingMapView: React.FC<ParkingMapViewProps> = ({
               role="tab"
               aria-selected={filterMode === 'always_free'}
               onClick={() => setFilterMode('always_free')}
-              className={`min-h-[36px] rounded-lg px-2 py-1 text-xs font-semibold whitespace-nowrap cursor-pointer ${
-                filterMode === 'always_free' ? 'bg-blue-600 text-white' : 'text-slate-700'
+              className={`min-h-[36px] rounded-full px-3 py-1 text-xs font-semibold whitespace-nowrap cursor-pointer transition-all duration-200 active:scale-[0.98] ${
+                filterMode === 'always_free' ? 'bg-blue-600 text-white shadow-xs' : 'text-slate-700 hover:bg-slate-100/80'
               }`}
             >
               {t.map.filters.freeParking} ({counts.freeParking})
@@ -1328,8 +1328,8 @@ export const ParkingMapView: React.FC<ParkingMapViewProps> = ({
               role="tab"
               aria-selected={filterMode === 'venues'}
               onClick={() => setFilterMode('venues')}
-              className={`min-h-[36px] rounded-lg px-2 py-1 text-xs font-semibold whitespace-nowrap cursor-pointer ${
-                filterMode === 'venues' ? 'bg-teal-600 text-white' : 'text-slate-700'
+              className={`min-h-[36px] rounded-full px-3 py-1 text-xs font-semibold whitespace-nowrap cursor-pointer transition-all duration-200 active:scale-[0.98] ${
+                filterMode === 'venues' ? 'bg-teal-600 text-white shadow-xs' : 'text-slate-700 hover:bg-slate-100/80'
               }`}
             >
               {t.map.filters.venues} ({counts.venues})
@@ -1339,8 +1339,8 @@ export const ParkingMapView: React.FC<ParkingMapViewProps> = ({
               role="tab"
               aria-selected={filterMode === 'private'}
               onClick={() => setFilterMode('private')}
-              className={`min-h-[36px] rounded-lg px-2 py-1 text-xs font-semibold whitespace-nowrap cursor-pointer ${
-                filterMode === 'private' ? 'bg-violet-600 text-white' : 'text-slate-700'
+              className={`min-h-[36px] rounded-full px-3 py-1 text-xs font-semibold whitespace-nowrap cursor-pointer transition-all duration-200 active:scale-[0.98] ${
+                filterMode === 'private' ? 'bg-violet-600 text-white shadow-xs' : 'text-slate-700 hover:bg-slate-100/80'
               }`}
             >
               {t.map.filters.private} ({counts.privateCount})
@@ -1350,8 +1350,8 @@ export const ParkingMapView: React.FC<ParkingMapViewProps> = ({
               role="tab"
               aria-selected={filterMode === 'alerts'}
               onClick={() => setFilterMode('alerts')}
-              className={`min-h-[36px] rounded-lg px-2 py-1 text-xs font-semibold whitespace-nowrap cursor-pointer ${
-                filterMode === 'alerts' ? 'bg-red-600 text-white' : 'text-slate-700'
+              className={`min-h-[36px] rounded-full px-3 py-1 text-xs font-semibold whitespace-nowrap cursor-pointer transition-all duration-200 active:scale-[0.98] ${
+                filterMode === 'alerts' ? 'bg-red-600 text-white shadow-xs' : 'text-slate-700 hover:bg-slate-100/80'
               }`}
             >
               {t.map.filters.alerts} ({counts.alerts})
@@ -1362,7 +1362,7 @@ export const ParkingMapView: React.FC<ParkingMapViewProps> = ({
         {/* Mobile Supabase / Query Error Notice */}
         {serverError && (
           <div className="pointer-events-none absolute inset-x-3 top-28 z-[1001] lg:hidden">
-            <div className="pointer-events-auto rounded-xl border border-rose-200 bg-rose-50/95 px-3.5 py-2 text-xs font-medium text-rose-800 shadow-md backdrop-blur-md">
+            <div className="pointer-events-auto rounded-2xl border border-rose-200/80 bg-rose-50/95 px-4 py-2.5 text-xs font-medium text-rose-800 shadow-lg backdrop-blur-md">
               {serverError}
             </div>
           </div>
@@ -1370,7 +1370,7 @@ export const ParkingMapView: React.FC<ParkingMapViewProps> = ({
 
         {/* Map Hint Pill (Desktop top-left) */}
         <div className="pointer-events-none absolute top-4 left-4 z-[1001] hidden lg:block">
-          <div className="rounded-xl border border-slate-200/80 bg-white/95 px-3.5 py-2 text-xs font-medium text-slate-700 shadow-sm backdrop-blur-md">
+          <div className="rounded-full border border-slate-200/70 bg-white/90 px-4 py-2 text-xs font-medium text-slate-700 shadow-sm backdrop-blur-md">
             {t.map.desktopHint}
           </div>
         </div>

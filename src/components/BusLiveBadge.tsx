@@ -45,7 +45,7 @@ export const BusLiveBadge: React.FC<BusLiveBadgeProps> = ({
   if (!isLive) {
     return (
       <span
-        className={`inline-flex shrink-0 items-center rounded-md border border-slate-200 bg-slate-100 px-2 py-0.5 text-[10px] font-bold text-slate-600 ${className}`}
+        className={`inline-flex shrink-0 items-center rounded-full border border-slate-200/70 bg-slate-100/90 px-2.5 py-0.5 text-[10px] font-bold text-slate-600 ${className}`}
       >
         {t.buses.statusSchedule}
       </span>
@@ -58,7 +58,7 @@ export const BusLiveBadge: React.FC<BusLiveBadgeProps> = ({
 
   return (
     <span
-      className={`inline-flex shrink-0 items-center gap-1.5 rounded-md border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[10px] text-emerald-800 ${className}`}
+      className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border border-emerald-200/80 bg-emerald-50/95 px-2.5 py-0.5 text-[10px] text-emerald-800 ${className}`}
     >
       <span className="relative flex h-2 w-2 shrink-0" aria-hidden="true">
         <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75" />

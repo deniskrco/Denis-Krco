@@ -452,7 +452,7 @@ export const SosPlateModal: React.FC<SosPlateModalProps> = ({
       aria-modal="true"
       aria-labelledby="sos-modal-title"
     >
-      <div className="flex max-h-[90dvh] w-full flex-col overflow-hidden rounded-t-3xl border border-slate-200 bg-white shadow-2xl sm:max-w-lg sm:rounded-2xl">
+      <div className="flex max-h-[90dvh] w-full flex-col overflow-hidden rounded-t-3xl border border-slate-200/70 bg-white/95 shadow-2xl backdrop-blur-md sm:max-w-lg sm:rounded-3xl">
         {/* Header */}
         <div className="flex items-center justify-between border-b border-slate-100 px-5 py-4">
           <div className="flex items-center gap-2.5">
@@ -474,14 +474,14 @@ export const SosPlateModal: React.FC<SosPlateModalProps> = ({
         </div>
 
         {/* Tabs */}
-        <div className="border-b border-slate-100 bg-slate-50/70 px-5 py-2.5">
-          <div className="grid grid-cols-2 gap-1.5 rounded-xl bg-slate-200/70 p-1" role="tablist">
+        <div className="border-b border-slate-200/70 bg-slate-50/80 px-5 py-3 backdrop-blur-sm">
+          <div className="grid grid-cols-2 gap-1.5 rounded-full border border-slate-200/70 bg-slate-200/60 p-1" role="tablist">
             <button
               type="button"
               role="tab"
               aria-selected={activeTab === 'send'}
               onClick={() => setActiveTab('send')}
-              className={`min-h-[38px] rounded-lg px-3 py-1.5 text-xs font-bold transition-colors cursor-pointer ${
+              className={`min-h-[38px] rounded-full px-3 py-1.5 text-xs font-bold transition-all duration-200 active:scale-[0.98] cursor-pointer ${
                 activeTab === 'send'
                   ? 'bg-white text-rose-700 shadow-xs'
                   : 'text-slate-600 hover:text-slate-900'
@@ -494,7 +494,7 @@ export const SosPlateModal: React.FC<SosPlateModalProps> = ({
               role="tab"
               aria-selected={activeTab === 'myPlates'}
               onClick={() => setActiveTab('myPlates')}
-              className={`min-h-[38px] rounded-lg px-3 py-1.5 text-xs font-bold transition-colors cursor-pointer ${
+              className={`min-h-[38px] rounded-full px-3 py-1.5 text-xs font-bold transition-all duration-200 active:scale-[0.98] cursor-pointer ${
                 activeTab === 'myPlates'
                   ? 'bg-white text-slate-900 shadow-xs'
                   : 'text-slate-600 hover:text-slate-900'
@@ -506,7 +506,7 @@ export const SosPlateModal: React.FC<SosPlateModalProps> = ({
         </div>
 
         {/* Body */}
-        <div className="flex-1 overflow-y-auto px-5 py-4 space-y-4">
+        <div className="flex-1 overflow-y-auto p-5 space-y-4">
           {activeTab === 'send' ? (
             <>
               {/* Privacy reassurance */}

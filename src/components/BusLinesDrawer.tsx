@@ -261,12 +261,12 @@ export const BusLinesDrawer: React.FC<BusLinesDrawerProps> = ({
           p_operator: driverOperator,
         });
         if (error || data !== true) {
-          setPinCooldownSec(5);
+          setPinCooldownSec(4);
           setPinError(t.buses.driver.invalidPinError);
           return;
         }
       } catch {
-        setPinCooldownSec(5);
+        setPinCooldownSec(4);
         setPinError(t.buses.driver.invalidPinError);
         return;
       } finally {
@@ -330,7 +330,7 @@ export const BusLinesDrawer: React.FC<BusLinesDrawerProps> = ({
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="flex max-h-[90dvh] w-full flex-col overflow-hidden rounded-t-3xl border border-slate-200 bg-white shadow-2xl sm:max-w-lg sm:rounded-2xl">
+      <div className="flex max-h-[90dvh] w-full flex-col overflow-hidden rounded-t-3xl border border-slate-200/70 bg-white/95 shadow-2xl backdrop-blur-md sm:max-w-lg sm:rounded-3xl">
         {/* Header */}
         <div className="flex items-start justify-between gap-3 border-b border-slate-100 bg-slate-900 px-5 py-4 text-white">
           <div className="flex min-w-0 items-center gap-3">
@@ -364,14 +364,14 @@ export const BusLinesDrawer: React.FC<BusLinesDrawerProps> = ({
         </div>
 
         {/* Tabs + Layer Toggle */}
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 bg-slate-50 px-4 py-2.5">
-          <div className="inline-flex min-w-[220px] flex-1 rounded-xl border border-slate-200 bg-slate-100 p-0.5">
+        <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-slate-200/70 bg-slate-50/80 px-4 py-3 backdrop-blur-sm">
+          <div className="inline-flex min-w-[220px] flex-1 rounded-full border border-slate-200/70 bg-slate-100/90 p-1">
             <button
               type="button"
               role="tab"
               aria-selected={activeTab === 'lines'}
               onClick={() => setActiveTab('lines')}
-              className={`min-h-[36px] flex-1 cursor-pointer rounded-lg px-2.5 py-1.5 text-xs font-extrabold transition-all ${
+              className={`min-h-[36px] flex-1 cursor-pointer rounded-full px-3 py-1.5 text-xs font-extrabold transition-all duration-200 active:scale-[0.98] ${
                 activeTab === 'lines'
                   ? 'bg-sky-600 text-white shadow-xs'
                   : 'text-slate-600 hover:text-slate-900'
@@ -384,7 +384,7 @@ export const BusLinesDrawer: React.FC<BusLinesDrawerProps> = ({
               role="tab"
               aria-selected={activeTab === 'driver'}
               onClick={() => setActiveTab('driver')}
-              className={`min-h-[36px] flex-1 cursor-pointer rounded-lg px-2.5 py-1.5 text-xs font-extrabold transition-all ${
+              className={`min-h-[36px] flex-1 cursor-pointer rounded-full px-3 py-1.5 text-xs font-extrabold transition-all duration-200 active:scale-[0.98] ${
                 activeTab === 'driver'
                   ? 'bg-slate-900 text-white shadow-xs'
                   : 'text-slate-600 hover:text-slate-900'
@@ -397,10 +397,10 @@ export const BusLinesDrawer: React.FC<BusLinesDrawerProps> = ({
           <button
             type="button"
             onClick={onToggleBusLayer}
-            className={`inline-flex min-h-[36px] shrink-0 cursor-pointer items-center gap-1.5 rounded-xl border px-2.5 py-1.5 text-[11px] font-bold transition-colors ${
+            className={`inline-flex min-h-[36px] shrink-0 cursor-pointer items-center gap-1.5 rounded-full border px-3 py-1.5 text-[11px] font-bold transition-all duration-200 active:scale-[0.98] ${
               showBusLayer
-                ? 'border-sky-300 bg-sky-50 text-sky-900 hover:bg-sky-100'
-                : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-100'
+                ? 'border-sky-300/80 bg-sky-50/90 text-sky-900 hover:bg-sky-100'
+                : 'border-slate-200/70 bg-white/90 text-slate-600 hover:bg-slate-100'
             }`}
           >
             {showBusLayer ? (
@@ -415,7 +415,7 @@ export const BusLinesDrawer: React.FC<BusLinesDrawerProps> = ({
         </div>
 
         {/* Scrollable Content */}
-        <div className="flex-1 space-y-4 overflow-y-auto px-5 py-4">
+        <div className="flex-1 space-y-4 overflow-y-auto p-5">
           <FreshnessBanner metaKey="bus_schedule" />
 
           {!isRealtimeReady && (
@@ -533,10 +533,10 @@ export const BusLinesDrawer: React.FC<BusLinesDrawerProps> = ({
                         key={op}
                         type="button"
                         onClick={() => setOperatorFilter(op)}
-                        className={`cursor-pointer rounded-lg border px-2.5 py-1 text-[11px] font-bold transition-colors ${
+                        className={`cursor-pointer rounded-full border px-3 py-1.5 text-[11px] font-bold transition-all duration-200 active:scale-[0.98] ${
                           active
-                            ? 'border-slate-900 bg-slate-900 text-white'
-                            : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+                            ? 'border-slate-900 bg-slate-900 text-white shadow-xs'
+                            : 'border-slate-200/70 bg-white/90 text-slate-700 hover:bg-slate-50'
                         }`}
                       >
                         {op === 'all' ? t.buses.filterAll : op}
@@ -545,7 +545,7 @@ export const BusLinesDrawer: React.FC<BusLinesDrawerProps> = ({
                   })}
                 </div>
 
-                <div className="space-y-2">
+                <div className="space-y-2.5">
                   {filteredRoutes.map((route) => {
                     const isSelected = selectedRouteId === route.id;
                     const latestBus =
@@ -561,12 +561,12 @@ export const BusLinesDrawer: React.FC<BusLinesDrawerProps> = ({
                     return (
                       <div
                         key={route.id}
-                        className={`rounded-2xl border p-3 transition-all ${
+                        className={`rounded-2xl border p-4 shadow-2xs transition-all duration-200 ${
                           isSelected
-                            ? 'border-sky-500 bg-sky-50 shadow-xs'
+                            ? 'border-sky-500/80 bg-sky-50/90 shadow-xs'
                             : isLive
-                              ? 'border-emerald-200 bg-white hover:border-emerald-300'
-                              : 'border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50/70'
+                              ? 'border-emerald-200/80 bg-white/95 hover:border-emerald-300'
+                              : 'border-slate-200/70 bg-white/95 hover:border-slate-300 hover:bg-slate-50/80'
                         }`}
                       >
                         <button
