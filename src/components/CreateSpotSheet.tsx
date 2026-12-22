@@ -14,11 +14,11 @@ import {
   OctagonAlert,
   Plus,
   RefreshCw,
-  ShieldAlert,
   Store,
   Tag,
   X,
 } from 'lucide-react';
+import { PoliceIcon } from './PoliceIcon';
 import { useLanguage } from '../i18n/LanguageContext';
 import {
   isAlertStatus,
@@ -863,7 +863,7 @@ export const CreateSpotSheet: React.FC<CreateSpotSheetProps> = ({
                 }`}
               >
                 <span className="flex items-center gap-1.5 text-xs font-bold">
-                  <ShieldAlert className="h-4 w-4 text-indigo-600 shrink-0" aria-hidden="true" />
+                  <PoliceIcon className="h-[18px] w-[18px] text-indigo-600 shrink-0" />
                   <span>{t.createSheet.options.policeTitle}</span>
                 </span>
                 <span className="mt-0.5 text-[11px] text-slate-600">

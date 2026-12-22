@@ -25,7 +25,6 @@ import {
   Navigation,
   OctagonAlert,
   Plus,
-  ShieldAlert,
   ShieldCheck,
   Siren,
   Store,
@@ -33,6 +32,7 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
+import { PoliceIcon } from './PoliceIcon';
 import { getSpotExpiresAtIso } from '../hooks/useParkingSpots';
 import { useActiveTaxis } from '../hooks/useActiveTaxis';
 import { useLiveBuses } from '../hooks/useLiveBuses';
@@ -1048,7 +1048,7 @@ export const ParkingMapView: React.FC<ParkingMapViewProps> = ({
               {t.map.legend.roadworks24h}
             </span>
             <span className="inline-flex items-center gap-1">
-              <span className="h-2.5 w-2.5 rounded-sm bg-indigo-600" />
+              <span className="h-2.5 w-2.5 rounded-sm bg-[linear-gradient(90deg,#ef4444_50%,#2563eb_50%)]" />
               {t.map.legend.police60m}
             </span>
             <span className="inline-flex items-center gap-1">
@@ -1186,7 +1186,7 @@ export const ParkingMapView: React.FC<ParkingMapViewProps> = ({
                       <Construction className="h-4 w-4" aria-hidden="true" />
                     )}
                     {spot.status === 'police' && (
-                      <ShieldAlert className="h-4 w-4" aria-hidden="true" />
+                      <PoliceIcon className="h-[18px] w-[18px] text-indigo-700" />
                     )}
                     {spot.status === 'taken' && <Ban className="h-4 w-4" aria-hidden="true" />}
                   </div>

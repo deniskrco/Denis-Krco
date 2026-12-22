@@ -869,7 +869,7 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
       stop: 'STOP',
       noParkingShort: 'ZABRANA',
       roadworksShort: 'RADOVI',
-      policeShort: 'POL',
+      policeShort: 'POLICIJA',
       full: 'Popunjeno',
       freeCount: (available, capacity) => `${available}/${capacity} slobodno`,
       privateFree: 'Privatno',
