@@ -19,6 +19,7 @@ import { HowItWorksModal } from './components/HowItWorksModal';
 import { NotificationToggle } from './components/NotificationToggle';
 import { InstallAppPrompt } from './components/InstallAppPrompt';
 import { AdminPage } from './components/AdminPage';
+import { InstagramContactButton } from './components/InstagramContactButton';
 
 function isCurrentPathAdmin(): boolean {
   if (typeof window === 'undefined') return false;
@@ -237,6 +238,13 @@ export default function App() {
         onAdminUpdateSpot={adminUpdateSpot}
         onAdminDeleteSpot={adminDeleteSpot}
       />
+
+      <footer className="hidden lg:flex shrink-0 items-center justify-between gap-4 border-t border-white/15 bg-slate-950/85 px-6 py-2 text-xs text-slate-300 backdrop-blur-md z-[1140]">
+        <span className="font-medium tracking-tight text-slate-300">
+          © Saobraćaj Šabac Uživo · @saobracajsabacuzivo
+        </span>
+        <InstagramContactButton />
+      </footer>
 
       <HowItWorksModal isOpen={isGuideOpen} onClose={() => setIsGuideOpen(false)} />
       <InstallAppPrompt />

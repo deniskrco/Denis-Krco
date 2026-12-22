@@ -21,6 +21,7 @@ import {
 } from 'lucide-react';
 import { useAdmin } from '../context/AdminContext';
 import { useLanguage } from '../i18n/LanguageContext';
+import { InstagramContactButton } from './InstagramContactButton';
 import { NotificationToggle } from './NotificationToggle';
 
 interface HowItWorksModalProps {
@@ -317,30 +318,33 @@ export const HowItWorksModal: React.FC<HowItWorksModalProps> = ({ isOpen, onClos
           )}
         </div>
 
-        {/* Footer with clear Admin trigger / lock button */}
+        {/* Footer with Instagram DM contact, optional Admin trigger / lock button, and close action */}
         <div className="border-t border-slate-100 bg-slate-50/80 px-5 py-3">
-          <div className={`flex items-center gap-3 ${isAdmin ? 'justify-between' : 'justify-end'}`}>
-            {isAdmin && (
-              <div className="flex items-center gap-2">
-                <span className="inline-flex items-center gap-1 rounded-lg border border-amber-300 bg-amber-50 px-2.5 py-1.5 text-xs font-bold text-amber-900">
-                  <Shield className="h-3.5 w-3.5 text-amber-700" aria-hidden="true" />
-                  {t.admin.activeBadge}
-                </span>
-                <button
-                  type="button"
-                  onClick={handleAdminLogout}
-                  className="inline-flex min-h-[36px] items-center gap-1.5 rounded-xl border border-rose-200 bg-white px-3 py-1.5 text-xs font-bold text-rose-700 transition-colors hover:bg-rose-50 cursor-pointer"
-                >
-                  <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
-                  {t.admin.logoutBtn}
-                </button>
-              </div>
-            )}
+          <div className="flex flex-wrap items-center justify-between gap-2.5">
+            <div className="flex flex-wrap items-center gap-2">
+              <InstagramContactButton />
+              {isAdmin && (
+                <>
+                  <span className="inline-flex items-center gap-1 rounded-lg border border-amber-300 bg-amber-50 px-2.5 py-1.5 text-xs font-bold text-amber-900">
+                    <Shield className="h-3.5 w-3.5 text-amber-700" aria-hidden="true" />
+                    {t.admin.activeBadge}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={handleAdminLogout}
+                    className="inline-flex min-h-[36px] items-center gap-1.5 rounded-xl border border-rose-200 bg-white px-3 py-1.5 text-xs font-bold text-rose-700 transition-colors hover:bg-rose-50 cursor-pointer"
+                  >
+                    <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
+                    {t.admin.logoutBtn}
+                  </button>
+                </>
+              )}
+            </div>
 
             <button
               type="button"
               onClick={onClose}
-              className="min-h-[42px] rounded-xl bg-slate-900 px-5 py-2 text-xs font-bold text-white shadow-xs transition-colors hover:bg-slate-800 cursor-pointer"
+              className="ml-auto min-h-[40px] rounded-xl bg-slate-900 px-5 py-2 text-xs font-bold text-white shadow-xs transition-colors hover:bg-slate-800 cursor-pointer"
             >
               {guide.gotItBtn}
             </button>
