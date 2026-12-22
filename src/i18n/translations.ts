@@ -642,8 +642,14 @@ export interface TranslationDictionary {
     statusSchedule: string;
     statusJustNow: string;
     showOnMapBtn: string;
+    searchPlaceholder: string;
+    searchNoResults: string;
+    categoryCity: string;
+    categorySuburban: string;
     driver: {
       broadcastNote: string;
+      routeSearchPlaceholder: string;
+      noRouteMatch: string;
       pinLabelOptional: string;
       pinLabelRequired: string;
       pinPlaceholder: string;
@@ -1536,9 +1542,15 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
       statusSchedule: 'Red vožnje',
       statusJustNow: 'upravo sad',
       showOnMapBtn: 'Prikaži na mapi',
+      searchPlaceholder: 'Pretraži liniju ili mesto (npr. Badovinci, Volujac...)',
+      searchNoResults: 'Nema pronađenih linija za uneti pojam.',
+      categoryCity: 'Gradska',
+      categorySuburban: 'Prigradska',
       driver: {
         broadcastNote:
           'Tokom smene u bazi se čuva samo poslednja GPS lokacija vozila (bez istorije kretanja) i automatski nestaje posle 3 minuta neaktivnosti.',
+        routeSearchPlaceholder: 'Filtriraj liniju ili mesto (npr. Letnjikovac)...',
+        noRouteMatch: 'Nema pronađenih linija za uneti pojam.',
         pinLabelOptional: 'PIN vozača (opciono)',
         pinLabelRequired: 'PIN vozača (obavezno)',
         pinPlaceholder: 'Unesite PIN',
@@ -2433,9 +2445,15 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
       statusSchedule: 'Schedule',
       statusJustNow: 'just now',
       showOnMapBtn: 'Show on map',
+      searchPlaceholder: 'Search route or village (e.g. Badovinci, Volujac...)',
+      searchNoResults: 'No routes match your search.',
+      categoryCity: 'City',
+      categorySuburban: 'Suburban',
       driver: {
         broadcastNote:
           "During a shift, only the vehicle's latest GPS location is stored in the database (no movement history) and it automatically expires after 3 minutes of inactivity.",
+        routeSearchPlaceholder: 'Filter route or village (e.g. Letnjikovac)...',
+        noRouteMatch: 'No matching routes found.',
         pinLabelOptional: 'Driver PIN (optional)',
         pinLabelRequired: 'Driver PIN (required)',
         pinPlaceholder: 'Enter PIN',

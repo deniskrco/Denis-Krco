@@ -4,7 +4,9 @@ export const BUS_OPERATORS: readonly BusOperator[] = [
   "Mačva Express",
 ];
 
-export type BusDirection = "departure" | "return";
+export type BusDirection = "departure" | "outbound" | "return";
+
+export type BusRouteCategory = "gradska" | "prigradska";
 
 export interface BusStop {
   id: string;
@@ -21,17 +23,24 @@ export interface BusRoute {
   operator: BusOperator;
   lineCode: string;
   name: string;
+  category: BusRouteCategory;
+  keywords: string[];
+  color?: string;
   stops: BusStop[];
 }
 
 export interface LiveBusPacket {
   busId?: string;
   routeId?: string;
+  lineId?: string;
   lineCode?: string;
+  lineName?: string;
   operator?: BusOperator | string;
+  direction?: BusDirection;
   lat: number;
   lng: number;
   heading?: number;
+  updatedAt?: number;
   timestamp?: number;
 }
 
@@ -204,12 +213,58 @@ export const SABAC_STOPS = {
   },
 } as const satisfies Record<string, BusStop>;
 
+// Approximate coordinates for suburban Šabac villages/stops (fine-tune via DEV coord picker)
+const SUBURBAN_STOPS: Record<string, BusStop> = {
+  misar: { id: "sub-misar", name: "Mišar", lat: 44.7365, lng: 19.754 },
+  orid: { id: "sub-orid", name: "Orid", lat: 44.718, lng: 19.776 },
+  kormani: { id: "sub-kormani", name: "Kormani", lat: 44.702, lng: 19.789 },
+  jevremovac: { id: "sub-jevremovac", name: "Jevremovac", lat: 44.7325, lng: 19.6545 },
+  volujac: { id: "sub-volujac", name: "Volujac", lat: 44.688, lng: 19.662 },
+  sinosevic: { id: "sub-sinosevic", name: "Sinošević", lat: 44.664, lng: 19.651 },
+  rumska: { id: "sub-rumska", name: "Rumska", lat: 44.636, lng: 19.634 },
+  varna: { id: "sub-varna", name: "Varna", lat: 44.686, lng: 19.698 },
+  nakucani: { id: "sub-nakucani", name: "Nakučani", lat: 44.654, lng: 19.693 },
+  slepcevic: { id: "sub-slepcevic", name: "Slepčević", lat: 44.736, lng: 19.566 },
+  lipolist: { id: "sub-lipolist", name: "Lipolist", lat: 44.715, lng: 19.512 },
+  prnjavor: { id: "sub-prnjavor", name: "Prnjavor", lat: 44.696, lng: 19.415 },
+  tabanovic: { id: "sub-tabanovic", name: "Tabanović", lat: 44.796, lng: 19.644 },
+  drenovac: { id: "sub-drenovac", name: "Drenovac", lat: 44.844, lng: 19.605 },
+  sevarice: { id: "sub-sevarice", name: "Ševarice", lat: 44.865, lng: 19.575 },
+  uzvece: { id: "sub-uzvece", name: "Uzveće", lat: 44.872, lng: 19.532 },
+  cerovac: { id: "sub-cerovac", name: "Cerovac", lat: 44.676, lng: 19.733 },
+  zminjak: { id: "sub-zminjak", name: "Zminjak", lat: 44.725, lng: 19.442 },
+  petlovaca: { id: "sub-petlovaca", name: "Petlovača", lat: 44.748, lng: 19.422 },
+  pocerskiMetkovic: { id: "sub-pocerski-metkovic", name: "Pocerski Metković", lat: 44.715, lng: 19.612 },
+  dobric: { id: "sub-dobric", name: "Dobrić", lat: 44.702, lng: 19.568 },
+  bogosavac: { id: "sub-bogosavac", name: "Bogosavac", lat: 44.732, lng: 19.596 },
+  malaVranjska: { id: "sub-mala-vranjska", name: "Mala Vranjska", lat: 44.666, lng: 19.754 },
+  zablac: { id: "sub-zablac", name: "Zablaće", lat: 44.651, lng: 19.782 },
+  predvorica: { id: "sub-predvorica", name: "Predvorica", lat: 44.634, lng: 19.798 },
+  bogatic: { id: "sub-bogatic", name: "Bogatić", lat: 44.836, lng: 19.481 },
+  badovinci: { id: "sub-badovinci", name: "Badovinci", lat: 44.787, lng: 19.373 },
+};
+
 export const BUS_ROUTES: BusRoute[] = [
   {
     id: "duga-centar-letnjikovac",
     operator: "Duga",
     lineCode: "L-LET",
-    name: "Centar – Letnjikovac",
+    name: "Šabac – Letnjikovac",
+    category: "gradska",
+    color: "#2563eb",
+    keywords: [
+      "Šabac",
+      "Centar",
+      "Autobuska stanica",
+      "Pijaca Živinarnik",
+      "Bolnica",
+      "Pravoslavna crkva",
+      "Medicinska škola",
+      "Železnička stanica",
+      "Letnjikovac",
+      "Vuka Karadžića",
+      "Dom",
+    ],
     stops: [
       SABAC_STOPS.autobuskaStanicaA,
       SABAC_STOPS.pijacaZivinarnikA,
@@ -225,10 +280,50 @@ export const BUS_ROUTES: BusRoute[] = [
     ],
   },
   {
+    id: "duga-jevremovac-majur",
+    operator: "Duga",
+    lineCode: "L-JMA",
+    name: "Šabac – Jevremovac – Majur",
+    category: "gradska",
+    color: "#2563eb",
+    keywords: [
+      "Šabac",
+      "Autobuska stanica",
+      "Bolnica",
+      "Medicinska škola",
+      "Poljoprivredna škola",
+      "Žućko",
+      "Jevremovac",
+      "Majur",
+    ],
+    stops: [
+      SABAC_STOPS.autobuskaStanicaA,
+      SABAC_STOPS.pijacaZivinarnikA,
+      SABAC_STOPS.bolnicaA,
+      SABAC_STOPS.medicinskaSkolaA,
+      SUBURBAN_STOPS.jevremovac,
+      SABAC_STOPS.poljoprivrednaSkolaA,
+      SABAC_STOPS.zuckoA,
+      SABAC_STOPS.majurCentarA,
+    ],
+  },
+  {
     id: "duga-majur",
     operator: "Duga",
     lineCode: "L-MAJ",
     name: "Šabac – Majur",
+    category: "gradska",
+    color: "#2563eb",
+    keywords: [
+      "Šabac",
+      "Autobuska stanica",
+      "Pijaca Živinarnik",
+      "Bolnica",
+      "Pravoslavna crkva",
+      "Poljoprivredna škola",
+      "Žućko",
+      "Majur",
+    ],
     stops: [
       SABAC_STOPS.autobuskaStanicaA,
       SABAC_STOPS.pijacaZivinarnikA,
@@ -240,38 +335,217 @@ export const BUS_ROUTES: BusRoute[] = [
     ],
   },
   {
+    id: "duga-duvaniste",
+    operator: "Duga",
+    lineCode: "L-DUV",
+    name: "Šabac – Duvanište",
+    category: "gradska",
+    color: "#2563eb",
+    keywords: [
+      "Šabac",
+      "Autobuska stanica",
+      "Pijaca Živinarnik",
+      "Bolnica",
+      "Pravoslavna crkva",
+      "Duvanište",
+    ],
+    stops: [
+      SABAC_STOPS.autobuskaStanicaA,
+      SABAC_STOPS.pijacaZivinarnikA,
+      SABAC_STOPS.bolnicaA,
+      SABAC_STOPS.pravoslavnaCrkvaA,
+    ],
+  },
+  {
     id: "macva-jevremovac",
     operator: "Mačva Express",
     lineCode: "L-JEV",
     name: "Šabac – Jevremovac",
+    category: "gradska",
+    color: "#d97706",
+    keywords: [
+      "Šabac",
+      "Autobuska stanica",
+      "Pijaca Živinarnik",
+      "Bolnica",
+      "Medicinska škola",
+      "Jevremovac",
+    ],
     stops: [
       SABAC_STOPS.autobuskaStanicaA,
       SABAC_STOPS.pijacaZivinarnikA,
       SABAC_STOPS.bolnicaA,
       SABAC_STOPS.medicinskaSkolaA,
+      SUBURBAN_STOPS.jevremovac,
+    ],
+  },
+  {
+    id: "duga-misar-orid-kormani",
+    operator: "Duga",
+    lineCode: "L-MOK",
+    name: "Šabac – Mišar – Orid – Kormani",
+    category: "prigradska",
+    color: "#2563eb",
+    keywords: ["Šabac", "Mišar", "Orid", "Kormani", "Korman", "Autobuska stanica"],
+    stops: [
+      SABAC_STOPS.autobuskaStanicaA,
+      SUBURBAN_STOPS.misar,
+      SUBURBAN_STOPS.orid,
+      SUBURBAN_STOPS.kormani,
     ],
   },
   {
     id: "macva-pocerski-pricinovic",
     operator: "Mačva Express",
     lineCode: "L-PPR",
-    name: "Šabac – Pocerski Pričinović",
+    name: "Šabac – Pocerski Pričinović – Jevremovac",
+    category: "prigradska",
+    color: "#d97706",
+    keywords: [
+      "Šabac",
+      "Autobuska stanica",
+      "Pijaca Živinarnik",
+      "Pocerski Pričinović",
+      "Jevremovac",
+    ],
     stops: [
       SABAC_STOPS.autobuskaStanicaA,
       SABAC_STOPS.pijacaZivinarnikA,
       SABAC_STOPS.pocerskiPricinovic,
+      SUBURBAN_STOPS.jevremovac,
     ],
   },
   {
-    id: "duga-duvaniste",
+    id: "duga-volujac-sinosevic-rumska",
     operator: "Duga",
-    lineCode: "L-DUV",
-    name: "Šabac – Duvanište",
+    lineCode: "L-VSR",
+    name: "Šabac – Volujac – Sinošević – Rumska",
+    category: "prigradska",
+    color: "#2563eb",
+    keywords: ["Šabac", "Volujac", "Sinošević", "Rumska", "Pocerina"],
     stops: [
       SABAC_STOPS.autobuskaStanicaA,
       SABAC_STOPS.pijacaZivinarnikA,
+      SUBURBAN_STOPS.volujac,
+      SUBURBAN_STOPS.sinosevic,
+      SUBURBAN_STOPS.rumska,
+    ],
+  },
+  {
+    id: "duga-varna-nakucani",
+    operator: "Duga",
+    lineCode: "L-VAR",
+    name: "Šabac – Varna – Nakučani",
+    category: "prigradska",
+    color: "#2563eb",
+    keywords: ["Šabac", "Varna", "Nakučani", "Pocerina"],
+    stops: [
+      SABAC_STOPS.autobuskaStanicaA,
+      SABAC_STOPS.pijacaZivinarnikA,
+      SUBURBAN_STOPS.varna,
+      SUBURBAN_STOPS.nakucani,
+    ],
+  },
+  {
+    id: "macva-slepcevic-lipolist-prnjavor",
+    operator: "Mačva Express",
+    lineCode: "L-SLP",
+    name: "Šabac – Slepčević – Lipolist – Prnjavor",
+    category: "prigradska",
+    color: "#d97706",
+    keywords: ["Šabac", "Slepčević", "Lipolist", "Prnjavor", "Mačva"],
+    stops: [
+      SABAC_STOPS.autobuskaStanicaA,
       SABAC_STOPS.bolnicaA,
-      SABAC_STOPS.pravoslavnaCrkvaA,
+      SUBURBAN_STOPS.slepcevic,
+      SUBURBAN_STOPS.lipolist,
+      SUBURBAN_STOPS.prnjavor,
+    ],
+  },
+  {
+    id: "macva-drenovac-sevarice-uzvece-tabanovic",
+    operator: "Mačva Express",
+    lineCode: "L-DSU",
+    name: "Šabac – Drenovac – Ševarice – Uzveće – Tabanović",
+    category: "prigradska",
+    color: "#d97706",
+    keywords: ["Šabac", "Tabanović", "Drenovac", "Ševarice", "Uzveće", "Mačva"],
+    stops: [
+      SABAC_STOPS.autobuskaStanicaA,
+      SABAC_STOPS.bolnicaA,
+      SUBURBAN_STOPS.tabanovic,
+      SUBURBAN_STOPS.drenovac,
+      SUBURBAN_STOPS.sevarice,
+      SUBURBAN_STOPS.uzvece,
+    ],
+  },
+  {
+    id: "macva-cerovac-zminjak-petlovaca",
+    operator: "Mačva Express",
+    lineCode: "L-CZP",
+    name: "Šabac – Cerovac – Zminjak – Petlovača",
+    category: "prigradska",
+    color: "#d97706",
+    keywords: ["Šabac", "Cerovac", "Zminjak", "Petlovača", "Mačva"],
+    stops: [
+      SABAC_STOPS.autobuskaStanicaA,
+      SUBURBAN_STOPS.cerovac,
+      SUBURBAN_STOPS.zminjak,
+      SUBURBAN_STOPS.petlovaca,
+    ],
+  },
+  {
+    id: "duga-pocerski-metkovic-dobric-bogosavac",
+    operator: "Duga",
+    lineCode: "L-MDB",
+    name: "Šabac – Pocerski Metković – Dobrić – Bogosavac",
+    category: "prigradska",
+    color: "#2563eb",
+    keywords: [
+      "Šabac",
+      "Pocerski Metković",
+      "Metković",
+      "Dobrić",
+      "Bogosavac",
+      "Pocerina",
+    ],
+    stops: [
+      SABAC_STOPS.autobuskaStanicaA,
+      SABAC_STOPS.pijacaZivinarnikA,
+      SUBURBAN_STOPS.pocerskiMetkovic,
+      SUBURBAN_STOPS.dobric,
+      SUBURBAN_STOPS.bogosavac,
+    ],
+  },
+  {
+    id: "duga-mala-vranjska-zablac-predvorica",
+    operator: "Duga",
+    lineCode: "L-MVP",
+    name: "Šabac – Mala Vranjska – Zablaće – Predvorica",
+    category: "prigradska",
+    color: "#2563eb",
+    keywords: ["Šabac", "Mala Vranjska", "Zablaće", "Predvorica", "Pocerina"],
+    stops: [
+      SABAC_STOPS.autobuskaStanicaA,
+      SUBURBAN_STOPS.malaVranjska,
+      SUBURBAN_STOPS.zablac,
+      SUBURBAN_STOPS.predvorica,
+    ],
+  },
+  {
+    id: "macva-bogatic-badovinci",
+    operator: "Mačva Express",
+    lineCode: "L-BGB",
+    name: "Šabac – Bogatić – Badovinci",
+    category: "prigradska",
+    color: "#d97706",
+    keywords: ["Šabac", "Bogatić", "Badovinci", "Mačva", "Tabanović"],
+    stops: [
+      SABAC_STOPS.autobuskaStanicaA,
+      SABAC_STOPS.bolnicaA,
+      SUBURBAN_STOPS.tabanovic,
+      SUBURBAN_STOPS.bogatic,
+      SUBURBAN_STOPS.badovinci,
     ],
   },
 ];
@@ -382,7 +656,7 @@ export function getBusOperatorColor(operator?: string): string {
   return "#2563eb";
 }
 
-export function getBusRouteById(routeId?: string): BusRoute | undefined {
+export function getBusRouteById(routeId?: string | null): BusRoute | undefined {
   if (!routeId) return undefined;
   return BUS_ROUTES.find((r) => r.id === routeId || r.lineCode === routeId);
 }
@@ -431,4 +705,30 @@ export function formatBusFreshness(timestamp?: number): string {
   if (sec < 60) return `${sec}s`;
   const min = Math.floor(sec / 60);
   return `${min} min`;
+}
+
+function normalizeSearchText(input: string): string {
+  return input
+    .toLowerCase()
+    .replace(/đ/g, "d")
+    .replace(/ž/g, "z")
+    .replace(/č/g, "c")
+    .replace(/ć/g, "c")
+    .replace(/š/g, "s")
+    .trim();
+}
+
+export function matchesBusRouteSearch(route: BusRoute, query: string): boolean {
+  const normalizedQuery = normalizeSearchText(query);
+  if (!normalizedQuery) return true;
+  const haystacks = [
+    route.name,
+    route.lineCode,
+    route.operator,
+    route.category,
+    ...route.keywords,
+  ];
+  return haystacks.some((field) =>
+    normalizeSearchText(field).includes(normalizedQuery)
+  );
 }

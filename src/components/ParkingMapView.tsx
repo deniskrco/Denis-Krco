@@ -1260,8 +1260,8 @@ export const ParkingMapView: React.FC<ParkingMapViewProps> = ({
               selectedBusId={selectedBusId}
               nowMs={busNowMs}
               onSelectBus={(bus: LiveBusPacket) => {
-                setSelectedBusId(bus.busId);
-                setSelectedBusRouteId(bus.lineId);
+                setSelectedBusId(bus.busId ?? null);
+                setSelectedBusRouteId(bus.lineId ?? bus.routeId ?? null);
                 flyToCoords({ lat: bus.lat, lng: bus.lng }, 15);
               }}
             />
@@ -1768,8 +1768,8 @@ export const ParkingMapView: React.FC<ParkingMapViewProps> = ({
           }}
           onSelectBusOnMap={(bus) => {
             setShowBusLayer(true);
-            setSelectedBusId(bus.busId);
-            setSelectedBusRouteId(bus.lineId);
+            setSelectedBusId(bus.busId ?? null);
+            setSelectedBusRouteId(bus.lineId ?? bus.routeId ?? null);
             flyToCoords({ lat: bus.lat, lng: bus.lng }, 15);
           }}
           onStartBroadcast={startBusBroadcast}

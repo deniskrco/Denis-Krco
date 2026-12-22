@@ -12,6 +12,7 @@ import {
   Navigation,
   Play,
   Radio,
+  Search,
   Square,
   X,
 } from 'lucide-react';
@@ -21,9 +22,11 @@ import {
   findNearestUpcomingStop,
   getBusOperatorColor,
   getBusRouteById,
+  matchesBusRouteSearch,
   type BusDirection,
   type BusOperator,
   type BusRoute,
+  type BusRouteCategory,
   type LiveBusPacket,
 } from '../data/busRoutes';
 import type {
@@ -131,10 +134,13 @@ export const BusLinesDrawer: React.FC<BusLinesDrawerProps> = ({
   const { t } = useLanguage();
   const [activeTab, setActiveTab] = useState<BusDrawerTab>('lines');
   const [operatorFilter, setOperatorFilter] = useState<'all' | BusOperator>('all');
+  const [categoryFilter, setCategoryFilter] = useState<'all' | BusRouteCategory>('all');
+  const [routeSearchQuery, setRouteSearchQuery] = useState('');
 
   const initialPrefs = useMemo(() => readDriverPrefs(), []);
   const [driverOperator, setDriverOperator] = useState<BusOperator>(initialPrefs.operator);
   const [driverRouteId, setDriverRouteId] = useState<string>(initialPrefs.routeId);
+  const [driverRouteSearch, setDriverRouteSearch] = useState('');
   const [driverDirection, setDriverDirection] = useState<BusDirection>('outbound');
   const [driverPin, setDriverPin] = useState('');
   const [pinError, setPinError] = useState<string | null>(null);
@@ -178,10 +184,23 @@ export const BusLinesDrawer: React.FC<BusLinesDrawerProps> = ({
     }
   }, [driverRouteId, selectedDriverRoute]);
 
+  const filteredDriverRoutes = useMemo(() => {
+    const query = driverRouteSearch.trim();
+    if (!query) return operatorRoutes;
+    const withinOperator = operatorRoutes.filter((route) =>
+      matchesBusRouteSearch(route, query)
+    );
+    if (withinOperator.length > 0) return withinOperator;
+    return BUS_ROUTES.filter((route) => matchesBusRouteSearch(route, query));
+  }, [driverRouteSearch, operatorRoutes]);
+
   const filteredRoutes = useMemo(() => {
-    if (operatorFilter === 'all') return BUS_ROUTES;
-    return BUS_ROUTES.filter((r) => r.operator === operatorFilter);
-  }, [operatorFilter]);
+    return BUS_ROUTES.filter((route) => {
+      if (operatorFilter !== 'all' && route.operator !== operatorFilter) return false;
+      if (categoryFilter !== 'all' && route.category !== categoryFilter) return false;
+      return matchesBusRouteSearch(route, routeSearchQuery);
+    });
+  }, [categoryFilter, operatorFilter, routeSearchQuery]);
 
   const latestBusByRoute = useMemo(() => {
     const map = new Map<string, LiveBusPacket>();
@@ -524,7 +543,32 @@ export const BusLinesDrawer: React.FC<BusLinesDrawerProps> = ({
                   )}
                 </div>
 
-                {/* Operator filter */}
+                {/* Search bar */}
+                <div className="relative">
+                  <Search
+                    className="pointer-events-none absolute top-1/2 left-3.5 h-3.5 w-3.5 -translate-y-1/2 text-slate-400"
+                    aria-hidden="true"
+                  />
+                  <input
+                    type="search"
+                    value={routeSearchQuery}
+                    onChange={(e) => setRouteSearchQuery(e.target.value)}
+                    placeholder={t.buses.searchPlaceholder}
+                    className="w-full rounded-full border border-slate-200/70 bg-white/95 py-2 pr-9 pl-9 text-xs font-medium text-slate-900 placeholder:text-slate-400 focus:border-sky-500 focus:outline-none focus:ring-2 focus:ring-sky-500/20"
+                  />
+                  {routeSearchQuery && (
+                    <button
+                      type="button"
+                      onClick={() => setRouteSearchQuery('')}
+                      aria-label={t.buses.closeAria}
+                      className="absolute top-1/2 right-2.5 flex h-5 w-5 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+                    >
+                      <X className="h-3.5 w-3.5" aria-hidden="true" />
+                    </button>
+                  )}
+                </div>
+
+                {/* Operator & Category filter pills */}
                 <div className="flex flex-wrap gap-1.5">
                   {(['all', ...BUS_OPERATORS] as const).map((op) => {
                     const active = operatorFilter === op;
@@ -543,9 +587,31 @@ export const BusLinesDrawer: React.FC<BusLinesDrawerProps> = ({
                       </button>
                     );
                   })}
+                  {(['gradska', 'prigradska'] as const).map((cat) => {
+                    const active = categoryFilter === cat;
+                    return (
+                      <button
+                        key={cat}
+                        type="button"
+                        onClick={() => setCategoryFilter(active ? 'all' : cat)}
+                        className={`cursor-pointer rounded-full border px-3 py-1.5 text-[11px] font-bold transition-all duration-200 active:scale-[0.98] ${
+                          active
+                            ? 'border-sky-600 bg-sky-600 text-white shadow-xs'
+                            : 'border-slate-200/70 bg-white/90 text-slate-600 hover:bg-sky-50'
+                        }`}
+                      >
+                        {cat === 'gradska' ? t.buses.categoryCity : t.buses.categorySuburban}
+                      </button>
+                    );
+                  })}
                 </div>
 
                 <div className="space-y-2.5">
+                  {filteredRoutes.length === 0 ? (
+                    <div className="rounded-2xl border border-dashed border-slate-200 bg-slate-50/80 px-4 py-5 text-center text-xs font-medium text-slate-500">
+                      {t.buses.searchNoResults}
+                    </div>
+                  ) : null}
                   {filteredRoutes.map((route) => {
                     const isSelected = selectedRouteId === route.id;
                     const latestBus =
@@ -556,7 +622,7 @@ export const BusLinesDrawer: React.FC<BusLinesDrawerProps> = ({
                       ? getPacketTimestampIso(latestBus)
                       : null;
                     const isLive = isBusTimestampLive(latestUpdatedAt, nowMs);
-                    const badgeColor = getBusOperatorColor(route.operator);
+                    const badgeColor = route.color ?? getBusOperatorColor(route.operator);
 
                     return (
                       <div
@@ -591,8 +657,21 @@ export const BusLinesDrawer: React.FC<BusLinesDrawerProps> = ({
                                 {route.name}
                               </span>
                             </div>
-                            <p className="text-[11px] font-medium text-slate-500">
-                              {route.operator} · {t.buses.stopsCount(route.stops.length)}
+                            <p className="flex flex-wrap items-center gap-1.5 text-[11px] font-medium text-slate-500">
+                              <span>
+                                {route.operator} · {t.buses.stopsCount(route.stops.length)}
+                              </span>
+                              <span
+                                className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                                  route.category === 'gradska'
+                                    ? 'bg-sky-50 text-sky-700'
+                                    : 'bg-amber-50 text-amber-800'
+                                }`}
+                              >
+                                {route.category === 'gradska'
+                                  ? t.buses.categoryCity
+                                  : t.buses.categorySuburban}
+                              </span>
                             </p>
                           </div>
 
@@ -674,8 +753,8 @@ export const BusLinesDrawer: React.FC<BusLinesDrawerProps> = ({
                 )}
               </div>
 
-              {/* Operator & Route Selectors */}
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              {/* Operator & Searchable Route Picker */}
+              <div className="space-y-3">
                 <div>
                   <label
                     htmlFor="bus-driver-operator"
@@ -688,7 +767,7 @@ export const BusLinesDrawer: React.FC<BusLinesDrawerProps> = ({
                     value={driverOperator}
                     disabled={isBroadcasting}
                     onChange={(e) => handleOperatorChange(e.target.value as BusOperator)}
-                    className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm font-semibold text-slate-900 focus:border-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/15 disabled:bg-slate-100"
+                    className="mt-1 w-full rounded-xl border border-slate-200/80 bg-white px-3 py-2.5 text-sm font-semibold text-slate-900 focus:border-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/15 disabled:bg-slate-100"
                   >
                     {BUS_OPERATORS.map((op) => (
                       <option key={op} value={op}>
@@ -700,30 +779,107 @@ export const BusLinesDrawer: React.FC<BusLinesDrawerProps> = ({
 
                 <div>
                   <label
-                    htmlFor="bus-driver-route"
+                    htmlFor="bus-driver-route-search"
                     className="block text-xs font-bold text-slate-700"
                   >
                     {t.buses.driver.routeLabel}
                   </label>
-                  <select
-                    id="bus-driver-route"
-                    value={selectedDriverRoute?.id ?? ''}
-                    disabled={isBroadcasting}
-                    onChange={(e) => setDriverRouteId(e.target.value)}
-                    className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm font-semibold text-slate-900 focus:border-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/15 disabled:bg-slate-100"
+                  <div className="relative mt-1">
+                    <Search
+                      className="pointer-events-none absolute top-1/2 left-3.5 h-3.5 w-3.5 -translate-y-1/2 text-slate-400"
+                      aria-hidden="true"
+                    />
+                    <input
+                      id="bus-driver-route-search"
+                      type="search"
+                      value={driverRouteSearch}
+                      disabled={isBroadcasting}
+                      onChange={(e) => setDriverRouteSearch(e.target.value)}
+                      placeholder={t.buses.driver.routeSearchPlaceholder}
+                      className="w-full rounded-full border border-slate-200/80 bg-white py-2 pr-9 pl-9 text-xs font-medium text-slate-900 placeholder:text-slate-400 focus:border-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/15 disabled:bg-slate-100"
+                    />
+                    {driverRouteSearch && !isBroadcasting && (
+                      <button
+                        type="button"
+                        onClick={() => setDriverRouteSearch('')}
+                        aria-label={t.buses.closeAria}
+                        className="absolute top-1/2 right-2.5 flex h-5 w-5 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+                      >
+                        <X className="h-3.5 w-3.5" aria-hidden="true" />
+                      </button>
+                    )}
+                  </div>
+
+                  <div
+                    role="listbox"
+                    aria-label={t.buses.driver.routeLabel}
+                    className="mt-2 max-h-48 space-y-1 overflow-y-auto rounded-2xl border border-slate-200/70 bg-white/95 p-1.5 shadow-2xs"
                   >
-                    {operatorRoutes.map((route) => (
-                      <option key={route.id} value={route.id}>
-                        {route.lineCode} · {route.name}
-                      </option>
-                    ))}
-                  </select>
+                    {filteredDriverRoutes.length === 0 ? (
+                      <p className="px-3 py-3 text-center text-xs font-medium text-slate-500">
+                        {t.buses.driver.noRouteMatch}
+                      </p>
+                    ) : (
+                      filteredDriverRoutes.map((route) => {
+                        const isPicked = selectedDriverRoute?.id === route.id;
+                        const routeColor = route.color ?? getBusOperatorColor(route.operator);
+                        return (
+                          <button
+                            key={route.id}
+                            type="button"
+                            role="option"
+                            aria-selected={isPicked}
+                            disabled={isBroadcasting}
+                            onClick={() => {
+                              if (route.operator !== driverOperator) {
+                                setDriverOperator(route.operator);
+                              }
+                              setDriverRouteId(route.id);
+                            }}
+                            className={`flex w-full cursor-pointer items-center justify-between gap-2 rounded-xl px-2.5 py-2 text-left transition-all duration-200 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-60 ${
+                              isPicked
+                                ? 'bg-sky-50 ring-1 ring-sky-500/50'
+                                : 'hover:bg-slate-50'
+                            }`}
+                          >
+                            <div className="flex min-w-0 items-center gap-2">
+                              <span
+                                className="shrink-0 rounded-md px-1.5 py-0.5 text-[10px] font-black text-white"
+                                style={{ backgroundColor: routeColor }}
+                              >
+                                {route.lineCode}
+                              </span>
+                              <div className="min-w-0">
+                                <p className="truncate text-xs font-bold text-slate-900">
+                                  {route.name}
+                                </p>
+                                <p className="truncate text-[10px] font-medium text-slate-500">
+                                  {route.operator}
+                                </p>
+                              </div>
+                            </div>
+                            <span
+                              className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                                route.category === 'gradska'
+                                  ? 'bg-sky-100/80 text-sky-800'
+                                  : 'bg-amber-100/80 text-amber-900'
+                              }`}
+                            >
+                              {route.category === 'gradska'
+                                ? t.buses.categoryCity
+                                : t.buses.categorySuburban}
+                            </span>
+                          </button>
+                        );
+                      })
+                    )}
+                  </div>
                 </div>
               </div>
 
               {/* Automatically assigned copyable Line Code */}
               {selectedDriverRoute && (
-                <div className="flex items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3">
+                <div className="flex items-center justify-between gap-3 rounded-2xl border border-slate-200/70 bg-slate-50/90 px-4 py-3">
                   <div className="min-w-0">
                     <p className="text-[11px] font-bold uppercase tracking-wide text-slate-500">
                       {t.buses.driver.assignedCodeLabel}
@@ -736,7 +892,11 @@ export const BusLinesDrawer: React.FC<BusLinesDrawerProps> = ({
                     type="button"
                     onClick={() => void handleCopyLineCode()}
                     className="inline-flex shrink-0 cursor-pointer items-center gap-2 rounded-xl px-3.5 py-2 text-sm font-black tracking-wide text-white shadow-xs transition-transform active:scale-95"
-                    style={{ backgroundColor: selectedDriverRoute.color }}
+                    style={{
+                      backgroundColor:
+                        selectedDriverRoute.color ??
+                        getBusOperatorColor(selectedDriverRoute.operator),
+                    }}
                     title={t.buses.driver.copyCodeAria}
                   >
                     <span className="font-mono">{selectedDriverRoute.lineCode}</span>
