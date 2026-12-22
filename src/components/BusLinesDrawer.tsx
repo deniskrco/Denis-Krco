@@ -273,6 +273,7 @@ export const BusLinesDrawer: React.FC<BusLinesDrawerProps> = ({
       operator: driverOperator,
       route: selectedDriverRoute,
       direction: driverDirection,
+      pin: enteredPin,
     });
     if (ok) {
       onSelectRoute(selectedDriverRoute);
@@ -432,18 +433,18 @@ export const BusLinesDrawer: React.FC<BusLinesDrawerProps> = ({
                 ) : (
                   <div className="space-y-2">
                     {buses.map((bus) => {
-                      const route = getBusRouteById(bus.lineId);
-                      const color = route?.color ?? '#0284c7';
-                      const upcoming = findNearestUpcomingStop(
-                        route,
-                        bus.direction,
-                        bus.lat,
-                        bus.lng
-                      );
+                      const route = getBusRouteById(getPacketRouteId(bus) ?? bus.lineCode);
+                      const color = getBusOperatorColor(route?.operator ?? bus.operator);
+                      const busDirectionRaw = (bus as { direction?: string }).direction;
+                      const normalizedDir: BusDirection =
+                        busDirectionRaw === 'return' ? 'return' : 'departure';
+                      const upcoming = route
+                        ? findNearestUpcomingStop(route, bus.lat, bus.lng, normalizedDir)
+                        : undefined;
                       const dirLabel =
-                        bus.direction === 'outbound'
-                          ? t.buses.directionOutbound
-                          : t.buses.directionReturn;
+                        busDirectionRaw === 'return'
+                          ? t.buses.directionReturn
+                          : t.buses.directionOutbound;
 
                       return (
                         <button

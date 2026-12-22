@@ -114,7 +114,10 @@ export const BusMarkerLayer: React.FC<BusMarkerLayerProps> = ({
     return getBusRouteById(id);
   }, [selectedBus?.lineId, selectedRouteId]);
 
-  const activeDirection: BusDirection = selectedBus?.direction ?? 'outbound';
+  const activeDirection: BusDirection =
+    selectedBus?.direction === 'return' ? 'return' : 'departure';
+
+  const activeRouteColor = activeRoute ? getBusOperatorColor(activeRoute.operator) : '#0284c7';
 
   const activePolyline = useMemo(() => {
     if (!activeRoute) return [];
@@ -132,7 +135,7 @@ export const BusMarkerLayer: React.FC<BusMarkerLayerProps> = ({
         <Polyline
           positions={activePolyline}
           pathOptions={{
-            color: activeRoute.color,
+            color: activeRouteColor,
             weight: 4,
             opacity: 0.85,
             dashArray: '8 6',
@@ -149,9 +152,9 @@ export const BusMarkerLayer: React.FC<BusMarkerLayerProps> = ({
               center={[stop.lat, stop.lng]}
               radius={isTerminus ? 7 : 5}
               pathOptions={{
-                color: activeRoute.color,
+                color: activeRouteColor,
                 weight: 2.5,
-                fillColor: isTerminus ? activeRoute.color : '#ffffff',
+                fillColor: isTerminus ? activeRouteColor : '#ffffff',
                 fillOpacity: 1,
               }}
             >
@@ -160,7 +163,7 @@ export const BusMarkerLayer: React.FC<BusMarkerLayerProps> = ({
                   <div className="flex items-center gap-1.5">
                     <span
                       className="rounded px-1.5 py-0.5 text-[10px] font-black text-white"
-                      style={{ backgroundColor: activeRoute.color }}
+                      style={{ backgroundColor: activeRouteColor }}
                     >
                       {activeRoute.lineCode}
                     </span>
@@ -177,18 +180,21 @@ export const BusMarkerLayer: React.FC<BusMarkerLayerProps> = ({
         })}
 
       {buses.map((bus) => {
-        const route = getBusRouteById(bus.lineId);
-        const color = route?.color ?? getBusOperatorColor(bus.operator);
+        const route = getBusRouteById(bus.lineId ?? bus.routeId);
+        const color = getBusOperatorColor(route?.operator ?? bus.operator);
         const isSelected = selectedBusId === bus.busId;
-        const icon = createBusMarkerIcon(bus.lineCode, bus.heading, color, isSelected);
-        const upcomingStop = findNearestUpcomingStop(route, bus.direction, bus.lat, bus.lng);
-        const freshness = formatBusFreshness(bus.updatedAt, nowMs, {
-          justNow: t.buses.freshNow,
-          secondsAgo: t.buses.freshSecondsAgo,
-          minutesAgo: t.buses.freshMinsAgo,
-        });
+        const icon = createBusMarkerIcon(bus.lineCode ?? '', bus.heading ?? 0, color, isSelected);
+        const normalizedDir: BusDirection = bus.direction === 'return' ? 'return' : 'departure';
+        const upcomingStop = route
+          ? findNearestUpcomingStop(route, bus.lat, bus.lng, normalizedDir)
+          : undefined;
+        const tsMs =
+          typeof (bus as { updatedAt?: number }).updatedAt === 'number'
+            ? (bus as { updatedAt?: number }).updatedAt
+            : bus.timestamp;
+        const freshness = formatBusFreshness(tsMs);
         const directionLabel =
-          bus.direction === 'outbound' ? t.buses.directionOutbound : t.buses.directionReturn;
+          bus.direction === 'return' ? t.buses.directionReturn : t.buses.directionOutbound;
 
         return (
           <Marker
