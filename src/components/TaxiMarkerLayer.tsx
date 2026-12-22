@@ -70,8 +70,8 @@ const TaxiSingleMarker: React.FC<TaxiSingleMarkerProps> = ({
     const subLabel = getShortTaxiSubLabel(taxi.association_name, taxi.driver_code);
     const selectedScale = isSelected ? 'transform:scale(1.06);' : '';
     const badgeShadow = isSelected
-      ? '0 0 0 2px rgba(255,255,255,0.95), 0 0 0 4px rgba(245,158,11,0.8), 0 5px 12px rgba(15,23,42,0.45)'
-      : '0 0 0 1.5px rgba(255,255,255,0.95), 0 3px 10px rgba(15,23,42,0.38)';
+      ? '0 0 0 1.5px rgba(255,255,255,0.95), 0 0 0 3px rgba(245,158,11,0.8), 0 3px 8px rgba(15,23,42,0.42)'
+      : '0 0 0 1px rgba(255,255,255,0.95), 0 2px 5px rgba(15,23,42,0.34)';
     const freshTextColor = isFreshLive ? '#047857' : ageMinutes <= 5 ? '#b45309' : '#475569';
 
     const labelParts = subLabel
@@ -83,27 +83,27 @@ const TaxiSingleMarker: React.FC<TaxiSingleMarkerProps> = ({
         pointer-events:auto;
         cursor:pointer;
         user-select:none;
-        margin-top:3px;
+        margin-top:1.5px;
         display:inline-flex;
         align-items:center;
-        gap:3px;
-        max-width:118px;
-        padding:2px 6px;
+        gap:2px;
+        max-width:78px;
+        padding:1px 4px;
         border-radius:9999px;
         background:rgba(255,255,255,0.96);
-        backdrop-filter:blur(10px);
-        -webkit-backdrop-filter:blur(10px);
-        border:1.25px solid #b45309;
-        box-shadow:0 2px 8px rgba(15,23,42,0.28);
+        backdrop-filter:blur(6px);
+        -webkit-backdrop-filter:blur(6px);
+        border:1px solid #b45309;
+        box-shadow:0 1.5px 4px rgba(15,23,42,0.24);
         color:#0f172a;
-        font-size:9px;
+        font-size:6.5px;
         font-weight:800;
-        line-height:1.15;
+        line-height:1.1;
         letter-spacing:0.01em;
         white-space:nowrap;
         overflow:hidden;
       ">
-        <span style="width:4.5px;height:4.5px;border-radius:9999px;background:${freshnessDotColor};flex-shrink:0;"></span>
+        <span style="width:3.5px;height:3.5px;border-radius:9999px;background:${freshnessDotColor};flex-shrink:0;"></span>
         ${labelParts}
       </div>
     `;
@@ -111,13 +111,13 @@ const TaxiSingleMarker: React.FC<TaxiSingleMarkerProps> = ({
     return L.divIcon({
       className: 'curbfree-div-icon',
       html: `
-        <div style="position:relative;width:128px;height:54px;padding-top:3px;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;pointer-events:none;font-family:system-ui,-apple-system,sans-serif;">
-          <div style="position:relative;width:44px;height:25px;pointer-events:auto;cursor:pointer;user-select:none;${selectedScale}">
+        <div style="position:relative;width:86px;height:32px;padding-top:1.5px;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;pointer-events:none;font-family:system-ui,-apple-system,sans-serif;">
+          <div style="position:relative;width:28px;height:15px;pointer-events:auto;cursor:pointer;user-select:none;${selectedScale}">
             <div style="
-              width:44px;
-              height:25px;
-              border-radius:7px;
-              border:1.5px solid #0f172a;
+              width:28px;
+              height:15px;
+              border-radius:4px;
+              border:1px solid #0f172a;
               overflow:hidden;
               display:flex;
               flex-direction:column;
@@ -130,33 +130,33 @@ const TaxiSingleMarker: React.FC<TaxiSingleMarkerProps> = ({
                 align-items:center;
                 justify-content:center;
               ">
-                <span style="color:#0f172a;font-size:9px;font-weight:900;letter-spacing:0.06em;line-height:1;">TAKSI</span>
+                <span style="color:#0f172a;font-size:6px;font-weight:900;letter-spacing:0.04em;line-height:1;">TAKSI</span>
               </div>
               <div style="
-                height:5px;
+                height:3px;
                 width:100%;
-                background:conic-gradient(#0f172a 90deg,#facc15 90deg 180deg,#0f172a 180deg 270deg,#facc15 270deg) 0 0 / 5px 5px;
+                background:conic-gradient(#0f172a 90deg,#facc15 90deg 180deg,#0f172a 180deg 270deg,#facc15 270deg) 0 0 / 3px 3px;
                 border-top:0.5px solid rgba(15,23,42,0.28);
               "></div>
             </div>
             <span style="
               position:absolute;
-              right:-3px;
-              bottom:-3px;
-              width:8px;
-              height:8px;
+              right:-2px;
+              bottom:-2px;
+              width:5px;
+              height:5px;
               border-radius:9999px;
               background:${freshnessDotColor};
-              border:1.5px solid #ffffff;
-              box-shadow:0 1px 3px rgba(15,23,42,0.35);
+              border:1px solid #ffffff;
+              box-shadow:0 1px 2px rgba(15,23,42,0.35);
             "></span>
           </div>
           ${pillHtml}
         </div>
       `,
-      iconSize: [128, 54],
-      iconAnchor: [64, 15],
-      popupAnchor: [0, -15],
+      iconSize: [86, 32],
+      iconAnchor: [43, 9],
+      popupAnchor: [0, -9],
     });
   }, [ageMinutes, freshnessCompact, freshnessDotColor, isFreshLive, isSelected, taxi.association_name, taxi.driver_code]);
 

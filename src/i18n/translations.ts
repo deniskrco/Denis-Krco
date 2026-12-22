@@ -92,6 +92,7 @@ export interface TranslationDictionary {
       parkingLabel: string;
       busesLabel: string;
       taxisLabel: string;
+      policeLabel: string;
       toggleAria: (label: string, visible: boolean) => string;
     };
     routePreview: {
@@ -915,6 +916,7 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
         parkingLabel: 'Parking',
         busesLabel: 'Bus',
         taxisLabel: 'Taksi',
+        policeLabel: 'Policija',
         toggleAria: (label, visible) =>
           visible ? `Sakrij sloj: ${label}` : `Prikaži sloj: ${label}`,
       },
@@ -1856,6 +1858,7 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
         parkingLabel: 'Parking',
         busesLabel: 'Bus',
         taxisLabel: 'Taxi',
+        policeLabel: 'Police',
         toggleAria: (label, visible) =>
           visible ? `Hide layer: ${label}` : `Show layer: ${label}`,
       },

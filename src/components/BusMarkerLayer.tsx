@@ -65,38 +65,38 @@ function createBusMarkerIcon(
   const dotColor = isLive ? '#10b981' : '#f59e0b';
   const normalizedHeading = ((Math.round(heading) % 360) + 360) % 360;
   const circleShadow = isSelected
-    ? '0 0 0 4px rgba(15,23,42,0.22), 0 10px 22px rgba(15,23,42,0.38)'
-    : '0 6px 16px rgba(15,23,42,0.32)';
+    ? '0 0 0 2.5px rgba(15,23,42,0.22), 0 4px 10px rgba(15,23,42,0.34)'
+    : '0 2px 6px rgba(15,23,42,0.28)';
 
   const html = `
-    <div style="position:relative;width:168px;height:80px;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;pointer-events:none;font-family:system-ui,-apple-system,sans-serif;">
+    <div style="position:relative;width:104px;height:44px;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;pointer-events:none;font-family:system-ui,-apple-system,sans-serif;">
       <div style="
         pointer-events:auto;
-        margin-bottom:6px;
+        margin-bottom:2px;
         display:inline-flex;
         align-items:center;
-        gap:4px;
-        max-width:160px;
-        padding:3px 9px;
+        gap:2.5px;
+        max-width:98px;
+        padding:1px 4.5px;
         border-radius:9999px;
         background:rgba(255,255,255,0.95);
-        backdrop-filter:blur(8px);
-        -webkit-backdrop-filter:blur(8px);
-        border:1.5px solid ${color};
-        box-shadow:0 4px 12px rgba(15,23,42,0.18);
+        backdrop-filter:blur(6px);
+        -webkit-backdrop-filter:blur(6px);
+        border:1px solid ${color};
+        box-shadow:0 2px 5px rgba(15,23,42,0.18);
         color:#0f172a;
-        font-size:11px;
+        font-size:7px;
         font-weight:800;
-        line-height:1.15;
+        line-height:1.1;
         white-space:nowrap;
         overflow:hidden;
       ">
-        <span style="width:7px;height:7px;border-radius:9999px;background:${dotColor};flex-shrink:0;"></span>
+        <span style="width:4px;height:4px;border-radius:9999px;background:${dotColor};flex-shrink:0;"></span>
         <span style="overflow:hidden;text-overflow:ellipsis;">${safeLabel}</span>
         <span style="color:#94a3b8;font-weight:700;flex-shrink:0;">·</span>
-        <span style="color:${isLive ? '#047857' : '#b45309'};font-size:10px;font-weight:800;flex-shrink:0;">${safeFresh}</span>
+        <span style="color:${isLive ? '#047857' : '#b45309'};font-size:6.5px;font-weight:800;flex-shrink:0;">${safeFresh}</span>
       </div>
-      <div style="position:relative;width:48px;height:48px;display:flex;align-items:center;justify-content:center;pointer-events:auto;">
+      <div style="position:relative;width:24px;height:24px;display:flex;align-items:center;justify-content:center;pointer-events:auto;">
         <div style="
           position:absolute;
           inset:0;
@@ -104,24 +104,24 @@ function createBusMarkerIcon(
           transform-origin:center center;
           pointer-events:none;
         ">
-          <svg width="48" height="48" viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg">
-            <path d="M24 0L30 10H18L24 0Z" fill="${color}" stroke="#ffffff" stroke-width="1.8" stroke-linejoin="round"/>
+          <svg width="24" height="24" viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <path d="M24 0L30 10H18L24 0Z" fill="${color}" stroke="#ffffff" stroke-width="2" stroke-linejoin="round"/>
           </svg>
         </div>
         <div style="
           position:relative;
-          width:40px;
-          height:40px;
+          width:18px;
+          height:18px;
           border-radius:9999px;
           background:${color};
-          border:3px solid #ffffff;
+          border:1.5px solid #ffffff;
           box-shadow:${circleShadow};
           display:flex;
           align-items:center;
           justify-content:center;
           color:#ffffff;
         ">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+          <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
             <path d="M8 6v6"/>
             <path d="M16 6v6"/>
             <path d="M2 12h19.6"/>
@@ -138,9 +138,9 @@ function createBusMarkerIcon(
   return L.divIcon({
     html,
     className: 'parkingsabac-bus-marker',
-    iconSize: [168, 80],
-    iconAnchor: [84, 56],
-    popupAnchor: [0, -56],
+    iconSize: [104, 44],
+    iconAnchor: [52, 32],
+    popupAnchor: [0, -32],
   });
 }
 

@@ -213,6 +213,7 @@ export const ParkingMapView: React.FC<ParkingMapViewProps> = ({
   const [isTaxiDrawerOpen, setIsTaxiDrawerOpen] = useState(false);
   const [showParkingLayer, setShowParkingLayer] = useState(true);
   const [showTaxiLayer, setShowTaxiLayer] = useState(true);
+  const [showPoliceLayer, setShowPoliceLayer] = useState(true);
   const [isLegendOpen, setIsLegendOpen] = useState(true);
   const [selectedTaxiCode, setSelectedTaxiCode] = useState<string | null>(null);
 
@@ -820,6 +821,7 @@ export const ParkingMapView: React.FC<ParkingMapViewProps> = ({
     let venues = 0;
     let privateCount = 0;
     let alerts = 0;
+    let policeCount = 0;
     for (const s of spots) {
       if (s.status === 'free_now' || s.status === 'disabled_spot') {
         free += 1;
@@ -831,9 +833,12 @@ export const ParkingMapView: React.FC<ParkingMapViewProps> = ({
         privateCount += 1;
       } else if (isAlertStatus(s.status)) {
         alerts += 1;
+        if (s.status === 'police') {
+          policeCount += 1;
+        }
       }
     }
-    return { all: spots.length, free, freeParking, venues, privateCount, alerts };
+    return { all: spots.length, free, freeParking, venues, privateCount, alerts, policeCount };
   }, [spots]);
 
   const resolvedRoute = useMemo((): {
@@ -1309,8 +1314,9 @@ export const ParkingMapView: React.FC<ParkingMapViewProps> = ({
             />
           )}
 
-          {showParkingLayer &&
-            mapOrderedSpots.map((spot, idx) => (
+          {mapOrderedSpots
+            .filter((spot) => (spot.status === 'police' ? showPoliceLayer : showParkingLayer))
+            .map((spot, idx) => (
               <ParkingPin
                 key={spot.id}
                 spot={spot}
@@ -1511,20 +1517,23 @@ export const ParkingMapView: React.FC<ParkingMapViewProps> = ({
 
         {/* Compact Collapsible Layer Micro-Legend */}
         {!draftPin && (
-          <div className="pointer-events-none absolute bottom-[88px] left-[54px] z-[1001] max-w-[calc(100%-128px)] lg:bottom-5 lg:left-[60px] lg:max-w-none">
+          <div className="pointer-events-none absolute bottom-[88px] left-[50px] z-[1001] max-w-[calc(100%-120px)] lg:bottom-5 lg:left-[60px] lg:max-w-none">
             <MapLayerLegend
               isOpen={isLegendOpen}
               onToggleOpen={() => setIsLegendOpen((prev) => !prev)}
               showParkingLayer={showParkingLayer}
               showBusLayer={showBusLayer}
               showTaxiLayer={showTaxiLayer}
+              showPoliceLayer={showPoliceLayer}
               isBusTrackingDisabled={isBusTrackingDisabled}
-              parkingCount={counts.all}
+              parkingCount={Math.max(0, counts.all - counts.policeCount)}
               busCount={buses.length}
               taxiCount={taxis.length}
+              policeCount={counts.policeCount}
               onToggleParking={() => setShowParkingLayer((prev) => !prev)}
               onToggleBus={() => setShowBusLayer((prev) => !prev)}
               onToggleTaxi={() => setShowTaxiLayer((prev) => !prev)}
+              onTogglePolice={() => setShowPoliceLayer((prev) => !prev)}
             />
           </div>
         )}
