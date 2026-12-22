@@ -275,18 +275,59 @@ export const BusLinesDrawer: React.FC<BusLinesDrawerProps> = ({
     if (isSupabaseConfigured && supabase) {
       setIsVerifyingPin(true);
       try {
-        const { data, error } = await supabase.rpc('verify_bus_driver_pin', {
+        const { data, error, status, statusText } = await supabase.rpc('verify_bus_driver_pin', {
           p_pin: enteredPin,
-          p_operator: driverOperator,
         });
-        if (error || data !== true) {
+
+        if (error) {
+          console.error('[BusLinesDrawer] verify_bus_driver_pin failed:', {
+            status,
+            statusText,
+            code: error.code,
+            message: error.message,
+          });
           setPinCooldownSec(4);
-          setPinError(t.buses.driver.invalidPinError);
+          setPinError(
+            import.meta.env.DEV
+              ? `${t.buses.driver.invalidPinError} (HTTP ${status}: ${error.message})`
+              : t.buses.driver.invalidPinError
+          );
           return;
         }
-      } catch {
+
+        const result = Array.isArray(data) ? data[0] : data;
+        const isEmptyResult = Array.isArray(data) ? data.length === 0 : data == null;
+        const isValid =
+          result === true ||
+          (typeof result === 'object' &&
+            result !== null &&
+            (result as Record<string, unknown>).is_active !== false &&
+            (result as Record<string, unknown>).valid !== false &&
+            (result as Record<string, unknown>).ok !== false);
+
+        if (!isValid) {
+          console.error('[BusLinesDrawer] verify_bus_driver_pin rejected:', {
+            status,
+            statusText,
+            emptyResult: isEmptyResult,
+          });
+          setPinCooldownSec(4);
+          setPinError(
+            import.meta.env.DEV
+              ? `${t.buses.driver.invalidPinError} (HTTP ${status}: ${isEmptyResult ? 'empty result' : 'invalid PIN'})`
+              : t.buses.driver.invalidPinError
+          );
+          return;
+        }
+      } catch (err: unknown) {
+        const errMessage = err instanceof Error ? err.message : String(err);
+        console.error('[BusLinesDrawer] verify_bus_driver_pin exception:', errMessage);
         setPinCooldownSec(4);
-        setPinError(t.buses.driver.invalidPinError);
+        setPinError(
+          import.meta.env.DEV
+            ? `${t.buses.driver.invalidPinError} (${errMessage})`
+            : t.buses.driver.invalidPinError
+        );
         return;
       } finally {
         setIsVerifyingPin(false);
