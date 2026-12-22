@@ -15,7 +15,7 @@ export const InstagramContactButton: React.FC<InstagramContactButtonProps> = ({
       href={INSTAGRAM_DM_URL}
       target="_blank"
       rel="noopener noreferrer"
-      aria-label={`${INSTAGRAM_CONTACT_LABEL} (@saobracajsabacuzivo)`}
+      aria-label="Pošalji poruku na Instagram DM"
       className={`inline-flex min-h-[36px] items-center justify-center gap-2 rounded-xl border border-white/25 bg-slate-900/75 px-3.5 py-2 text-xs font-semibold text-white shadow-lg shadow-slate-950/25 backdrop-blur-md transition-all hover:border-white/40 hover:bg-slate-900/90 active:scale-[0.98] whitespace-nowrap ${className}`}
     >
       <svg
