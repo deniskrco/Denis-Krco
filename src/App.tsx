@@ -239,11 +239,11 @@ export default function App() {
         onAdminDeleteSpot={adminDeleteSpot}
       />
 
-      <footer className="hidden lg:flex shrink-0 items-center justify-between gap-4 border-t border-white/15 bg-slate-950/85 px-6 py-2 text-xs text-slate-300 backdrop-blur-md z-[1140]">
-        <span className="font-medium tracking-tight text-slate-300">
+      <footer className="relative z-[990] flex shrink-0 items-center justify-center gap-3 border-t border-white/15 bg-slate-950/90 px-3 py-1.5 pb-[max(0.375rem,env(safe-area-inset-bottom))] text-xs text-slate-300 backdrop-blur-md lg:justify-between lg:px-6 lg:py-2">
+        <span className="hidden font-medium tracking-tight text-slate-300 lg:inline">
           © Saobraćaj Šabac Uživo · @saobracajsabacuzivo
         </span>
-        <InstagramContactButton />
+        <InstagramContactButton className="w-full max-w-sm min-h-[34px] py-1.5 text-[11px] lg:w-auto lg:min-h-[36px] lg:py-2 lg:text-xs" />
       </footer>
 
       <HowItWorksModal isOpen={isGuideOpen} onClose={() => setIsGuideOpen(false)} />

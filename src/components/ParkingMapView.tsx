@@ -1632,7 +1632,7 @@ export const ParkingMapView: React.FC<ParkingMapViewProps> = ({
 
         {/* Feature A: Saved Car Bottom Card */}
         {savedCar && isCarCardOpen && !draftPin && (
-          <div className="fixed inset-x-4 bottom-20 z-[1003] sm:inset-x-auto sm:left-1/2 sm:-translate-x-1/2 sm:w-[370px] lg:left-auto lg:right-20 lg:bottom-8 lg:translate-x-0">
+          <div className="absolute inset-x-4 bottom-20 z-[1003] sm:inset-x-auto sm:left-1/2 sm:-translate-x-1/2 sm:w-[370px] lg:left-auto lg:right-20 lg:bottom-8 lg:translate-x-0">
             <div className="rounded-2xl border border-slate-200 bg-white p-3.5 shadow-xl">
               <div className="flex items-start justify-between gap-2">
                 <div className="flex items-center gap-2.5 min-w-0">
@@ -1814,7 +1814,7 @@ export const ParkingMapView: React.FC<ParkingMapViewProps> = ({
 
         {/* Mobile Bottom Thumb-Zone Primary CTA */}
         {!draftPin && (
-          <div className="fixed inset-x-4 bottom-5 z-[1002] lg:hidden">
+          <div className="absolute inset-x-4 bottom-4 z-[1002] lg:hidden">
             <button
               type="button"
               onClick={handleMarkHereClick}
