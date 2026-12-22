@@ -501,6 +501,10 @@ export const BusLinesDrawer: React.FC<BusLinesDrawerProps> = ({
                   </span>
                 </div>
 
+                <p className="rounded-xl border border-slate-200/70 bg-slate-50/85 px-3 py-2 text-[11px] font-medium leading-relaxed text-slate-600">
+                  {t.buses.noStopsNotice}
+                </p>
+
                 {buses.length === 0 ? (
                   <div className="rounded-2xl border border-dashed border-slate-200 bg-slate-50 px-4 py-5 text-center">
                     <Bus className="mx-auto h-6 w-6 text-slate-400" aria-hidden="true" />
@@ -756,7 +760,10 @@ export const BusLinesDrawer: React.FC<BusLinesDrawerProps> = ({
             <div className="space-y-3.5">
               <div className="flex items-start gap-2.5 rounded-xl border border-sky-200 bg-sky-50 p-3 text-xs text-sky-950">
                 <Lock className="mt-0.5 h-4 w-4 shrink-0 text-sky-700" aria-hidden="true" />
-                <p className="leading-relaxed font-medium">{t.buses.driver.broadcastNote}</p>
+                <div className="space-y-1.5 leading-relaxed">
+                  <p className="font-semibold text-sky-950">{t.buses.driver.driverEntryNote}</p>
+                  <p className="font-medium text-sky-900/90">{t.buses.driver.broadcastNote}</p>
+                </div>
               </div>
 
               {/* Optional Driver PIN */}

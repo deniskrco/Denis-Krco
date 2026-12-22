@@ -11,8 +11,6 @@ import {
   sanitizePhoneForTel,
 } from '../utils/taxiRadar';
 
-const TAXI_ICON_SVG = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#0f172a" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 2h4"/><path d="m21 8-2 2-1.5-3.7A2 2 0 0 0 15.646 5H8.4a2 2 0 0 0-1.903 1.257L5 10 3 8"/><path d="M7 14h.01"/><path d="M17 14h.01"/><rect width="18" height="8" x="3" y="10" rx="2"/><path d="M5 18v2"/><path d="M19 18v2"/></svg>`;
-
 function escapeHtml(raw: string): string {
   return raw
     .replace(/&/g, '&amp;')
@@ -20,6 +18,18 @@ function escapeHtml(raw: string): string {
     .replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;')
     .replace(/'/g, '&#39;');
+}
+
+function getShortTaxiSubLabel(associationName?: string | null, driverCode?: string | null): string | null {
+  const assoc = (associationName ?? '').trim();
+  if (assoc) {
+    return assoc.length > 16 ? `${assoc.slice(0, 15).trim()}…` : assoc;
+  }
+  const code = (driverCode ?? '').trim();
+  if (code) {
+    return code.length > 14 ? `${code.slice(0, 13).trim()}…` : code;
+  }
+  return null;
 }
 
 interface TaxiSingleMarkerProps {
@@ -52,32 +62,103 @@ const TaxiSingleMarker: React.FC<TaxiSingleMarkerProps> = ({
   const telHref = sanitizePhoneForTel(taxi.phone);
   const mapsUrl = buildTaxiGoogleMapsUrl(taxi, userLocation);
 
+  const freshnessCompact =
+    ageMinutes < 1 ? t.taxi.nearest.freshCompactLive : `${ageMinutes}m`;
+  const isFreshLive = ageMinutes < 1;
+
   const icon = useMemo(() => {
-    const safeCode = escapeHtml(taxi.driver_code);
-    const borderColor = isSelected ? '#0f172a' : '#1e293b';
-    const scale = isSelected ? 'transform:translate(-50%,-100%) scale(1.08);' : 'transform:translate(-50%,-100%);';
-    const ringShadow = isSelected
-      ? '0 0 0 3px rgba(250,204,21,0.7), 0 8px 20px rgba(15,23,42,0.38)'
-      : '0 6px 16px rgba(15,23,42,0.32)';
+    const subLabel = getShortTaxiSubLabel(taxi.association_name, taxi.driver_code);
+    const selectedScale = isSelected ? 'transform:scale(1.06);' : '';
+    const badgeShadow = isSelected
+      ? '0 0 0 2px rgba(255,255,255,0.95), 0 0 0 4px rgba(245,158,11,0.8), 0 5px 12px rgba(15,23,42,0.45)'
+      : '0 0 0 1.5px rgba(255,255,255,0.95), 0 3px 10px rgba(15,23,42,0.38)';
+    const freshTextColor = isFreshLive ? '#047857' : ageMinutes <= 5 ? '#b45309' : '#475569';
+
+    const labelParts = subLabel
+      ? `<span style="overflow:hidden;text-overflow:ellipsis;">${escapeHtml(subLabel)}</span><span style="color:#94a3b8;font-weight:700;flex-shrink:0;">·</span><span style="color:${freshTextColor};font-weight:800;flex-shrink:0;">${escapeHtml(freshnessCompact)}</span>`
+      : `<span style="color:${freshTextColor};font-weight:800;flex-shrink:0;">${escapeHtml(freshnessCompact)}</span>`;
+
+    const pillHtml = `
+      <div style="
+        pointer-events:auto;
+        cursor:pointer;
+        user-select:none;
+        margin-top:3px;
+        display:inline-flex;
+        align-items:center;
+        gap:3px;
+        max-width:118px;
+        padding:2px 6px;
+        border-radius:9999px;
+        background:rgba(255,255,255,0.96);
+        backdrop-filter:blur(10px);
+        -webkit-backdrop-filter:blur(10px);
+        border:1.25px solid #b45309;
+        box-shadow:0 2px 8px rgba(15,23,42,0.28);
+        color:#0f172a;
+        font-size:9px;
+        font-weight:800;
+        line-height:1.15;
+        letter-spacing:0.01em;
+        white-space:nowrap;
+        overflow:hidden;
+      ">
+        <span style="width:4.5px;height:4.5px;border-radius:9999px;background:${freshnessDotColor};flex-shrink:0;"></span>
+        ${labelParts}
+      </div>
+    `;
 
     return L.divIcon({
       className: 'curbfree-div-icon',
       html: `
-        <div style="position:relative;${scale}width:max-content;">
-          <div style="display:flex;flex-direction:column;align-items:center;cursor:pointer;user-select:none;">
-            <div style="display:flex;align-items:center;gap:5px;border-radius:12px;border:2px solid ${borderColor};background:#facc15;padding:4px 8px;color:#0f172a;box-shadow:${ringShadow};white-space:nowrap;">
-              ${TAXI_ICON_SVG}
-              <span style="font-size:11px;font-weight:900;line-height:1;letter-spacing:0.02em;">${safeCode}</span>
-              <span style="width:7px;height:7px;border-radius:9999px;background:${freshnessDotColor};border:1px solid #ffffff;flex-shrink:0;"></span>
+        <div style="position:relative;width:128px;height:54px;padding-top:3px;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;pointer-events:none;font-family:system-ui,-apple-system,sans-serif;">
+          <div style="position:relative;width:44px;height:25px;pointer-events:auto;cursor:pointer;user-select:none;${selectedScale}">
+            <div style="
+              width:44px;
+              height:25px;
+              border-radius:7px;
+              border:1.5px solid #0f172a;
+              overflow:hidden;
+              display:flex;
+              flex-direction:column;
+              background:linear-gradient(180deg,#fef08a 0%,#facc15 100%);
+              box-shadow:${badgeShadow};
+            ">
+              <div style="
+                flex:1;
+                display:flex;
+                align-items:center;
+                justify-content:center;
+              ">
+                <span style="color:#0f172a;font-size:9px;font-weight:900;letter-spacing:0.06em;line-height:1;">TAKSI</span>
+              </div>
+              <div style="
+                height:5px;
+                width:100%;
+                background:conic-gradient(#0f172a 90deg,#facc15 90deg 180deg,#0f172a 180deg 270deg,#facc15 270deg) 0 0 / 5px 5px;
+                border-top:0.5px solid rgba(15,23,42,0.28);
+              "></div>
             </div>
-            <div style="width:8px;height:8px;background:#facc15;border-right:2px solid ${borderColor};border-bottom:2px solid ${borderColor};transform:rotate(45deg);margin-top:-5px;"></div>
+            <span style="
+              position:absolute;
+              right:-3px;
+              bottom:-3px;
+              width:8px;
+              height:8px;
+              border-radius:9999px;
+              background:${freshnessDotColor};
+              border:1.5px solid #ffffff;
+              box-shadow:0 1px 3px rgba(15,23,42,0.35);
+            "></span>
           </div>
+          ${pillHtml}
         </div>
       `,
-      iconSize: [0, 0],
-      iconAnchor: [0, 0],
+      iconSize: [128, 54],
+      iconAnchor: [64, 15],
+      popupAnchor: [0, -15],
     });
-  }, [freshnessDotColor, isSelected, taxi.driver_code]);
+  }, [ageMinutes, freshnessCompact, freshnessDotColor, isFreshLive, isSelected, taxi.association_name, taxi.driver_code]);
 
   return (
     <Marker

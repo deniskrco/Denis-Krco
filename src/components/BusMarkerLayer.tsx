@@ -45,27 +45,38 @@ function getShortLineLabel(lineName?: string, lineCode?: string): string {
   return (lineCode ?? 'BUS').trim().toUpperCase();
 }
 
+function formatCompactBusAge(tsMs: number, nowMs: number, liveLabel: string): string {
+  const diffMs = Math.max(0, nowMs - tsMs);
+  const mins = Math.floor(diffMs / 60_000);
+  if (mins < 1) return liveLabel;
+  return `${mins}m`;
+}
+
 function createBusMarkerIcon(
   shortLabel: string,
+  freshnessTag: string,
+  isLive: boolean,
   heading: number,
   color: string,
   isSelected: boolean
 ): L.DivIcon {
   const safeLabel = escapeHtml(shortLabel);
+  const safeFresh = escapeHtml(freshnessTag);
+  const dotColor = isLive ? '#10b981' : '#f59e0b';
   const normalizedHeading = ((Math.round(heading) % 360) + 360) % 360;
   const circleShadow = isSelected
     ? '0 0 0 4px rgba(15,23,42,0.22), 0 10px 22px rgba(15,23,42,0.38)'
     : '0 6px 16px rgba(15,23,42,0.32)';
 
   const html = `
-    <div style="position:relative;width:144px;height:80px;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;pointer-events:none;font-family:system-ui,-apple-system,sans-serif;">
+    <div style="position:relative;width:168px;height:80px;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;pointer-events:none;font-family:system-ui,-apple-system,sans-serif;">
       <div style="
         pointer-events:auto;
         margin-bottom:6px;
         display:inline-flex;
         align-items:center;
-        gap:5px;
-        max-width:132px;
+        gap:4px;
+        max-width:160px;
         padding:3px 9px;
         border-radius:9999px;
         background:rgba(255,255,255,0.95);
@@ -79,10 +90,11 @@ function createBusMarkerIcon(
         line-height:1.15;
         white-space:nowrap;
         overflow:hidden;
-        text-overflow:ellipsis;
       ">
-        <span style="width:7px;height:7px;border-radius:9999px;background:#10b981;flex-shrink:0;"></span>
+        <span style="width:7px;height:7px;border-radius:9999px;background:${dotColor};flex-shrink:0;"></span>
         <span style="overflow:hidden;text-overflow:ellipsis;">${safeLabel}</span>
+        <span style="color:#94a3b8;font-weight:700;flex-shrink:0;">·</span>
+        <span style="color:${isLive ? '#047857' : '#b45309'};font-size:10px;font-weight:800;flex-shrink:0;">${safeFresh}</span>
       </div>
       <div style="position:relative;width:48px;height:48px;display:flex;align-items:center;justify-content:center;pointer-events:auto;">
         <div style="
@@ -126,8 +138,8 @@ function createBusMarkerIcon(
   return L.divIcon({
     html,
     className: 'parkingsabac-bus-marker',
-    iconSize: [144, 80],
-    iconAnchor: [72, 56],
+    iconSize: [168, 80],
+    iconAnchor: [84, 56],
     popupAnchor: [0, -56],
   });
 }
@@ -136,7 +148,7 @@ export const BusMarkerLayer: React.FC<BusMarkerLayerProps> = ({
   buses,
   selectedRouteId,
   selectedBusId,
-  nowMs: _nowMs,
+  nowMs,
   onSelectBus,
 }) => {
   const { t } = useLanguage();
@@ -183,13 +195,24 @@ export const BusMarkerLayer: React.FC<BusMarkerLayerProps> = ({
         const color = route?.color ?? getBusOperatorColor(route?.operator ?? bus.operator);
         const isSelected = selectedBusId === bus.busId;
         const shortLabel = getShortLineLabel(bus.lineName ?? route?.name, bus.lineCode ?? route?.lineCode);
-        const icon = createBusMarkerIcon(shortLabel, bus.heading ?? 0, color, isSelected);
+        const tsMs =
+          typeof bus.updatedAt === 'number'
+            ? bus.updatedAt
+            : typeof bus.timestamp === 'number'
+              ? bus.timestamp
+              : nowMs;
+        const ageMins = Math.floor(Math.max(0, nowMs - tsMs) / 60_000);
+        const isLive = ageMins < 1;
+        const freshnessTag = formatCompactBusAge(tsMs, nowMs, t.buses.freshCompactLive);
+        const icon = createBusMarkerIcon(shortLabel, freshnessTag, isLive, bus.heading ?? 0, color, isSelected);
         const normalizedDir: BusDirection = bus.direction === 'return' ? 'return' : 'departure';
         const upcomingStop = route
           ? findNearestUpcomingStop(route, bus.lat, bus.lng, normalizedDir)
           : undefined;
-        const tsMs = typeof bus.updatedAt === 'number' ? bus.updatedAt : bus.timestamp;
-        const freshness = formatBusFreshness(tsMs);
+        const freshness =
+          ageMins < 1
+            ? t.buses.freshCompactLive
+            : formatBusFreshness(tsMs) || t.buses.freshMinsAgo(ageMins);
         const directionLabel =
           bus.direction === 'return' ? t.buses.directionReturn : t.buses.directionOutbound;
 
@@ -212,7 +235,15 @@ export const BusMarkerLayer: React.FC<BusMarkerLayerProps> = ({
                   >
                     {bus.lineCode ?? route?.lineCode}
                   </span>
-                  <span className="text-[11px] font-semibold text-slate-500">{freshness}</span>
+                  <span
+                    className={`rounded-full px-2 py-0.5 text-[10px] font-extrabold ${
+                      isLive
+                        ? 'bg-emerald-100 text-emerald-800'
+                        : 'bg-amber-100 text-amber-900'
+                    }`}
+                  >
+                    {freshness}
+                  </span>
                 </div>
 
                 <div>

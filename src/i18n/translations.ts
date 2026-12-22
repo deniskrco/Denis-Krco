@@ -85,6 +85,15 @@ export interface TranslationDictionary {
       roadworks24h: string;
       police60m: string;
     };
+    layerLegend: {
+      ariaLabel: string;
+      openBtn: string;
+      closeAria: string;
+      parkingLabel: string;
+      busesLabel: string;
+      taxisLabel: string;
+      toggleAria: (label: string, visible: boolean) => string;
+    };
     loading: string;
     emptyTitle: {
       alerts: string;
@@ -557,6 +566,7 @@ export interface TranslationDictionary {
       countLabel: (count: number) => string;
       distanceUnknown: string;
       freshNow: string;
+      freshCompactLive: string;
       freshMinsAgo: (mins: number) => string;
       callBtn: string;
       routeBtn: string;
@@ -629,6 +639,7 @@ export interface TranslationDictionary {
     filterAll: string;
     stopsCount: (count: number) => string;
     selectiveHint: string;
+    noStopsNotice: string;
     focusBtn: string;
     directionOutbound: string;
     directionReturn: string;
@@ -636,6 +647,7 @@ export interface TranslationDictionary {
     nextStopShort: string;
     stopNumber: (current: number, total: number) => string;
     freshNow: string;
+    freshCompactLive: string;
     freshSecondsAgo: (sec: number) => string;
     freshMinsAgo: (mins: number) => string;
     statusLive: string;
@@ -648,6 +660,7 @@ export interface TranslationDictionary {
     categorySuburban: string;
     driver: {
       broadcastNote: string;
+      driverEntryNote: string;
       routeSearchPlaceholder: string;
       noRouteMatch: string;
       pinLabelOptional: string;
@@ -876,6 +889,16 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
         noParking: 'Zabrana',
         roadworks24h: 'Radovi (24h)',
         police60m: 'Policija (60m)',
+      },
+      layerLegend: {
+        ariaLabel: 'Brza legenda slojeva na mapi',
+        openBtn: 'Slojevi',
+        closeAria: 'Sakrij legendu slojeva',
+        parkingLabel: 'Parking',
+        busesLabel: 'Bus',
+        taxisLabel: 'Taksi',
+        toggleAria: (label, visible) =>
+          visible ? `Sakrij sloj: ${label}` : `Prikaži sloj: ${label}`,
       },
       loading: 'Učitavanje mape parkinga uživo...',
       emptyTitle: {
@@ -1452,6 +1475,7 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
         countLabel: (count) => `Aktivnih vozila: ${count}`,
         distanceUnknown: 'Udaljenost nije poznata',
         freshNow: 'Upravo sada',
+        freshCompactLive: 'uživo',
         freshMinsAgo: (mins) => `Pre ${mins} min`,
         callBtn: 'Pozovi',
         routeBtn: 'Ruta',
@@ -1528,7 +1552,9 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
       filterAll: 'Sve',
       stopsCount: (count) => `${count} stanica`,
       selectiveHint:
-        'Radi brže mape, trasa i stanice se prikazuju samo za izabranu liniju ili dodirnut autobus.',
+        'Radi brže mape, trasa se prikazuje samo za izabranu liniju ili dodirnut autobus (bez markera stanica).',
+      noStopsNotice:
+        'Na mapi se prikazuju samo aktivna vozila i trase linija (bez markera stanica).',
       focusBtn: 'Mapa',
       directionOutbound: 'Odlazak',
       directionReturn: 'Povratak',
@@ -1536,6 +1562,7 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
       nextStopShort: 'Sledeća',
       stopNumber: (current, total) => `Stanica ${current}/${total}`,
       freshNow: 'upravo sada',
+      freshCompactLive: 'uživo',
       freshSecondsAgo: (sec) => `pre ${sec}s`,
       freshMinsAgo: (mins) => `pre ${mins} min`,
       statusLive: 'UŽIVO',
@@ -1549,6 +1576,8 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
       driver: {
         broadcastNote:
           'Tokom smene u bazi se čuva samo poslednja GPS lokacija vozila (bez istorije kretanja) i automatski nestaje posle 3 minuta neaktivnosti.',
+        driverEntryNote:
+          'PIN je namenjen isključivo vozačima za uključivanje GPS-a. Nakon prijave predlaže se pripadajuća lokalna linija, koju uvek možete ručno promeniti.',
         routeSearchPlaceholder: 'Filtriraj liniju ili mesto (npr. Letnjikovac)...',
         noRouteMatch: 'Nema pronađenih linija za uneti pojam.',
         pinLabelOptional: 'PIN vozača (opciono)',
@@ -1777,6 +1806,16 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
         noParking: 'No Parking',
         roadworks24h: 'Roadworks (24h)',
         police60m: 'Police (60m)',
+      },
+      layerLegend: {
+        ariaLabel: 'Quick map layer legend',
+        openBtn: 'Layers',
+        closeAria: 'Hide layer legend',
+        parkingLabel: 'Parking',
+        busesLabel: 'Bus',
+        taxisLabel: 'Taxi',
+        toggleAria: (label, visible) =>
+          visible ? `Hide layer: ${label}` : `Show layer: ${label}`,
       },
       loading: 'Loading live parking map...',
       emptyTitle: {
@@ -2355,6 +2394,7 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
         countLabel: (count) => `Active vehicles: ${count}`,
         distanceUnknown: 'Distance unavailable',
         freshNow: 'Just now',
+        freshCompactLive: 'live',
         freshMinsAgo: (mins) => `${mins} min ago`,
         callBtn: 'Call',
         routeBtn: 'Route',
@@ -2431,7 +2471,9 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
       filterAll: 'All',
       stopsCount: (count) => `${count} stops`,
       selectiveHint:
-        'For fast map performance, the route line and stops render only for the selected route or tapped bus.',
+        'For fast map performance, the route line renders only for the selected route or tapped bus (no stop markers).',
+      noStopsNotice:
+        'Only active vehicles and route lines are shown on the map (no stop markers).',
       focusBtn: 'Map',
       directionOutbound: 'Outbound',
       directionReturn: 'Return',
@@ -2439,6 +2481,7 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
       nextStopShort: 'Next',
       stopNumber: (current, total) => `Stop ${current}/${total}`,
       freshNow: 'just now',
+      freshCompactLive: 'live',
       freshSecondsAgo: (sec) => `${sec}s ago`,
       freshMinsAgo: (mins) => `${mins} min ago`,
       statusLive: 'LIVE',
@@ -2452,6 +2495,8 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
       driver: {
         broadcastNote:
           "During a shift, only the vehicle's latest GPS location is stored in the database (no movement history) and it automatically expires after 3 minutes of inactivity.",
+        driverEntryNote:
+          'This PIN is exclusively for drivers to enable GPS sharing. After signing in, your local route is suggested and can always be changed manually.',
         routeSearchPlaceholder: 'Filter route or village (e.g. Letnjikovac)...',
         noRouteMatch: 'No matching routes found.',
         pinLabelOptional: 'Driver PIN (optional)',

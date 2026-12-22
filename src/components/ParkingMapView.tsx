@@ -75,6 +75,7 @@ import { TaxiMarkerLayer } from './TaxiMarkerLayer';
 import { TaxiRadarDrawer } from './TaxiRadarDrawer';
 import { BusMarkerLayer } from './BusMarkerLayer';
 import { BusLinesDrawer } from './BusLinesDrawer';
+import { MapLayerLegend } from './MapLayerLegend';
 
 interface ParkingMapViewProps {
   spots: ParkingSpot[];
@@ -193,7 +194,9 @@ export const ParkingMapView: React.FC<ParkingMapViewProps> = ({
   } | null>(null);
 
   const [isTaxiDrawerOpen, setIsTaxiDrawerOpen] = useState(false);
+  const [showParkingLayer, setShowParkingLayer] = useState(true);
   const [showTaxiLayer, setShowTaxiLayer] = useState(true);
+  const [isLegendOpen, setIsLegendOpen] = useState(true);
   const [selectedTaxiCode, setSelectedTaxiCode] = useState<string | null>(null);
 
   const {
@@ -1216,29 +1219,30 @@ export const ParkingMapView: React.FC<ParkingMapViewProps> = ({
             />
           )}
 
-          {mapOrderedSpots.map((spot, idx) => (
-            <ParkingPin
-              key={spot.id}
-              spot={spot}
-              isSelected={selectedSpotId === spot.id}
-              userLocation={userLocation}
-              nowMs={nowMs}
-              zIndexOffset={idx + 1}
-              isUpdating={isUpdating}
-              actionError={actionError}
-              registerMarkerRef={registerMarkerRef}
-              onSelect={(selected) => handleSelectSpot(selected, false)}
-              onPopupClose={handlePopupClose}
-              onConfirmFree={handleConfirmFree}
-              onMarkTaken={handleMarkTaken}
-              onUpdateVenueAvailability={handleUpdateVenueAvailability}
-              onUpdateVenueOffer={handleUpdateVenueOffer}
-              onTogglePrivateAvailability={handleTogglePrivateAvailability}
-              onDeleteSpot={handleDeleteSpot}
-              onAdminUpdateSpot={handleAdminUpdateSpot}
-              onAdminDeleteSpot={handleAdminDeleteSpot}
-            />
-          ))}
+          {showParkingLayer &&
+            mapOrderedSpots.map((spot, idx) => (
+              <ParkingPin
+                key={spot.id}
+                spot={spot}
+                isSelected={selectedSpotId === spot.id}
+                userLocation={userLocation}
+                nowMs={nowMs}
+                zIndexOffset={idx + 1}
+                isUpdating={isUpdating}
+                actionError={actionError}
+                registerMarkerRef={registerMarkerRef}
+                onSelect={(selected) => handleSelectSpot(selected, false)}
+                onPopupClose={handlePopupClose}
+                onConfirmFree={handleConfirmFree}
+                onMarkTaken={handleMarkTaken}
+                onUpdateVenueAvailability={handleUpdateVenueAvailability}
+                onUpdateVenueOffer={handleUpdateVenueOffer}
+                onTogglePrivateAvailability={handleTogglePrivateAvailability}
+                onDeleteSpot={handleDeleteSpot}
+                onAdminUpdateSpot={handleAdminUpdateSpot}
+                onAdminDeleteSpot={handleAdminDeleteSpot}
+              />
+            ))}
 
           {showTaxiLayer && (
             <TaxiMarkerLayer
@@ -1375,9 +1379,29 @@ export const ParkingMapView: React.FC<ParkingMapViewProps> = ({
           </div>
         </div>
 
+        {/* Compact Collapsible Layer Micro-Legend */}
+        {!draftPin && (
+          <div className="pointer-events-none absolute bottom-[88px] left-[54px] z-[1001] max-w-[calc(100%-128px)] lg:bottom-5 lg:left-[60px] lg:max-w-none">
+            <MapLayerLegend
+              isOpen={isLegendOpen}
+              onToggleOpen={() => setIsLegendOpen((prev) => !prev)}
+              showParkingLayer={showParkingLayer}
+              showBusLayer={showBusLayer}
+              showTaxiLayer={showTaxiLayer}
+              isBusTrackingDisabled={isBusTrackingDisabled}
+              parkingCount={counts.all}
+              busCount={buses.length}
+              taxiCount={taxis.length}
+              onToggleParking={() => setShowParkingLayer((prev) => !prev)}
+              onToggleBus={() => setShowBusLayer((prev) => !prev)}
+              onToggleTaxi={() => setShowTaxiLayer((prev) => !prev)}
+            />
+          </div>
+        )}
+
         {/* [DEV-ONLY] Temporary Coordinate Picker Toggle */}
         {import.meta.env.DEV && (
-          <div className="pointer-events-none absolute bottom-24 left-14 z-[1001] flex flex-wrap items-center gap-2 lg:bottom-8">
+          <div className="pointer-events-none absolute bottom-[140px] left-[54px] z-[1001] flex flex-wrap items-center gap-2 lg:bottom-16 lg:left-[60px]">
             <button
               type="button"
               onClick={() => {
