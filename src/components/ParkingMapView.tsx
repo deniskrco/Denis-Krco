@@ -3,6 +3,7 @@ import L from 'leaflet';
 import {
   CircleMarker,
   MapContainer,
+  Polyline,
   TileLayer,
   ZoomControl,
   useMap,
@@ -76,6 +77,22 @@ import { TaxiRadarDrawer } from './TaxiRadarDrawer';
 import { BusMarkerLayer } from './BusMarkerLayer';
 import { BusLinesDrawer } from './BusLinesDrawer';
 import { MapLayerLegend } from './MapLayerLegend';
+import {
+  RoutePreviewCard,
+  getRouteKindColor,
+  isWithinRoutePreviewBounds,
+  type RouteTargetKind,
+} from './RoutePreviewCard';
+
+type ActiveRouteTarget =
+  | { kind: 'parking'; spotId: string }
+  | { kind: 'taxi'; driverCode: string }
+  | {
+      kind: 'bus';
+      busId: string | null;
+      fallbackCoords: { lat: number; lng: number };
+      fallbackLabel: string;
+    };
 
 interface ParkingMapViewProps {
   spots: ParkingSpot[];
@@ -213,6 +230,7 @@ export const ParkingMapView: React.FC<ParkingMapViewProps> = ({
   const [showBusLayer, setShowBusLayer] = useState(true);
   const [selectedBusRouteId, setSelectedBusRouteId] = useState<string | null>(null);
   const [selectedBusId, setSelectedBusId] = useState<string | null>(null);
+  const [routeTarget, setRouteTarget] = useState<ActiveRouteTarget | null>(null);
 
   const {
     buses,
@@ -518,6 +536,7 @@ export const ParkingMapView: React.FC<ParkingMapViewProps> = ({
       setFormError(null);
       setActionError(null);
       setSelectedSpotId(spot.id);
+      setRouteTarget({ kind: 'parking', spotId: spot.id });
       flyToCoords({ lat: spot.lat, lng: spot.lng });
       if (openPopup) {
         setTimeout(() => {
@@ -816,6 +835,77 @@ export const ParkingMapView: React.FC<ParkingMapViewProps> = ({
     }
     return { all: spots.length, free, freeParking, venues, privateCount, alerts };
   }, [spots]);
+
+  const resolvedRoute = useMemo((): {
+    kind: RouteTargetKind;
+    origin: { lat: number; lng: number };
+    dest: { lat: number; lng: number };
+    label: string;
+    usedUserLocation: boolean;
+    distanceMeters: number;
+    color: string;
+  } | null => {
+    if (!routeTarget) return null;
+
+    let destLat: number | null = null;
+    let destLng: number | null = null;
+    let label = '';
+
+    if (routeTarget.kind === 'parking') {
+      const spot = spots.find((s) => s.id === routeTarget.spotId);
+      if (!spot) return null;
+      destLat = spot.lat;
+      destLng = spot.lng;
+      label =
+        spot.venue_name ||
+        spot.title ||
+        (spot.status === 'free_now'
+          ? t.map.openStreetFallback
+          : spot.status === 'always_free'
+            ? t.map.alwaysFreeFallback
+            : t.statusLabels[spot.status]);
+    } else if (routeTarget.kind === 'taxi') {
+      const taxi = taxis.find((tx) => tx.driver_code === routeTarget.driverCode);
+      if (!taxi) return null;
+      destLat = taxi.lat;
+      destLng = taxi.lng;
+      const assoc = (taxi.association_name ?? '').trim();
+      label = assoc || `${t.taxi.nearest.markerPrefix} · ${taxi.driver_code}`;
+    } else {
+      const liveBus = routeTarget.busId
+        ? buses.find((b) => b.busId === routeTarget.busId)
+        : undefined;
+      if (liveBus) {
+        destLat = liveBus.lat;
+        destLng = liveBus.lng;
+        label = liveBus.lineName || liveBus.lineCode || t.buses.legendLabel;
+      } else {
+        destLat = routeTarget.fallbackCoords.lat;
+        destLng = routeTarget.fallbackCoords.lng;
+        label = routeTarget.fallbackLabel;
+      }
+    }
+
+    if (destLat === null || destLng === null) return null;
+    if (!isWithinRoutePreviewBounds(destLat, destLng)) return null;
+
+    const userInsideBounds =
+      userLocation !== null && isWithinRoutePreviewBounds(userLocation.lat, userLocation.lng);
+    const origin = userInsideBounds
+      ? userLocation
+      : { lat: DEFAULT_CENTER[0], lng: DEFAULT_CENTER[1] };
+    const dest = { lat: destLat, lng: destLng };
+
+    return {
+      kind: routeTarget.kind,
+      origin,
+      dest,
+      label,
+      usedUserLocation: userInsideBounds,
+      distanceMeters: calculateDistanceMeters(origin, dest),
+      color: getRouteKindColor(routeTarget.kind),
+    };
+  }, [buses, routeTarget, spots, t.buses.legendLabel, t.map.alwaysFreeFallback, t.map.openStreetFallback, t.statusLabels, t.taxi.nearest.markerPrefix, taxis, userLocation]);
 
   const savedCarWalkingUrl = savedCar
     ? `https://www.google.com/maps/dir/?api=1&destination=${savedCar.lat},${savedCar.lng}&travelmode=walking`
@@ -1252,6 +1342,7 @@ export const ParkingMapView: React.FC<ParkingMapViewProps> = ({
               nowMs={nowMs}
               onSelectTaxi={(taxi: TaxiDriverLocation) => {
                 setSelectedTaxiCode(taxi.driver_code);
+                setRouteTarget({ kind: 'taxi', driverCode: taxi.driver_code });
                 flyToCoords({ lat: taxi.lat, lng: taxi.lng }, 16);
               }}
             />
@@ -1266,7 +1357,29 @@ export const ParkingMapView: React.FC<ParkingMapViewProps> = ({
               onSelectBus={(bus: LiveBusPacket) => {
                 setSelectedBusId(bus.busId ?? null);
                 setSelectedBusRouteId(bus.lineId ?? bus.routeId ?? null);
+                setRouteTarget({
+                  kind: 'bus',
+                  busId: bus.busId ?? null,
+                  fallbackCoords: { lat: bus.lat, lng: bus.lng },
+                  fallbackLabel: bus.lineName || bus.lineCode || t.buses.legendLabel,
+                });
                 flyToCoords({ lat: bus.lat, lng: bus.lng }, 15);
+              }}
+            />
+          )}
+
+          {resolvedRoute && (
+            <Polyline
+              positions={[
+                [resolvedRoute.origin.lat, resolvedRoute.origin.lng],
+                [resolvedRoute.dest.lat, resolvedRoute.dest.lng],
+              ]}
+              pathOptions={{
+                color: resolvedRoute.color,
+                weight: 4,
+                opacity: 0.85,
+                dashArray: '8 8',
+                lineCap: 'round',
               }}
             />
           )}
@@ -1378,6 +1491,23 @@ export const ParkingMapView: React.FC<ParkingMapViewProps> = ({
             {t.map.desktopHint}
           </div>
         </div>
+
+        {/* Compact Route Preview Card (clear polyline with 1 tap) */}
+        {resolvedRoute && !draftPin && (
+          <div
+            className={`pointer-events-none absolute inset-x-3 z-[1001] sm:left-auto sm:right-4 sm:w-[340px] lg:bottom-5 lg:left-1/2 lg:right-auto lg:w-auto lg:min-w-[290px] lg:max-w-[420px] lg:-translate-x-1/2 ${
+              savedCar && isCarCardOpen ? 'bottom-[348px]' : 'bottom-[142px]'
+            }`}
+          >
+            <RoutePreviewCard
+              kind={resolvedRoute.kind}
+              label={resolvedRoute.label}
+              usedUserLocation={resolvedRoute.usedUserLocation}
+              distanceMeters={resolvedRoute.distanceMeters}
+              onClose={() => setRouteTarget(null)}
+            />
+          </div>
+        )}
 
         {/* Compact Collapsible Layer Micro-Legend */}
         {!draftPin && (
@@ -1754,6 +1884,7 @@ export const ParkingMapView: React.FC<ParkingMapViewProps> = ({
           onSelectTaxiOnMap={(taxi) => {
             setShowTaxiLayer(true);
             setSelectedTaxiCode(taxi.driver_code);
+            setRouteTarget({ kind: 'taxi', driverCode: taxi.driver_code });
             flyToCoords({ lat: taxi.lat, lng: taxi.lng }, 16);
           }}
           onLocalTaxiUpdate={applyLocalTaxiUpdate}
@@ -1794,6 +1925,12 @@ export const ParkingMapView: React.FC<ParkingMapViewProps> = ({
             setShowBusLayer(true);
             setSelectedBusId(bus.busId ?? null);
             setSelectedBusRouteId(bus.lineId ?? bus.routeId ?? null);
+            setRouteTarget({
+              kind: 'bus',
+              busId: bus.busId ?? null,
+              fallbackCoords: { lat: bus.lat, lng: bus.lng },
+              fallbackLabel: bus.lineName || bus.lineCode || t.buses.legendLabel,
+            });
             flyToCoords({ lat: bus.lat, lng: bus.lng }, 15);
           }}
           onStartBroadcast={startBusBroadcast}

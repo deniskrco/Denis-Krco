@@ -151,3 +151,34 @@ export async function verifyGpsProximityToTarget(
     allowedMeters,
   };
 }
+
+/**
+ * Maximum allowed distance (in meters) between user's active GPS position
+ * and a reported free parking spot / venue parking address.
+ */
+export const MAX_PARKING_REPORT_DISTANCE_METERS = 100;
+
+/**
+ * Requests a fresh high-accuracy GPS fix and verifies the user is within
+ * MAX_PARKING_REPORT_DISTANCE_METERS (Haversine distance) of the target point.
+ * Used exclusively for free/venue/private parking reports — alerts bypass this.
+ */
+export async function verifyParkingReportProximity(
+  target: { lat: number; lng: number },
+  maxDistanceMeters: number = MAX_PARKING_REPORT_DISTANCE_METERS
+): Promise<ProximityCheckResult> {
+  const reading = await requestFreshGpsPosition();
+  const distanceMeters = getDistanceMeters(
+    reading.lat,
+    reading.lng,
+    target.lat,
+    target.lng
+  );
+
+  return {
+    allowed: distanceMeters <= maxDistanceMeters,
+    reading,
+    distanceMeters,
+    allowedMeters: maxDistanceMeters,
+  };
+}

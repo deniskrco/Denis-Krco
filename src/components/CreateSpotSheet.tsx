@@ -1,16 +1,19 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   Ban,
+  CheckCircle2,
   Clock,
   Construction,
   Home,
   Infinity as InfinityIcon,
   KeyRound,
+  LocateFixed,
   MapPin,
   MessageSquare,
   Minus,
   OctagonAlert,
   Plus,
+  RefreshCw,
   ShieldAlert,
   Store,
   Tag,
@@ -24,7 +27,8 @@ import {
 } from '../types/parking';
 import {
   GeoProximityError,
-  verifyGpsProximityToTarget,
+  MAX_PARKING_REPORT_DISTANCE_METERS,
+  verifyParkingReportProximity,
 } from '../utils/geoProximity';
 import type { VoiceParseResult } from '../utils/parseVoiceStatus';
 import { VoiceReportButton } from './VoiceReportButton';
@@ -60,7 +64,14 @@ export const CreateSpotSheet: React.FC<CreateSpotSheetProps> = ({
   const [accessNote, setAccessNote] = useState('');
   const [venuePin, setVenuePin] = useState('');
   const [dailyOffer, setDailyOffer] = useState('');
-  const [requireGpsCheck, setRequireGpsCheck] = useState(false);
+  const [geofenceState, setGeofenceState] = useState<
+    | { phase: 'idle' }
+    | { phase: 'checking' }
+    | { phase: 'allowed'; distanceMeters: number }
+    | { phase: 'too_far'; distanceMeters: number }
+    | { phase: 'error'; code: 'unsupported' | 'denied' | 'unavailable' | 'timeout' }
+  >({ phase: 'idle' });
+  const [geofenceRetryTick, setGeofenceRetryTick] = useState(0);
   const [isCheckingGps, setIsCheckingGps] = useState(false);
   const [localError, setLocalError] = useState<string | null>(null);
 
@@ -68,6 +79,41 @@ export const CreateSpotSheet: React.FC<CreateSpotSheetProps> = ({
   const isTakenSelected = status === 'taken';
   const isVenueSelected = status === 'venue_parking';
   const isPrivateSelected = status === 'private_parking';
+  const requiresParkingGeofence = !alertSelected && !isTakenSelected;
+
+  useEffect(() => {
+    if (!requiresParkingGeofence) {
+      setGeofenceState({ phase: 'idle' });
+      return;
+    }
+
+    let cancelled = false;
+    setGeofenceState({ phase: 'checking' });
+
+    void verifyParkingReportProximity(coordinates, MAX_PARKING_REPORT_DISTANCE_METERS)
+      .then((check) => {
+        if (cancelled) return;
+        const dist = Math.round(check.distanceMeters ?? 0);
+        if (check.allowed) {
+          setGeofenceState({ phase: 'allowed', distanceMeters: dist });
+        } else {
+          setGeofenceState({ phase: 'too_far', distanceMeters: dist });
+        }
+      })
+      .catch((err: unknown) => {
+        if (cancelled) return;
+        if (err instanceof GeoProximityError) {
+          setGeofenceState({ phase: 'error', code: err.code });
+        } else {
+          setGeofenceState({ phase: 'error', code: 'unavailable' });
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [coordinates.lat, coordinates.lng, geofenceRetryTick, requiresParkingGeofence]);
+
   const quickNotes = alertSelected
     ? t.createSheet.quickNotes.alert
     : isVenueSelected
@@ -115,6 +161,44 @@ export const CreateSpotSheet: React.FC<CreateSpotSheetProps> = ({
                     ? 'bg-blue-600 hover:bg-blue-700'
                     : 'bg-emerald-600 hover:bg-emerald-700';
 
+  const mapGeoErrorToMessage = (
+    code: 'unsupported' | 'denied' | 'unavailable' | 'timeout'
+  ): string => {
+    if (code === 'denied') return t.createSheet.geofence.requiredDenied;
+    if (code === 'timeout') return t.createSheet.geofence.requiredTimeout;
+    if (code === 'unsupported') return t.createSheet.geofence.requiredUnsupported;
+    return t.createSheet.geofence.requiredUnavailable;
+  };
+
+  const ensureParkingGeofence = async (): Promise<boolean> => {
+    if (!requiresParkingGeofence) return true;
+    setIsCheckingGps(true);
+    setGeofenceState({ phase: 'checking' });
+    try {
+      const check = await verifyParkingReportProximity(
+        coordinates,
+        MAX_PARKING_REPORT_DISTANCE_METERS
+      );
+      const dist = Math.round(check.distanceMeters ?? 0);
+      if (!check.allowed) {
+        setGeofenceState({ phase: 'too_far', distanceMeters: dist });
+        setLocalError(
+          t.createSheet.geofence.tooFar(dist, MAX_PARKING_REPORT_DISTANCE_METERS)
+        );
+        return false;
+      }
+      setGeofenceState({ phase: 'allowed', distanceMeters: dist });
+      return true;
+    } catch (err: unknown) {
+      const code = err instanceof GeoProximityError ? err.code : 'unavailable';
+      setGeofenceState({ phase: 'error', code });
+      setLocalError(mapGeoErrorToMessage(code));
+      return false;
+    } finally {
+      setIsCheckingGps(false);
+    }
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setLocalError(null);
@@ -131,6 +215,9 @@ export const CreateSpotSheet: React.FC<CreateSpotSheetProps> = ({
         setLocalError(t.createSheet.validation.venuePinInvalid);
         return;
       }
+
+      const ok = await ensureParkingGeofence();
+      if (!ok) return;
 
       const safeCap = Math.max(1, Math.min(200, capacity));
       const safeAvail = Math.max(0, Math.min(safeCap, availableSpots));
@@ -166,6 +253,9 @@ export const CreateSpotSheet: React.FC<CreateSpotSheetProps> = ({
         return;
       }
 
+      const ok = await ensureParkingGeofence();
+      if (!ok) return;
+
       await onSubmit({
         lat: coordinates.lat,
         lng: coordinates.lng,
@@ -179,32 +269,9 @@ export const CreateSpotSheet: React.FC<CreateSpotSheetProps> = ({
       return;
     }
 
-    if (status === 'free_now' && requireGpsCheck) {
-      setIsCheckingGps(true);
-      try {
-        const check = await verifyGpsProximityToTarget(coordinates);
-        if (!check.allowed && check.distanceMeters !== null) {
-          setLocalError(t.sos.sendTab.gpsTooFarError(Math.round(check.distanceMeters)));
-          return;
-        }
-      } catch (err: unknown) {
-        if (err instanceof GeoProximityError) {
-          if (err.code === 'denied') {
-            setLocalError(t.sos.sendTab.gpsDeniedError);
-          } else if (err.code === 'timeout') {
-            setLocalError(t.sos.sendTab.gpsTimeoutError);
-          } else if (err.code === 'unsupported') {
-            setLocalError(t.sos.sendTab.gpsUnsupportedError);
-          } else {
-            setLocalError(t.sos.sendTab.gpsUnavailableError);
-          }
-        } else {
-          setLocalError(t.sos.sendTab.gpsUnavailableError);
-        }
-        return;
-      } finally {
-        setIsCheckingGps(false);
-      }
+    if (requiresParkingGeofence) {
+      const ok = await ensureParkingGeofence();
+      if (!ok) return;
     }
 
     await onSubmit({
@@ -215,6 +282,12 @@ export const CreateSpotSheet: React.FC<CreateSpotSheetProps> = ({
       description: description.trim(),
     });
   };
+
+  const isGeofenceBlocking =
+    requiresParkingGeofence &&
+    (geofenceState.phase === 'checking' ||
+      geofenceState.phase === 'too_far' ||
+      geofenceState.phase === 'error');
 
   const displayedError = localError || errorMessage;
 
@@ -862,19 +935,68 @@ export const CreateSpotSheet: React.FC<CreateSpotSheetProps> = ({
             </>
           )}
 
-          {status === 'free_now' && (
-            <label className="flex cursor-pointer items-center gap-2.5 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-xs font-semibold text-slate-700">
-              <input
-                type="checkbox"
-                checked={requireGpsCheck}
-                onChange={(e) => {
-                  setRequireGpsCheck(e.target.checked);
-                  if (localError) setLocalError(null);
-                }}
-                className="h-4 w-4 accent-emerald-600"
-              />
-              <span>{t.createSheet.verifyGpsLabel}</span>
-            </label>
+          {requiresParkingGeofence && (
+            <div
+              role={
+                geofenceState.phase === 'too_far' || geofenceState.phase === 'error'
+                  ? 'alert'
+                  : 'status'
+              }
+              className={`flex items-start justify-between gap-2.5 rounded-2xl border px-3.5 py-2.5 text-xs backdrop-blur-sm ${
+                geofenceState.phase === 'allowed'
+                  ? 'border-emerald-200/90 bg-emerald-50/90 text-emerald-950'
+                  : geofenceState.phase === 'too_far' || geofenceState.phase === 'error'
+                    ? 'border-rose-200/90 bg-rose-50/95 text-rose-900'
+                    : 'border-slate-200/80 bg-slate-50/90 text-slate-700'
+              }`}
+            >
+              <div className="flex items-start gap-2 min-w-0">
+                {geofenceState.phase === 'allowed' ? (
+                  <CheckCircle2
+                    className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600"
+                    aria-hidden="true"
+                  />
+                ) : (
+                  <LocateFixed
+                    className={`mt-0.5 h-4 w-4 shrink-0 ${
+                      geofenceState.phase === 'checking'
+                        ? 'animate-pulse text-sky-600'
+                        : 'text-rose-600'
+                    }`}
+                    aria-hidden="true"
+                  />
+                )}
+                <p className="leading-snug font-medium">
+                  {geofenceState.phase === 'allowed'
+                    ? t.createSheet.geofence.allowed(
+                        geofenceState.distanceMeters,
+                        MAX_PARKING_REPORT_DISTANCE_METERS
+                      )
+                    : geofenceState.phase === 'too_far'
+                      ? t.createSheet.geofence.tooFar(
+                          geofenceState.distanceMeters,
+                          MAX_PARKING_REPORT_DISTANCE_METERS
+                        )
+                      : geofenceState.phase === 'error'
+                        ? mapGeoErrorToMessage(geofenceState.code)
+                        : t.createSheet.geofence.checking}
+                </p>
+              </div>
+
+              {(geofenceState.phase === 'too_far' || geofenceState.phase === 'error') && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setLocalError(null);
+                    setGeofenceRetryTick((tick) => tick + 1);
+                  }}
+                  className="inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-full border border-rose-300 bg-white px-2.5 py-1 text-[11px] font-bold text-rose-800 transition-all hover:bg-rose-50 active:scale-[0.97]"
+                >
+                  <RefreshCw className="h-3 w-3" aria-hidden="true" />
+                  {t.createSheet.geofence.retryBtn}
+                </button>
+              )}
+            </div>
           )}
 
           {displayedError && (
@@ -888,8 +1010,8 @@ export const CreateSpotSheet: React.FC<CreateSpotSheetProps> = ({
 
           <button
             type="submit"
-            disabled={isSubmitting || isCheckingGps}
-            className={`w-full min-h-[48px] rounded-xl px-5 py-3 text-sm font-bold text-white shadow-sm transition-all active:scale-[0.99] disabled:opacity-60 cursor-pointer ${submitButtonClass}`}
+            disabled={isSubmitting || isCheckingGps || isGeofenceBlocking}
+            className={`w-full min-h-[48px] rounded-xl px-5 py-3 text-sm font-bold text-white shadow-sm transition-all active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-55 cursor-pointer ${submitButtonClass}`}
           >
             {isCheckingGps
               ? t.createSheet.verifyingGpsBtn

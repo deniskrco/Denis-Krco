@@ -94,6 +94,14 @@ export interface TranslationDictionary {
       taxisLabel: string;
       toggleAria: (label: string, visible: boolean) => string;
     };
+    routePreview: {
+      ariaLabel: string;
+      fromUser: string;
+      fromCenter: string;
+      approxTime: (mins: number) => string;
+      closeAria: string;
+      outOfBoundsNotice: string;
+    };
     loading: string;
     emptyTitle: {
       alerts: string;
@@ -180,6 +188,16 @@ export interface TranslationDictionary {
     voiceBackToFree: string;
     verifyGpsLabel: string;
     verifyingGpsBtn: string;
+    geofence: {
+      checking: string;
+      allowed: (distanceMeters: number, maxMeters: number) => string;
+      tooFar: (distanceMeters: number, maxMeters: number) => string;
+      requiredDenied: string;
+      requiredUnavailable: string;
+      requiredTimeout: string;
+      requiredUnsupported: string;
+      retryBtn: string;
+    };
     groupParking: string;
     groupAlerts: string;
     options: {
@@ -900,6 +918,14 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
         toggleAria: (label, visible) =>
           visible ? `Sakrij sloj: ${label}` : `Prikaži sloj: ${label}`,
       },
+      routePreview: {
+        ariaLabel: 'Pregled rute na mapi',
+        fromUser: 'Od vaše lokacije',
+        fromCenter: 'Od centra Šapca',
+        approxTime: (mins) => `~${mins} min okvirno`,
+        closeAria: 'Zatvori prikaz rute',
+        outOfBoundsNotice: 'Cilj je van područja Šapca.',
+      },
       loading: 'Učitavanje mape parkinga uživo...',
       emptyTitle: {
         alerts: 'Još nema aktivnih upozorenja',
@@ -1001,6 +1027,22 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
       voiceBackToFree: 'Vrati na slobodno',
       verifyGpsLabel: 'Potvrdi mojom GPS lokacijom (≤ 20m)',
       verifyingGpsBtn: 'Provera GPS lokacije...',
+      geofence: {
+        checking: 'Provera vaše GPS lokacije...',
+        allowed: (distanceMeters, maxMeters) =>
+          `GPS lokacija potvrđena (${distanceMeters} m · dozvoljeno do ${maxMeters} m).`,
+        tooFar: (distanceMeters, maxMeters) =>
+          `Niste dovoljno blizu izabrane adrese/lokala (${distanceMeters} m · dozvoljeno do ${maxMeters} m). Približite se da biste prijavili slobodno mesto.`,
+        requiredDenied:
+          'Aktivna GPS lokacija je obavezna za potvrdu slobodnog mesta. Dozvolite pristup lokaciji u pregledaču.',
+        requiredUnavailable:
+          'Aktivna GPS lokacija je obavezna za potvrdu slobodnog mesta, ali trenutno nije dostupna.',
+        requiredTimeout:
+          'Isteklo je vreme za očitavanje GPS lokacije. Aktivna lokacija je obavezna za potvrdu slobodnog mesta.',
+        requiredUnsupported:
+          'Vaš pregledač ne podržava GPS lokaciju, koja je obavezna za potvrdu slobodnog mesta.',
+        retryBtn: 'Proveri ponovo',
+      },
       groupParking: 'Parking',
       groupAlerts: 'Zabrane i upozorenja',
       options: {
@@ -1817,6 +1859,14 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
         toggleAria: (label, visible) =>
           visible ? `Hide layer: ${label}` : `Show layer: ${label}`,
       },
+      routePreview: {
+        ariaLabel: 'Map route preview',
+        fromUser: 'From your location',
+        fromCenter: 'From Šabac center',
+        approxTime: (mins) => `~${mins} min approx.`,
+        closeAria: 'Close route preview',
+        outOfBoundsNotice: 'Destination is outside the Šabac area.',
+      },
       loading: 'Loading live parking map...',
       emptyTitle: {
         alerts: 'No active alerts reported yet',
@@ -1918,6 +1968,22 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
       voiceBackToFree: 'Switch to available',
       verifyGpsLabel: 'Verify with my GPS location (≤ 20m)',
       verifyingGpsBtn: 'Checking GPS location...',
+      geofence: {
+        checking: 'Checking your GPS location...',
+        allowed: (distanceMeters, maxMeters) =>
+          `GPS location verified (${distanceMeters} m · max ${maxMeters} m).`,
+        tooFar: (distanceMeters, maxMeters) =>
+          `You are not close enough to the selected address/venue (${distanceMeters} m · max ${maxMeters} m). Move closer to report a free spot.`,
+        requiredDenied:
+          'Active GPS location is required to confirm a free spot. Please allow location access in your browser.',
+        requiredUnavailable:
+          'Active GPS location is required to confirm a free spot, but it is currently unavailable.',
+        requiredTimeout:
+          'GPS location request timed out. An active location is required to confirm a free spot.',
+        requiredUnsupported:
+          'Your browser does not support GPS location, which is required to confirm a free spot.',
+        retryBtn: 'Retry GPS',
+      },
       groupParking: 'Parking',
       groupAlerts: 'Warnings & Restrictions',
       options: {
