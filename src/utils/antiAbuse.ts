@@ -1,3 +1,5 @@
+import { isSupabaseConfigured, supabase } from '../lib/supabase';
+
 /**
  * Lightweight client-side anti-abuse helpers for Parkingsabac:
  * 1) 60-second cooldowns persisted in localStorage for SOS alerts & parking reports.
@@ -21,7 +23,7 @@ export const SABAC_BOUNDS = {
   maxLng: 19.84,
 } as const;
 
-export const BUS_TRACKING_DISABLED_KEY = 'parkingsabac_bus_tracking_disabled';
+export const BUS_TRACKING_META_KEY = 'bus_tracking_disabled';
 export const BUS_TRACKING_TOGGLE_EVENT = 'parkingsabac:bus-tracking-toggle';
 
 export function isWithinSabacBounds(lat: number, lng: number): boolean {
@@ -108,25 +110,68 @@ export function recordActionCooldown(
   writeCooldownMap(next);
 }
 
-export function isBusTrackingDisabled(): boolean {
-  if (typeof window === 'undefined') return false;
+export async function fetchBusTrackingDisabled(): Promise<boolean> {
+  const client = supabase;
+  if (!isSupabaseConfigured || !client) return false;
   try {
-    return window.localStorage.getItem(BUS_TRACKING_DISABLED_KEY) === '1';
+    const { data, error } = await client
+      .from('app_meta')
+      .select('value')
+      .eq('key', BUS_TRACKING_META_KEY)
+      .maybeSingle();
+
+    if (error || !data) return false;
+    const raw = (data as { value?: unknown }).value;
+    if (typeof raw === 'boolean') return raw;
+    if (typeof raw === 'string') {
+      const normalized = raw.trim().toLowerCase();
+      return normalized === 'true' || normalized === '1';
+    }
+    return false;
   } catch {
     return false;
   }
 }
 
-export function setBusTrackingDisabled(disabled: boolean): void {
-  if (typeof window === 'undefined') return;
+export async function setBusTrackingDisabled(
+  disabled: boolean
+): Promise<{ ok: boolean; error?: string }> {
+  const client = supabase;
+  if (!isSupabaseConfigured || !client) {
+    return { ok: false, error: 'Supabase is not configured.' };
+  }
+
+  const nextValue = disabled ? 'true' : 'false';
   try {
-    if (disabled) {
-      window.localStorage.setItem(BUS_TRACKING_DISABLED_KEY, '1');
-    } else {
-      window.localStorage.removeItem(BUS_TRACKING_DISABLED_KEY);
+    let { error } = await client
+      .from('app_meta')
+      .upsert(
+        { key: BUS_TRACKING_META_KEY, value: nextValue },
+        { onConflict: 'key' }
+      );
+
+    if (error) {
+      const fallback = await client
+        .from('app_meta')
+        .update({ value: nextValue })
+        .eq('key', BUS_TRACKING_META_KEY);
+      error = fallback.error;
     }
-    window.dispatchEvent(new CustomEvent(BUS_TRACKING_TOGGLE_EVENT, { detail: { disabled } }));
-  } catch {
-    // Ignore storage errors
+
+    if (error) {
+      return { ok: false, error: error.message };
+    }
+
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(
+        new CustomEvent(BUS_TRACKING_TOGGLE_EVENT, { detail: { disabled } })
+      );
+    }
+    return { ok: true };
+  } catch (err: unknown) {
+    return {
+      ok: false,
+      error: err instanceof Error ? err.message : 'Failed to update app_meta.',
+    };
   }
 }

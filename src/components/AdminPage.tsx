@@ -28,7 +28,7 @@ import {
   type SosAlertStatus,
   type SpotStatus,
 } from '../types/parking';
-import { isBusTrackingDisabled, setBusTrackingDisabled } from '../utils/antiAbuse';
+import { fetchBusTrackingDisabled, setBusTrackingDisabled } from '../utils/antiAbuse';
 import { extractErrorMessage } from '../utils/networkError';
 import { broadcastSosDeleted } from '../utils/sosAlerts';
 import {
@@ -261,7 +261,8 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onExit }) => {
   const [busyTaxiCode, setBusyTaxiCode] = useState<string | null>(null);
 
   // Quick bus visibility toggle
-  const [busDisabled, setBusDisabled] = useState<boolean>(() => isBusTrackingDisabled());
+  const [busDisabled, setBusDisabled] = useState<boolean>(false);
+  const [busyBusToggle, setBusyBusToggle] = useState<boolean>(false);
 
   // App meta freshness verification state
   const [metaVerifiedAt, setMetaVerifiedAt] = useState<Record<AppMetaKey, string | null>>({
@@ -478,6 +479,8 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onExit }) => {
         }
       }
       setMetaVerifiedAt(next);
+      const disabled = await fetchBusTrackingDisabled();
+      setBusDisabled(disabled);
     } catch {
       // Non-fatal if app_meta is not yet provisioned
     }
@@ -1029,10 +1032,21 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onExit }) => {
     }
   };
 
-  const handleToggleBusTracking = () => {
+  const handleToggleBusTracking = async () => {
     const nextDisabled = !busDisabled;
-    setBusDisabled(nextDisabled);
-    setBusTrackingDisabled(nextDisabled);
+    setBusyBusToggle(true);
+    setMetaError(null);
+    setMetaMessage(null);
+    try {
+      const result = await setBusTrackingDisabled(nextDisabled);
+      if (!result.ok) {
+        setMetaError(result.error || ap.metaUpdateError);
+        return;
+      }
+      setBusDisabled(nextDisabled);
+    } finally {
+      setBusyBusToggle(false);
+    }
   };
 
   return (
@@ -1250,8 +1264,9 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onExit }) => {
                   type="button"
                   role="switch"
                   aria-checked={!busDisabled}
-                  onClick={handleToggleBusTracking}
-                  className={`inline-flex min-h-[36px] cursor-pointer items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-bold transition-colors ${
+                  disabled={busyBusToggle}
+                  onClick={() => void handleToggleBusTracking()}
+                  className={`inline-flex min-h-[36px] cursor-pointer items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-bold transition-colors disabled:opacity-60 ${
                     busDisabled
                       ? 'border-rose-300 bg-rose-50 text-rose-800 hover:bg-rose-100'
                       : 'border-sky-300 bg-white text-sky-900 hover:bg-sky-50'

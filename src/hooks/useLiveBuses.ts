@@ -15,9 +15,8 @@ import {
 } from '../data/busRoutes';
 import { isSupabaseConfigured, supabase } from '../lib/supabase';
 import {
-  BUS_TRACKING_DISABLED_KEY,
   BUS_TRACKING_TOGGLE_EVENT,
-  isBusTrackingDisabled,
+  fetchBusTrackingDisabled,
   isWithinSabacBounds,
 } from '../utils/antiAbuse';
 
@@ -222,9 +221,7 @@ export function useLiveBuses() {
   );
   const [geoError, setGeoError] = useState<BusGeoErrorCode>(null);
   const [busNowMs, setBusNowMs] = useState<number>(() => Date.now());
-  const [isTrackingDisabled, setIsTrackingDisabled] = useState<boolean>(() =>
-    isBusTrackingDisabled()
-  );
+  const [isTrackingDisabled, setIsTrackingDisabled] = useState<boolean>(false);
 
   const channelRef = useRef<RealtimeChannel | null>(null);
   const shiftRef = useRef<ActiveShiftConfig | null>(null);
@@ -472,23 +469,35 @@ export function useLiveBuses() {
     [persistBusLocationToDb, upsertBusLocal]
   );
 
-  // Initial fetch + 10-second auto-refresh from Supabase `public.bus_locations`
+  // Initial fetch + 10-second auto-refresh from Supabase `public.bus_locations` and global `app_meta` toggle
   useEffect(() => {
     if (!isSupabaseConfigured || !supabase) return;
 
+    let cancelled = false;
+    const syncGlobalDisabledFlag = async () => {
+      const disabled = await fetchBusTrackingDisabled();
+      if (cancelled) return;
+      setIsTrackingDisabled(disabled);
+    };
+
     void fetchLiveBusesFromDb();
+    void syncGlobalDisabledFlag();
+
     const pollTimer = window.setInterval(() => {
       void fetchLiveBusesFromDb();
+      void syncGlobalDisabledFlag();
     }, BUS_DB_POLL_INTERVAL_MS);
 
     const handleVisibilityRefresh = () => {
       if (document.visibilityState === 'visible') {
         void fetchLiveBusesFromDb();
+        void syncGlobalDisabledFlag();
       }
     };
     document.addEventListener('visibilitychange', handleVisibilityRefresh);
 
     return () => {
+      cancelled = true;
       window.clearInterval(pollTimer);
       document.removeEventListener('visibilitychange', handleVisibilityRefresh);
     };
@@ -769,27 +778,29 @@ export function useLiveBuses() {
     return active.sort((a, b) => b.updatedAt - a.updatedAt);
   }, [busMap, busNowMs]);
 
-  // Sync admin quick-disable toggle across tabs & stop broadcasting immediately if disabled
+  // Stop active shift immediately if global switch turns disabled; react to same-tab admin toggle event
   useEffect(() => {
-    const syncDisabled = () => {
-      const disabled = isBusTrackingDisabled();
-      setIsTrackingDisabled(disabled);
-      if (disabled && shiftRef.current) {
-        stopBroadcast();
+    if (isTrackingDisabled && shiftRef.current) {
+      stopBroadcast();
+    }
+  }, [isTrackingDisabled, stopBroadcast]);
+
+  useEffect(() => {
+    const onToggle = (e: Event) => {
+      const detail = (e as CustomEvent<{ disabled?: boolean }>).detail;
+      if (typeof detail?.disabled === 'boolean') {
+        setIsTrackingDisabled(detail.disabled);
+        return;
       }
+      void fetchBusTrackingDisabled().then((disabled) => {
+        setIsTrackingDisabled(disabled);
+      });
     };
-    const onStorage = (e: StorageEvent) => {
-      if (e.key === BUS_TRACKING_DISABLED_KEY || e.key === null) {
-        syncDisabled();
-      }
-    };
-    window.addEventListener(BUS_TRACKING_TOGGLE_EVENT, syncDisabled);
-    window.addEventListener('storage', onStorage);
+    window.addEventListener(BUS_TRACKING_TOGGLE_EVENT, onToggle);
     return () => {
-      window.removeEventListener(BUS_TRACKING_TOGGLE_EVENT, syncDisabled);
-      window.removeEventListener('storage', onStorage);
+      window.removeEventListener(BUS_TRACKING_TOGGLE_EVENT, onToggle);
     };
-  }, [stopBroadcast]);
+  }, []);
 
   return {
     buses,

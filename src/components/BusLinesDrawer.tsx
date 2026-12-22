@@ -138,10 +138,17 @@ export const BusLinesDrawer: React.FC<BusLinesDrawerProps> = ({
   const [driverDirection, setDriverDirection] = useState<BusDirection>('outbound');
   const [driverPin, setDriverPin] = useState('');
   const [pinError, setPinError] = useState<string | null>(null);
+  const [pinCooldownSec, setPinCooldownSec] = useState<number>(0);
+  const [isVerifyingPin, setIsVerifyingPin] = useState<boolean>(false);
   const [copiedCode, setCopiedCode] = useState(false);
 
-  const configuredPin = ((import.meta.env.VITE_BUS_DRIVER_PIN as string | undefined) ?? '').trim();
-  const isPinRequired = configuredPin.length > 0;
+  useEffect(() => {
+    if (pinCooldownSec <= 0) return;
+    const timer = window.setTimeout(() => {
+      setPinCooldownSec((prev) => (prev > 1 ? prev - 1 : 0));
+    }, 1000);
+    return () => window.clearTimeout(timer);
+  }, [pinCooldownSec]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -227,6 +234,12 @@ export const BusLinesDrawer: React.FC<BusLinesDrawerProps> = ({
   };
 
   const handleStartShift = async () => {
+    if (pinCooldownSec > 0) {
+      setPinError(t.buses.driver.pinCooldownError(pinCooldownSec));
+      return;
+    }
+    if (isVerifyingPin) return;
+
     setPinError(null);
     if (isTrackingDisabled) {
       setPinError(t.buses.driver.trackingDisabledNotice);
@@ -234,28 +247,34 @@ export const BusLinesDrawer: React.FC<BusLinesDrawerProps> = ({
     }
 
     const enteredPin = driverPin.trim();
-    if (isPinRequired && enteredPin !== configuredPin) {
+    if (!enteredPin) {
       setPinError(t.buses.driver.invalidPinError);
       return;
     }
 
-    // If a PIN is entered and Supabase is configured, verify it against bus_drivers (is_active = true)
-    if (enteredPin && !isPinRequired && isSupabaseConfigured && supabase) {
-      const { data, error } = await supabase.rpc('verify_bus_driver_pin', {
-        p_pin: enteredPin,
-        p_operator: driverOperator,
-      });
-      const isMissingRpc =
-        error &&
-        (error.code === '42883' ||
-          error.code === 'PGRST202' ||
-          (error.message ?? '').toLowerCase().includes('verify_bus_driver_pin'));
-      if (!isMissingRpc) {
+    // Verify PIN strictly against Supabase bus_drivers via verify_bus_driver_pin RPC
+    if (isSupabaseConfigured && supabase) {
+      setIsVerifyingPin(true);
+      try {
+        const { data, error } = await supabase.rpc('verify_bus_driver_pin', {
+          p_pin: enteredPin,
+          p_operator: driverOperator,
+        });
         if (error || data !== true) {
+          setPinCooldownSec(5);
           setPinError(t.buses.driver.invalidPinError);
           return;
         }
+      } catch {
+        setPinCooldownSec(5);
+        setPinError(t.buses.driver.invalidPinError);
+        return;
+      } finally {
+        setIsVerifyingPin(false);
       }
+    } else {
+      setPinError(t.buses.realtimeUnavailable);
+      return;
     }
 
     if (!selectedDriverRoute) return;
@@ -627,7 +646,7 @@ export const BusLinesDrawer: React.FC<BusLinesDrawerProps> = ({
                   className="flex items-center gap-1.5 text-xs font-bold text-slate-700"
                 >
                   <KeyRound className="h-3.5 w-3.5 text-slate-500" aria-hidden="true" />
-                  {isPinRequired ? t.buses.driver.pinLabelRequired : t.buses.driver.pinLabelOptional}
+                  {t.buses.driver.pinLabelRequired}
                 </label>
                 <input
                   id="bus-driver-pin"
@@ -638,16 +657,19 @@ export const BusLinesDrawer: React.FC<BusLinesDrawerProps> = ({
                     if (pinError) setPinError(null);
                   }}
                   placeholder={t.buses.driver.pinPlaceholder}
-                  disabled={isBroadcasting}
+                  disabled={isBroadcasting || isVerifyingPin}
                   autoComplete="off"
                   className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 font-mono text-sm tracking-widest text-slate-900 placeholder:font-sans placeholder:tracking-normal placeholder:text-slate-400 focus:border-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/15 disabled:bg-slate-100"
                 />
-                {!isPinRequired && (
-                  <p className="mt-1 text-[11px] text-slate-500">{t.buses.driver.pinOptionalHint}</p>
-                )}
+                <p className="mt-1 text-[11px] text-slate-500">{t.buses.driver.pinOptionalHint}</p>
                 {pinError && (
                   <p className="mt-1 text-xs font-bold text-rose-700" role="alert">
                     {pinError}
+                  </p>
+                )}
+                {pinCooldownSec > 0 && !pinError && (
+                  <p className="mt-1 text-xs font-semibold text-amber-800" role="status">
+                    {t.buses.driver.pinCooldownError(pinCooldownSec)}
                   </p>
                 )}
               </div>
@@ -826,12 +848,16 @@ export const BusLinesDrawer: React.FC<BusLinesDrawerProps> = ({
               ) : (
                 <button
                   type="button"
-                  disabled={isTrackingDisabled}
+                  disabled={isTrackingDisabled || isVerifyingPin || pinCooldownSec > 0}
                   onClick={() => void handleStartShift()}
-                  className="flex min-h-[46px] w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-sky-600 px-4 py-2.5 text-sm font-extrabold text-white shadow-sm transition-colors hover:bg-sky-700 disabled:opacity-50"
+                  className="flex min-h-[46px] w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-sky-600 px-4 py-2.5 text-sm font-extrabold text-white shadow-sm transition-colors hover:bg-sky-700 disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   <Play className="h-4 w-4 shrink-0 fill-current" aria-hidden="true" />
-                  {t.buses.driver.startShiftBtn}
+                  {isVerifyingPin
+                    ? t.buses.driver.pinVerifyingBtn
+                    : pinCooldownSec > 0
+                      ? t.buses.driver.pinCooldownBtn(pinCooldownSec)
+                      : t.buses.driver.startShiftBtn}
                 </button>
               )}
             </div>

@@ -649,6 +649,9 @@ export interface TranslationDictionary {
       pinPlaceholder: string;
       pinOptionalHint: string;
       invalidPinError: string;
+      pinVerifyingBtn: string;
+      pinCooldownBtn: (seconds: number) => string;
+      pinCooldownError: (seconds: number) => string;
       operatorLabel: string;
       routeLabel: string;
       assignedCodeLabel: string;
@@ -1535,12 +1538,15 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
       showOnMapBtn: 'Prikaži na mapi',
       driver: {
         broadcastNote:
-          'GPS pozicija se emituje direktno uživo na kanal bez upisa u bazu i automatski nestaje posle 3 min neaktivnosti.',
+          'Tokom smene u bazi se čuva samo poslednja GPS lokacija vozila (bez istorije kretanja) i automatski nestaje posle 3 minuta neaktivnosti.',
         pinLabelOptional: 'PIN vozača (opciono)',
         pinLabelRequired: 'PIN vozača (obavezno)',
         pinPlaceholder: 'Unesite PIN',
-        pinOptionalHint: 'PIN nije podešen — smena se može pokrenuti direktno.',
+        pinOptionalHint: 'PIN se proverava preko baze (bus_drivers).',
         invalidPinError: 'Pogrešan PIN za vozača autobusa.',
+        pinVerifyingBtn: 'Provera PIN-a...',
+        pinCooldownBtn: (seconds) => `Sačekajte ${seconds}s...`,
+        pinCooldownError: (seconds) => `Previše pokušaja. Sačekajte ${seconds}s pre sledećeg unosa.`,
         operatorLabel: 'Prevoznik',
         routeLabel: 'Linija',
         assignedCodeLabel: 'Dodeljena oznaka smene',
@@ -2429,12 +2435,15 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
       showOnMapBtn: 'Show on map',
       driver: {
         broadcastNote:
-          'GPS coordinates broadcast directly over a live channel with zero database writes and auto-expire after 3 minutes of inactivity.',
+          "During a shift, only the vehicle's latest GPS location is stored in the database (no movement history) and it automatically expires after 3 minutes of inactivity.",
         pinLabelOptional: 'Driver PIN (optional)',
         pinLabelRequired: 'Driver PIN (required)',
         pinPlaceholder: 'Enter PIN',
-        pinOptionalHint: 'No PIN configured — shifts can start directly.',
+        pinOptionalHint: 'PIN is verified via the database (bus_drivers).',
         invalidPinError: 'Incorrect bus driver PIN.',
+        pinVerifyingBtn: 'Verifying PIN...',
+        pinCooldownBtn: (seconds) => `Wait ${seconds}s...`,
+        pinCooldownError: (seconds) => `Too many attempts. Please wait ${seconds}s before trying again.`,
         operatorLabel: 'Operator',
         routeLabel: 'Route',
         assignedCodeLabel: 'Assigned shift code',
