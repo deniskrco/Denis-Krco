@@ -126,6 +126,11 @@ interface ParkingMapViewProps {
 // Default center: Šabac, Serbia
 const DEFAULT_CENTER: [number, number] = [44.7553, 19.6923];
 const DEFAULT_ZOOM = 15;
+const USER_GEOLOCATION_OPTIONS: PositionOptions = {
+  enableHighAccuracy: false,
+  timeout: 5000,
+  maximumAge: 60000,
+};
 
 interface MapControllerProps {
   onMapReady: (map: L.Map) => void;
@@ -250,6 +255,8 @@ export const ParkingMapView: React.FC<ParkingMapViewProps> = ({
   } = useLiveBuses();
 
   const hasCenteredOnUserRef = useRef(false);
+  const locationRequestInFlightRef = useRef(false);
+  const locationRequestSeqRef = useRef(0);
 
   const showToast = useCallback((msg: string) => {
     setToastMessage(msg);
@@ -279,15 +286,30 @@ export const ParkingMapView: React.FC<ParkingMapViewProps> = ({
 
   const requestUserLocation = useCallback(
     (recenter: boolean) => {
+      const centerFallback = { lat: DEFAULT_CENTER[0], lng: DEFAULT_CENTER[1] };
+
       if (typeof navigator === 'undefined' || !navigator.geolocation) {
+        setIsLocating(false);
         setGeoWarning(tRef.current.map.gpsUnavailable);
+        if (recenter || !hasCenteredOnUserRef.current) {
+          hasCenteredOnUserRef.current = true;
+          flyToCoords(centerFallback, DEFAULT_ZOOM);
+        }
         return;
       }
 
+      if (locationRequestInFlightRef.current) {
+        return;
+      }
+
+      const reqId = ++locationRequestSeqRef.current;
+      locationRequestInFlightRef.current = true;
       setIsLocating(true);
       setGeoWarning(null);
       navigator.geolocation.getCurrentPosition(
         (pos) => {
+          if (reqId !== locationRequestSeqRef.current) return;
+          locationRequestInFlightRef.current = false;
           const coords = {
             lat: pos.coords.latitude,
             lng: pos.coords.longitude,
@@ -301,12 +323,18 @@ export const ParkingMapView: React.FC<ParkingMapViewProps> = ({
           }
         },
         () => {
+          if (reqId !== locationRequestSeqRef.current) return;
+          locationRequestInFlightRef.current = false;
           setIsLocating(false);
+          if (recenter || !hasCenteredOnUserRef.current) {
+            hasCenteredOnUserRef.current = true;
+            flyToCoords(centerFallback, DEFAULT_ZOOM);
+          }
           if (recenter) {
             setGeoWarning(tRef.current.map.gpsDenied);
           }
         },
-        { enableHighAccuracy: true, timeout: 8000, maximumAge: 30000 }
+        USER_GEOLOCATION_OPTIONS
       );
     },
     [flyToCoords]
@@ -320,6 +348,10 @@ export const ParkingMapView: React.FC<ParkingMapViewProps> = ({
     if (savedCar) {
       setIsCarCardOpen((prev) => !prev);
       flyToCoords({ lat: savedCar.lat, lng: savedCar.lng }, 16);
+      return;
+    }
+
+    if (isSavingCar) {
       return;
     }
 
@@ -349,9 +381,9 @@ export const ParkingMapView: React.FC<ParkingMapViewProps> = ({
         setIsSavingCar(false);
         setGeoWarning(tRef.current.map.gpsCarDenied);
       },
-      { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }
+      USER_GEOLOCATION_OPTIONS
     );
-  }, [flyToCoords, savedCar, showToast]);
+  }, [flyToCoords, isSavingCar, savedCar, showToast]);
 
   const handleRemoveSavedCar = useCallback(() => {
     clearSavedCar();
@@ -464,10 +496,18 @@ export const ParkingMapView: React.FC<ParkingMapViewProps> = ({
       ? { lat: fallbackCenter.lat, lng: fallbackCenter.lng }
       : { lat: DEFAULT_CENTER[0], lng: DEFAULT_CENTER[1] };
 
-    if (typeof navigator !== 'undefined' && navigator.geolocation) {
+    if (
+      typeof navigator !== 'undefined' &&
+      navigator.geolocation &&
+      !locationRequestInFlightRef.current
+    ) {
+      const reqId = ++locationRequestSeqRef.current;
+      locationRequestInFlightRef.current = true;
       setIsLocating(true);
       navigator.geolocation.getCurrentPosition(
         (pos) => {
+          if (reqId !== locationRequestSeqRef.current) return;
+          locationRequestInFlightRef.current = false;
           const coords = { lat: pos.coords.latitude, lng: pos.coords.longitude };
           setUserLocation(coords);
           setIsLocating(false);
@@ -479,6 +519,8 @@ export const ParkingMapView: React.FC<ParkingMapViewProps> = ({
           flyToCoords(coords);
         },
         () => {
+          if (reqId !== locationRequestSeqRef.current) return;
+          locationRequestInFlightRef.current = false;
           setIsLocating(false);
           setDraftPin({
             lat: centerCoords.lat,
@@ -486,7 +528,7 @@ export const ParkingMapView: React.FC<ParkingMapViewProps> = ({
             sourceKind: 'center',
           });
         },
-        { enableHighAccuracy: true, timeout: 5000 }
+        USER_GEOLOCATION_OPTIONS
       );
     } else {
       setDraftPin({
