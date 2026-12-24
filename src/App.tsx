@@ -20,6 +20,7 @@ import { NotificationToggle } from './components/NotificationToggle';
 import { InstallAppPrompt } from './components/InstallAppPrompt';
 import { AdminPage } from './components/AdminPage';
 import { InstagramContactButton } from './components/InstagramContactButton';
+import { QuickFaqModal } from './components/QuickFaqModal';
 
 function isCurrentPathAdmin(): boolean {
   if (typeof window === 'undefined') return false;
@@ -32,6 +33,7 @@ export default function App() {
   const [user, setUser] = useState<User | null>(null);
   const [authError, setAuthError] = useState<string | null>(null);
   const [isGuideOpen, setIsGuideOpen] = useState(false);
+  const [isFaqOpen, setIsFaqOpen] = useState(false);
   const [isAdminRoute, setIsAdminRoute] = useState<boolean>(() => isCurrentPathAdmin());
 
   useEffect(() => {
@@ -239,14 +241,26 @@ export default function App() {
         onAdminDeleteSpot={adminDeleteSpot}
       />
 
-      <footer className="relative z-[990] flex shrink-0 items-center justify-center gap-3 border-t border-white/15 bg-slate-950/90 px-3 py-1.5 pb-[max(0.375rem,env(safe-area-inset-bottom))] text-xs text-slate-300 backdrop-blur-md lg:justify-between lg:px-6 lg:py-2">
+      <footer className="relative z-[990] flex shrink-0 items-center justify-center gap-2 border-t border-white/15 bg-slate-950/90 px-3 py-1.5 pb-[max(0.375rem,env(safe-area-inset-bottom))] text-xs text-slate-300 backdrop-blur-md lg:justify-between lg:gap-3 lg:px-6 lg:py-2">
         <span className="hidden font-medium tracking-tight text-slate-300 lg:inline">
           © Saobraćaj Šabac Uživo · @saobracajsabacuzivo
         </span>
-        <InstagramContactButton className="w-full max-w-sm min-h-[34px] py-1.5 text-[11px] lg:w-auto lg:min-h-[36px] lg:py-2 lg:text-xs" />
+        <div className="flex w-full max-w-md items-center justify-center gap-2 lg:w-auto lg:max-w-none">
+          <button
+            type="button"
+            onClick={() => setIsFaqOpen(true)}
+            aria-label={lang === 'en' ? 'Quick FAQ / Help' : 'Brza pitanja / Pomoć'}
+            className="inline-flex min-h-[34px] shrink-0 items-center justify-center gap-1.5 rounded-xl border border-white/25 bg-slate-900/75 px-3 py-1.5 text-[11px] font-semibold text-white shadow-lg shadow-slate-950/25 backdrop-blur-md transition-all hover:border-white/40 hover:bg-slate-900/90 active:scale-[0.98] whitespace-nowrap cursor-pointer lg:min-h-[36px] lg:px-3.5 lg:py-2 lg:text-xs"
+          >
+            <HelpCircle className="h-3.5 w-3.5 shrink-0 text-white" aria-hidden="true" />
+            <span>{lang === 'en' ? 'Help' : 'Pomoć'}</span>
+          </button>
+          <InstagramContactButton className="flex-1 min-h-[34px] py-1.5 px-2.5 text-[11px] lg:flex-none lg:min-h-[36px] lg:px-3.5 lg:py-2 lg:text-xs" />
+        </div>
       </footer>
 
       <HowItWorksModal isOpen={isGuideOpen} onClose={() => setIsGuideOpen(false)} />
+      <QuickFaqModal isOpen={isFaqOpen} onClose={() => setIsFaqOpen(false)} />
       <InstallAppPrompt />
     </div>
   );
