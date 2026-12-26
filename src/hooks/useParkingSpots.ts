@@ -19,6 +19,15 @@ import {
 } from '../utils/browserNotifications';
 import { getFriendlyErrorMessage, toFriendlyError } from '../utils/networkError';
 import { calculateDistanceMeters, lockVenuePin } from '../utils/session';
+import {
+  TRAFFIC_REPORT_TTL_MS,
+  TRAFFIC_STATUS_BY_LEVEL,
+  TRAFFIC_UPDATE_RADIUS_METERS,
+  TRAFFIC_ZONE_BY_LEVEL,
+  buildTrafficTitle,
+  isTrafficReport,
+  type TrafficLevel,
+} from '../utils/trafficLines';
 
 const TAKEN_FADE_MS = 5 * 60 * 1000;
 const FREE_SPOT_TTL_MS = 45 * 60 * 1000;
@@ -266,6 +275,13 @@ export function getSpotExpiresAtIso(spot: ParkingSpot): string | null {
 }
 
 function isSpotCurrentlyVisible(spot: ParkingSpot, nowMs: number): boolean {
+  // Traffic reports always auto-expire after 40 minutes (30–45 min target)
+  if (isTrafficReport(spot)) {
+    const updatedMs = new Date(spot.updated_at || spot.updatedAt || spot.createdAt).getTime();
+    if (!Number.isFinite(updatedMs)) return true;
+    return updatedMs + TRAFFIC_REPORT_TTL_MS > nowMs;
+  }
+
   if (
     spot.status === 'always_free' ||
     spot.status === 'disabled_spot' ||
@@ -387,6 +403,7 @@ export function useParkingSpots() {
 
   const maybeNotifyNewSpot = useCallback((spot: ParkingSpot) => {
     if (spot.status === 'taken') return;
+    if (isTrafficReport(spot)) return;
     if (ownCreatedSpotIdsRef.current.has(spot.id)) return;
     if (notifiedSpotIdsRef.current.has(spot.id)) return;
     if (!getSpotNotificationsEnabledPreference()) return;
@@ -678,6 +695,150 @@ export function useParkingSpots() {
         upsertSpot(spot);
         setNowMs(Date.now());
         return spot;
+      } catch (err: unknown) {
+        throw toFriendlyError(err, dict.hooks.networkError, dict.hooks.saveFailed);
+      }
+    },
+    [upsertSpot]
+  );
+
+  /**
+   * Reports road traffic condition (free | slow | jam) using the existing parking_spots table.
+   * Updates a nearby active traffic report (<120m) instead of inserting duplicate rows.
+   */
+  const reportTrafficSpot = useCallback(
+    async (payload: {
+      lat: number;
+      lng: number;
+      level: TrafficLevel;
+      note?: string;
+    }): Promise<ParkingSpot> => {
+      const client = supabase;
+      const dict = tRef.current;
+      if (!isSupabaseConfigured || !client) {
+        throw new Error(supabaseConfigError || dict.hooks.supabaseMissing);
+      }
+
+      assertWithinSabacBounds(payload.lat, payload.lng, dict.antiAbuse.outOfBoundsError);
+      checkActionCooldown('parking_report', dict.antiAbuse.cooldownError);
+      enforceLocalRateLimit(dict.hooks.rateLimitError);
+
+      const currentNow = Date.now();
+      const nowIso = new Date(currentNow).toISOString();
+      const status = TRAFFIC_STATUS_BY_LEVEL[payload.level];
+      const zone = TRAFFIC_ZONE_BY_LEVEL[payload.level];
+      const cleanNote = (payload.note ?? '').trim().slice(0, 240);
+      const title = buildTrafficTitle(payload.level, cleanNote);
+      const isFree = payload.level === 'free';
+
+      const nearby = rawSpotsRef.current.find(
+        (spot) =>
+          isTrafficReport(spot) &&
+          isSpotCurrentlyVisible(spot, currentNow) &&
+          calculateDistanceMeters(
+            { lat: payload.lat, lng: payload.lng },
+            { lat: spot.lat, lng: spot.lng }
+          ) <= TRAFFIC_UPDATE_RADIUS_METERS
+      );
+
+      try {
+        if (nearby) {
+          const nextCount = Math.max(1, Number(nearby.confirmations_count ?? nearby.confirmations ?? 1)) + 1;
+          let { data: updated, error: updateError } = await client
+            .from('parking_spots')
+            .update({
+              lat: payload.lat,
+              lng: payload.lng,
+              status,
+              is_free: isFree,
+              zone,
+              title,
+              description: cleanNote || nearby.description || '',
+              confirmations: nextCount,
+              confirmations_count: nextCount,
+              updated_at: nowIso,
+            })
+            .eq('id', nearby.id)
+            .select('*')
+            .single();
+
+          if (updateError && isMissingColumnError(updateError)) {
+            const fallbackResult = await client
+              .from('parking_spots')
+              .update({
+                lat: payload.lat,
+                lng: payload.lng,
+                status,
+                is_free: isFree,
+                title,
+                description: cleanNote || nearby.description || '',
+                confirmations: nextCount,
+                updated_at: nowIso,
+              })
+              .eq('id', nearby.id)
+              .select('*')
+              .single();
+            updated = fallbackResult.data;
+            updateError = fallbackResult.error;
+          }
+
+          if (updateError || !updated) {
+            throw toFriendlyError(updateError, dict.hooks.networkError, dict.hooks.saveFailed);
+          }
+
+          const mapped = mapRowToParkingSpot(updated as SupabaseSpotRow);
+          mapped.zone = mapped.zone || zone;
+          recordActionCooldown('parking_report');
+          ownCreatedSpotIdsRef.current.add(mapped.id);
+          upsertSpot(mapped);
+          setNowMs(Date.now());
+          return mapped;
+        }
+
+        const corePayload = {
+          lat: payload.lat,
+          lng: payload.lng,
+          title,
+          description: cleanNote,
+          is_free: isFree,
+          status,
+          confirmations: 1,
+          created_at: nowIso,
+          updated_at: nowIso,
+        };
+
+        let { data: inserted, error: insertError } = await client
+          .from('parking_spots')
+          .insert({
+            ...corePayload,
+            zone,
+            confirmations_count: 1,
+          })
+          .select('*')
+          .single();
+
+        if (insertError && isMissingColumnError(insertError)) {
+          const fallbackResult = await client
+            .from('parking_spots')
+            .insert(corePayload)
+            .select('*')
+            .single();
+          inserted = fallbackResult.data;
+          insertError = fallbackResult.error;
+        }
+
+        if (insertError || !inserted) {
+          throw toFriendlyError(insertError, dict.hooks.networkError, dict.hooks.saveFailed);
+        }
+
+        const mapped = mapRowToParkingSpot(inserted as SupabaseSpotRow);
+        mapped.zone = mapped.zone || zone;
+        recordActionCooldown('parking_report');
+        ownCreatedSpotIdsRef.current.add(mapped.id);
+        knownSpotIdsRef.current.add(mapped.id);
+        upsertSpot(mapped);
+        setNowMs(Date.now());
+        return mapped;
       } catch (err: unknown) {
         throw toFriendlyError(err, dict.hooks.networkError, dict.hooks.saveFailed);
       }
@@ -1195,6 +1356,7 @@ export function useParkingSpots() {
     isRealtimeConnected,
     refresh: fetchSpots,
     createSpot,
+    reportTrafficSpot,
     confirmSpot,
     markTaken,
     updateVenueAvailability,
