@@ -102,7 +102,12 @@ export const NotificationToggle: React.FC<NotificationToggleProps> = ({
   }, [variant, isOpen]);
 
   const handleEnable = async () => {
-    if (!supported || needsIOSHomeScreen) {
+    if (needsIOSHomeScreen) {
+      setTestFeedback({ ok: false, text: t.notifications.iosHintBody });
+      return;
+    }
+    if (!supported) {
+      setTestFeedback({ ok: false, text: t.notifications.statusUnsupported });
       return;
     }
 
@@ -120,7 +125,9 @@ export const NotificationToggle: React.FC<NotificationToggleProps> = ({
           const latestErr = getSosDiagnosticsSnapshot().pushPipeline.lastError;
           setTestFeedback({
             ok: false,
-            text: latestErr || 'Push subscription failed after permission was granted.',
+            text:
+              latestErr ||
+              'Obaveštenja su dozvoljena, ali povezivanje push servisa trenutno nije uspelo.',
           });
         }
       } else {
@@ -128,8 +135,10 @@ export const NotificationToggle: React.FC<NotificationToggleProps> = ({
         setEnabledPref(false);
         const errMsg =
           nextPerm === 'denied'
-            ? `${t.notifications.statusBlocked} (Notification.permission="denied")`
-            : `Notification.permission="${nextPerm}" — permission was not granted; localStorage "parkingsabac_notifications_enabled" was not set to "1".`;
+            ? t.notifications.statusBlocked
+            : nextPerm === 'unsupported'
+              ? t.notifications.statusUnsupported
+              : 'Dozvola za obaveštenja nije odobrena. Pokušaj ponovo ako želiš da ih uključiš.';
         setTestFeedback({ ok: false, text: errMsg });
         updatePushPipelineStatus({
           push: 'SUB_SKIPPED',

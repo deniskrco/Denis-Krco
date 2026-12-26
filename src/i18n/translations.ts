@@ -946,9 +946,11 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
       sourceGps: 'Trenutna GPS lokacija',
       sourceCenter: 'Centar mape',
       gpsUnavailable: 'GPS nije dostupan u ovom pregledaču. Dodirnite mapu da postavite pin.',
-      gpsDenied: 'Pristup lokaciji je odbijen. Dodirnite bilo gde na mapi da označite mesto.',
+      gpsDenied:
+        'Dozvola je blokirana u podešavanjima pregledača. Otvori podešavanja sajta i dozvoli Lokaciju/Obaveštenja.',
       gpsCarUnavailable: 'GPS nije dostupan u ovom pregledaču.',
-      gpsCarDenied: 'Dozvolite pristup GPS lokaciji da biste sačuvali mesto auta.',
+      gpsCarDenied:
+        'Dozvola je blokirana u podešavanjima pregledača. Otvori podešavanja sajta i dozvoli Lokaciju/Obaveštenja.',
       openStreetFallback: 'Slobodno mesto na ulici',
       alwaysFreeFallback: 'Besplatan parking',
       car: {
@@ -1036,7 +1038,7 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
         tooFar: () =>
           'Udaljen si više od 100 m od ove tačke. Prijava je moguća samo iz neposredne blizine.',
         requiredDenied:
-          'Aktivna GPS lokacija je obavezna za potvrdu slobodnog mesta. Dozvolite pristup lokaciji u pregledaču.',
+          'Dozvola je blokirana u podešavanjima pregledača. Otvori podešavanja sajta i dozvoli Lokaciju/Obaveštenja.',
         requiredUnavailable:
           'Aktivna GPS lokacija je obavezna za potvrdu slobodnog mesta, ali trenutno nije dostupna.',
         requiredTimeout:
@@ -1292,7 +1294,7 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
         gpsTooFarError: (distanceMeters) =>
           `Morate biti na manje od 20m od lokacije da biste poslali SOS alarm (trenutna udaljenost: ${distanceMeters} m).`,
         gpsDeniedError:
-          'Dozvola za lokaciju je odbijena. Ne možete poslati SOS alarm bez GPS potvrde.',
+          'Dozvola je blokirana u podešavanjima pregledača. Otvori podešavanja sajta i dozvoli Lokaciju/Obaveštenja.',
         gpsTimeoutError: 'Isteklo je vreme za očitavanje GPS lokacije. Pokušajte ponovo.',
         gpsUnavailableError: 'Trenutno nije moguće odrediti vašu GPS lokaciju.',
         gpsUnsupportedError: 'Vaš pregledač ne podržava GPS geolokaciju.',
@@ -1478,12 +1480,13 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
       enablingBtn: 'Odobravanje...',
       statusOn: 'Obaveštenja su uključena na ovom uređaju.',
       statusOff: 'Obaveštenja su isključena.',
-      statusBlocked: 'Obaveštenja su blokirana u podešavanjima pregledača.',
+      statusBlocked:
+        'Dozvola je blokirana u podešavanjima pregledača. Otvori podešavanja sajta i dozvoli Lokaciju/Obaveštenja.',
       statusUnsupported: 'Ovaj pregledač ili prozor ne podržava obaveštenja.',
       includeSpotsLabel: 'Obaveštavaj i o novim parking mestima',
       iosHintTitle: 'Obaveštenja na iPhone-u',
       iosHintBody:
-        'Na iPhone uređajima je potrebno da prvo dodate Saobraćaj Šabac Uživo na početni ekran (Deli → Dodaj na početni ekran) da bi obaveštenja radila.',
+        'Za obaveštenja na iPhone-u prvo dodaj aplikaciju na početni ekran (Share -> Add to Home Screen).',
       sosTitleMatched: 'SOS: Tvoje vozilo blokira izlaz!',
       sosTitlePublic: 'Novi SOS poziv u Šapcu',
       sosPlateMatched: (plate) => `Tablica ${plate}`,
@@ -1496,7 +1499,8 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
       testSentSw: 'Test obaveštenje poslato (PWA / Service Worker).',
       testSentBrowser: 'Test obaveštenje poslato (Browser Notification).',
       testFailedNotEnabled: 'Prvo uključite obaveštenja iznad.',
-      testFailedBlocked: 'Obaveštenja su blokirana u pregledaču.',
+      testFailedBlocked:
+        'Dozvola je blokirana u podešavanjima pregledača. Otvori podešavanja sajta i dozvoli Lokaciju/Obaveštenja.',
       testFailedUnsupported: 'Pregledač ne podržava sistemska obaveštenja.',
     },
     taxi: {
@@ -1888,9 +1892,11 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
       sourceGps: 'Current GPS location',
       sourceCenter: 'Map center',
       gpsUnavailable: 'GPS location unavailable in this browser. Tap the map to drop a pin.',
-      gpsDenied: 'Location access denied. Tap anywhere on the map to mark a spot.',
+      gpsDenied:
+        'Permission is blocked in browser settings. Open site settings and allow Location/Notifications.',
       gpsCarUnavailable: 'GPS is unavailable in this browser.',
-      gpsCarDenied: 'Allow GPS location access to save your parked car spot.',
+      gpsCarDenied:
+        'Permission is blocked in browser settings. Open site settings and allow Location/Notifications.',
       openStreetFallback: 'Available street spot',
       alwaysFreeFallback: 'Free parking',
       car: {
@@ -2422,12 +2428,13 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
       enablingBtn: 'Requesting...',
       statusOn: 'Notifications are enabled on this device.',
       statusOff: 'Notifications are turned off.',
-      statusBlocked: 'Notifications are blocked in your browser settings.',
+      statusBlocked:
+        'Permission is blocked in browser settings. Open site settings and allow Location/Notifications.',
       statusUnsupported: 'This browser or window does not support notifications.',
       includeSpotsLabel: 'Also notify about new parking spots',
       iosHintTitle: 'Notifications on iPhone',
       iosHintBody:
-        'To receive notifications on iPhone, first add Saobraćaj Šabac Uživo to your Home Screen (Share → Add to Home Screen).',
+        'For notifications on iPhone, first add the app to your Home Screen (Share -> Add to Home Screen).',
       sosTitleMatched: 'SOS: Your vehicle is blocking someone!',
       sosTitlePublic: 'New SOS alert in Šabac',
       sosPlateMatched: (plate) => `Plate ${plate}`,

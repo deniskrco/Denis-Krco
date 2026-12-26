@@ -57,13 +57,14 @@ export function setNotificationsEnabledPreference(enabled: boolean): void {
   if (typeof window === 'undefined') return;
   try {
     if (enabled) {
+      if (getNotificationPermission() !== 'granted') return;
       window.localStorage.setItem(NOTIFICATIONS_ENABLED_STORAGE_KEY, '1');
     } else {
       window.localStorage.removeItem(NOTIFICATIONS_ENABLED_STORAGE_KEY);
     }
     notifyPreferenceChanged();
   } catch {
-    // Ignore storage quota errors
+    // Ignore storage errors (e.g. private browsing / quota exceeded)
   }
 }
 

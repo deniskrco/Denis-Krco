@@ -418,7 +418,15 @@ export async function forceSubscribeAndSavePlate(
     perm = await requestBrowserNotificationPermission();
   }
   if (perm !== 'granted') {
-    const err = `Notification.permission="${perm}" — permission not granted; localStorage "parkingsabac_notifications_enabled" was not set to "1".`;
+    const isIosBrowserTab = detectPushPlatform() === 'ios';
+    const err =
+      perm === 'denied'
+        ? 'Dozvola je blokirana u podešavanjima pregledača. Otvori podešavanja sajta i dozvoli Lokaciju/Obaveštenja.'
+        : isIosBrowserTab
+          ? 'Za obaveštenja na iPhone-u prvo dodaj aplikaciju na početni ekran (Share -> Add to Home Screen).'
+          : perm === 'unsupported'
+            ? 'Ovaj pregledač ne podržava sistemska obaveštenja.'
+            : 'Dozvola za obaveštenja nije odobrena. Pokušaj ponovo kada budeš spreman.';
     updatePushPipelineStatus({ push: 'SUB_SKIPPED', db: 'DB_SKIPPED', lastError: err });
     addSosDiagnosticLog('warn', `[force:${plate}] PERMISSION_${perm.toUpperCase()}: ${err}`);
     return {

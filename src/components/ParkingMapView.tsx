@@ -393,7 +393,7 @@ export const ParkingMapView: React.FC<ParkingMapViewProps> = ({
             flyToCoords(coords, 16);
           }
         },
-        () => {
+        (err) => {
           if (reqId !== locationRequestSeqRef.current) return;
           locationRequestInFlightRef.current = false;
           setIsLocating(false);
@@ -402,7 +402,9 @@ export const ParkingMapView: React.FC<ParkingMapViewProps> = ({
             flyToCoords(centerFallback, DEFAULT_ZOOM);
           }
           if (recenter) {
-            setGeoWarning(tRef.current.map.gpsDenied);
+            setGeoWarning(
+              err.code === 1 ? tRef.current.map.gpsDenied : tRef.current.map.gpsUnavailable
+            );
           }
         },
         USER_GEOLOCATION_OPTIONS
@@ -411,9 +413,7 @@ export const ParkingMapView: React.FC<ParkingMapViewProps> = ({
     [flyToCoords]
   );
 
-  useEffect(() => {
-    requestUserLocation(false);
-  }, [requestUserLocation]);
+  // Geolocation is triggered exclusively by explicit user actions (recenter button, save car, mark spot)
 
   const handleSaveCarOrOpen = useCallback(() => {
     if (savedCar) {
@@ -448,9 +448,11 @@ export const ParkingMapView: React.FC<ParkingMapViewProps> = ({
         flyToCoords({ lat: nextCar.lat, lng: nextCar.lng }, 16);
         showToast(tRef.current.map.car.savedToast);
       },
-      () => {
+      (err) => {
         setIsSavingCar(false);
-        setGeoWarning(tRef.current.map.gpsCarDenied);
+        setGeoWarning(
+          err.code === 1 ? tRef.current.map.gpsCarDenied : tRef.current.map.gpsCarUnavailable
+        );
       },
       USER_GEOLOCATION_OPTIONS
     );
