@@ -1,7 +1,7 @@
 import React, { useMemo } from 'react';
 import L from 'leaflet';
 import { Marker, Popup } from 'react-leaflet';
-import { Accessibility, Navigation } from 'lucide-react';
+import { Accessibility, Eye, Navigation } from 'lucide-react';
 import {
   buildOsiGoogleMapsUrl,
   formatOsiSpacesCount,
@@ -9,6 +9,7 @@ import {
   type OsiParkingSpot,
 } from '../data/osiParkingSpots';
 import { useLanguage } from '../i18n/LanguageContext';
+import { buildStreetViewUrl, getStreetViewLabels } from '../utils/streetView';
 
 interface OsiParkingLayerProps {
   selectedSpotId?: string | null;
@@ -90,6 +91,8 @@ const OsiSingleMarker: React.FC<{
   );
 
   const mapsUrl = buildOsiGoogleMapsUrl(spot.address);
+  const streetViewUrl = buildStreetViewUrl(spot.lat, spot.lng);
+  const streetView = getStreetViewLabels(lang);
   const spacesLabel = formatOsiSpacesCount(spot.spots, lang);
 
   return (
@@ -116,15 +119,28 @@ const OsiSingleMarker: React.FC<{
 
           <p className="text-xs font-extrabold leading-snug text-slate-900">{spot.address}</p>
 
-          <a
-            href={mapsUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="flex min-h-[34px] w-full items-center justify-center gap-1.5 rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-bold text-white no-underline transition-colors hover:bg-blue-700"
-          >
-            <Navigation className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-            {lang === 'en' ? 'Navigate' : 'Navigacija'}
-          </a>
+          <div className="space-y-1.5">
+            <a
+              href={mapsUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="flex min-h-[34px] w-full items-center justify-center gap-1.5 rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-bold text-white no-underline transition-colors hover:bg-blue-700"
+            >
+              <Navigation className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              {lang === 'en' ? 'Navigate' : 'Navigacija'}
+            </a>
+            <a
+              href={streetViewUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              title={streetView.tooltip}
+              aria-label={streetView.tooltip}
+              className="flex min-h-[32px] w-full items-center justify-center gap-1.5 rounded-lg border border-blue-200 bg-blue-50 px-3 py-1 text-[11px] font-bold text-blue-700 no-underline transition-colors hover:bg-blue-100"
+            >
+              <Eye className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              {streetView.label}
+            </a>
+          </div>
         </div>
       </Popup>
     </Marker>

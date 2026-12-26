@@ -1033,8 +1033,8 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
         checking: 'Provera vaše GPS lokacije...',
         allowed: (distanceMeters, maxMeters) =>
           `GPS lokacija potvrđena (${distanceMeters} m · dozvoljeno do ${maxMeters} m).`,
-        tooFar: (distanceMeters, maxMeters) =>
-          `Niste dovoljno blizu izabrane adrese/lokala (${distanceMeters} m · dozvoljeno do ${maxMeters} m). Približite se da biste prijavili slobodno mesto.`,
+        tooFar: () =>
+          'Udaljen si više od 100 m od ove tačke. Prijava je moguća samo iz neposredne blizine.',
         requiredDenied:
           'Aktivna GPS lokacija je obavezna za potvrdu slobodnog mesta. Dozvolite pristup lokaciji u pregledaču.',
         requiredUnavailable:
@@ -1975,8 +1975,8 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
         checking: 'Checking your GPS location...',
         allowed: (distanceMeters, maxMeters) =>
           `GPS location verified (${distanceMeters} m · max ${maxMeters} m).`,
-        tooFar: (distanceMeters, maxMeters) =>
-          `You are not close enough to the selected address/venue (${distanceMeters} m · max ${maxMeters} m). Move closer to report a free spot.`,
+        tooFar: () =>
+          'You are more than 100 m away from this point. Reporting is only possible from nearby.',
         requiredDenied:
           'Active GPS location is required to confirm a free spot. Please allow location access in your browser.',
         requiredUnavailable:

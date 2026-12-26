@@ -7,6 +7,7 @@ import {
   CheckCircle2,
   Clock,
   Construction,
+  Eye,
   Home,
   Infinity as InfinityIcon,
   KeyRound,
@@ -33,6 +34,7 @@ import {
 import { useSpotMessages } from '../hooks/useSpotMessages';
 import { useLanguage } from '../i18n/LanguageContext';
 import { isAlertStatus, SPOT_STATUS_LABELS, type ParkingSpot } from '../types/parking';
+import { buildStreetViewUrl, getStreetViewLabels } from '../utils/streetView';
 import {
   calculateDistanceMeters,
   formatDistance,
@@ -128,7 +130,7 @@ export const ParkingPin: React.FC<ParkingPinProps> = ({
   onAdminUpdateSpot,
   onAdminDeleteSpot,
 }) => {
-  const { t } = useLanguage();
+  const { lang, t } = useLanguage();
   const { isAdmin } = useAdmin();
   const [pinInput, setPinInput] = useState('');
   const [pinError, setPinError] = useState<string | null>(null);
@@ -459,6 +461,8 @@ export const ParkingPin: React.FC<ParkingPinProps> = ({
     isVenue || isPrivate ? spot.access_note || spot.description : spot.description;
 
   const directionsUrl = `https://www.openstreetmap.org/directions?to=${spot.lat}%2C${spot.lng}`;
+  const streetViewUrl = buildStreetViewUrl(spot.lat, spot.lng);
+  const streetView = getStreetViewLabels(lang);
 
   const confirmBtnClass = isDoNotPark
     ? 'bg-red-600 hover:bg-red-700 text-white'
@@ -763,21 +767,34 @@ export const ParkingPin: React.FC<ParkingPinProps> = ({
             </p>
           )}
 
-          <div className="mt-2 flex items-center justify-between text-[11px] text-slate-500">
+          <div className="mt-2 flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-[11px] text-slate-500">
             <span className="font-mono tabular-nums">
               {spot.lat.toFixed(5)}, {spot.lng.toFixed(5)}
             </span>
-            {!isAlert && (
+            <div className="flex items-center gap-2.5">
               <a
-                href={directionsUrl}
+                href={streetViewUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-1 font-semibold text-blue-600 hover:text-blue-700"
+                title={streetView.tooltip}
+                aria-label={streetView.tooltip}
+                className="inline-flex items-center gap-1 font-semibold text-slate-700 hover:text-slate-950"
               >
-                <Navigation className="h-3 w-3" aria-hidden="true" />
-                {t.pin.directions}
+                <Eye className="h-3 w-3 shrink-0" aria-hidden="true" />
+                {streetView.label}
               </a>
-            )}
+              {!isAlert && (
+                <a
+                  href={directionsUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1 font-semibold text-blue-600 hover:text-blue-700"
+                >
+                  <Navigation className="h-3 w-3 shrink-0" aria-hidden="true" />
+                  {t.pin.directions}
+                </a>
+              )}
+            </div>
           </div>
 
           {isSelected && actionError && (

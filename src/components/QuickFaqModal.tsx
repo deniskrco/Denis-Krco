@@ -91,6 +91,13 @@ const FAQ_ITEMS_SR: FaqItem[] = [
     keywords: ['greska', 'bug', 'predlog', 'kontakt', 'podrska', 'instagram', 'dm', 'prijava'],
     hasInstagramLink: true,
   },
+  {
+    id: 11,
+    question: 'Zašto postoji ograničenje od 100 m za prijave?',
+    answer:
+      'Da bi mapa ostala pouzdana, prijave su ograničene na 100 m od tvoje lokacije kako bi se izbegle lažne ili slučajne informacije.',
+    keywords: ['100m', '100', 'metara', 'ogranicenje', 'blizina', 'udaljenost', 'gps', 'prijava', 'lazne', 'tacnost'],
+  },
 ];
 
 const FAQ_ITEMS_EN: FaqItem[] = [
@@ -166,6 +173,13 @@ const FAQ_ITEMS_EN: FaqItem[] = [
     keywords: ['bug', 'error', 'suggestion', 'feedback', 'contact', 'support', 'instagram', 'dm'],
     hasInstagramLink: true,
   },
+  {
+    id: 11,
+    question: 'Why is there a 100 m limit for reports?',
+    answer:
+      'To keep the map reliable, reports are limited to within 100 m of your location to avoid false or accidental entries.',
+    keywords: ['100m', '100', 'meters', 'limit', 'distance', 'proximity', 'gps', 'report', 'accuracy'],
+  },
 ];
 
 const QUICK_FILTER_KEYWORDS = ['pin', 'sos', 'bus', 'taksi', 'parking', 'iphone', 'pwa'] as const;
@@ -213,8 +227,8 @@ export const QuickFaqModal: React.FC<QuickFaqModalProps> = ({ isOpen, onClose })
   const title = lang === 'en' ? 'Quick FAQ' : 'Brza pitanja';
   const subtitle =
     lang === 'en'
-      ? 'Local Šabac guide · 10 answers · works offline'
-      : 'Lokalni vodič za Šabac · 10 odgovora · radi lokalno';
+      ? 'Local Šabac guide · 11 answers · works offline'
+      : 'Lokalni vodič za Šabac · 11 odgovora · radi lokalno';
   const searchPlaceholder =
     lang === 'en'
       ? 'Search: pin, sos, bus, taxi, parking, iphone, pwa...'

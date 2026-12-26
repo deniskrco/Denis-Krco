@@ -4,6 +4,7 @@ import {
   CheckCircle2,
   Clock,
   Construction,
+  Eye,
   Home,
   Infinity as InfinityIcon,
   KeyRound,
@@ -32,6 +33,7 @@ import {
 } from '../utils/geoProximity';
 import type { VoiceParseResult } from '../utils/parseVoiceStatus';
 import { VoiceReportButton } from './VoiceReportButton';
+import { buildStreetViewUrl, getStreetViewLabels } from '../utils/streetView';
 
 interface CreateSpotSheetProps {
   coordinates: { lat: number; lng: number };
@@ -52,7 +54,7 @@ export const CreateSpotSheet: React.FC<CreateSpotSheetProps> = ({
   onClose,
   onSubmit,
 }) => {
-  const { t } = useLanguage();
+  const { lang, t } = useLanguage();
   const [status, setStatus] = useState<SpotStatus>('free_now');
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
@@ -317,6 +319,17 @@ export const CreateSpotSheet: React.FC<CreateSpotSheetProps> = ({
                 {coordinates.lat.toFixed(5)}, {coordinates.lng.toFixed(5)}
               </span>
             </p>
+            <a
+              href={buildStreetViewUrl(coordinates.lat, coordinates.lng)}
+              target="_blank"
+              rel="noopener noreferrer"
+              title={getStreetViewLabels(lang).tooltip}
+              aria-label={getStreetViewLabels(lang).tooltip}
+              className="mt-1.5 inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-[11px] font-semibold text-slate-700 transition-colors hover:border-slate-300 hover:bg-slate-100 hover:text-slate-950"
+            >
+              <Eye className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              {getStreetViewLabels(lang).label}
+            </a>
           </div>
           <button
             type="button"
@@ -936,66 +949,73 @@ export const CreateSpotSheet: React.FC<CreateSpotSheetProps> = ({
           )}
 
           {requiresParkingGeofence && (
-            <div
-              role={
-                geofenceState.phase === 'too_far' || geofenceState.phase === 'error'
-                  ? 'alert'
-                  : 'status'
-              }
-              className={`flex items-start justify-between gap-2.5 rounded-2xl border px-3.5 py-2.5 text-xs backdrop-blur-sm ${
-                geofenceState.phase === 'allowed'
-                  ? 'border-emerald-200/90 bg-emerald-50/90 text-emerald-950'
-                  : geofenceState.phase === 'too_far' || geofenceState.phase === 'error'
-                    ? 'border-rose-200/90 bg-rose-50/95 text-rose-900'
-                    : 'border-slate-200/80 bg-slate-50/90 text-slate-700'
-              }`}
-            >
-              <div className="flex items-start gap-2 min-w-0">
-                {geofenceState.phase === 'allowed' ? (
-                  <CheckCircle2
-                    className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600"
-                    aria-hidden="true"
-                  />
-                ) : (
-                  <LocateFixed
-                    className={`mt-0.5 h-4 w-4 shrink-0 ${
-                      geofenceState.phase === 'checking'
-                        ? 'animate-pulse text-sky-600'
-                        : 'text-rose-600'
-                    }`}
-                    aria-hidden="true"
-                  />
-                )}
-                <p className="leading-snug font-medium">
-                  {geofenceState.phase === 'allowed'
-                    ? t.createSheet.geofence.allowed(
-                        geofenceState.distanceMeters,
-                        MAX_PARKING_REPORT_DISTANCE_METERS
-                      )
-                    : geofenceState.phase === 'too_far'
-                      ? t.createSheet.geofence.tooFar(
+            <div className="space-y-2">
+              <p className="rounded-xl border border-sky-200/80 bg-sky-50/85 px-3.5 py-2 text-[11px] font-medium leading-snug text-sky-950">
+                {lang === 'en'
+                  ? 'Reporting is allowed only within 100 m of the location — to keep the map accurate and prevent false reports.'
+                  : 'Prijava je dozvoljena samo u krugu od 100 m od lokacije — radi tačnosti mape i sprečavanja lažnih informacija.'}
+              </p>
+              <div
+                role={
+                  geofenceState.phase === 'too_far' || geofenceState.phase === 'error'
+                    ? 'alert'
+                    : 'status'
+                }
+                className={`flex items-start justify-between gap-2.5 rounded-2xl border px-3.5 py-2.5 text-xs backdrop-blur-sm ${
+                  geofenceState.phase === 'allowed'
+                    ? 'border-emerald-200/90 bg-emerald-50/90 text-emerald-950'
+                    : geofenceState.phase === 'too_far' || geofenceState.phase === 'error'
+                      ? 'border-rose-200/90 bg-rose-50/95 text-rose-900'
+                      : 'border-slate-200/80 bg-slate-50/90 text-slate-700'
+                }`}
+              >
+                <div className="flex items-start gap-2 min-w-0">
+                  {geofenceState.phase === 'allowed' ? (
+                    <CheckCircle2
+                      className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600"
+                      aria-hidden="true"
+                    />
+                  ) : (
+                    <LocateFixed
+                      className={`mt-0.5 h-4 w-4 shrink-0 ${
+                        geofenceState.phase === 'checking'
+                          ? 'animate-pulse text-sky-600'
+                          : 'text-rose-600'
+                      }`}
+                      aria-hidden="true"
+                    />
+                  )}
+                  <p className="leading-snug font-medium">
+                    {geofenceState.phase === 'allowed'
+                      ? t.createSheet.geofence.allowed(
                           geofenceState.distanceMeters,
                           MAX_PARKING_REPORT_DISTANCE_METERS
                         )
-                      : geofenceState.phase === 'error'
-                        ? mapGeoErrorToMessage(geofenceState.code)
-                        : t.createSheet.geofence.checking}
-                </p>
-              </div>
+                      : geofenceState.phase === 'too_far'
+                        ? t.createSheet.geofence.tooFar(
+                            geofenceState.distanceMeters,
+                            MAX_PARKING_REPORT_DISTANCE_METERS
+                          )
+                        : geofenceState.phase === 'error'
+                          ? mapGeoErrorToMessage(geofenceState.code)
+                          : t.createSheet.geofence.checking}
+                  </p>
+                </div>
 
-              {(geofenceState.phase === 'too_far' || geofenceState.phase === 'error') && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setLocalError(null);
-                    setGeofenceRetryTick((tick) => tick + 1);
-                  }}
-                  className="inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-full border border-rose-300 bg-white px-2.5 py-1 text-[11px] font-bold text-rose-800 transition-all hover:bg-rose-50 active:scale-[0.97]"
-                >
-                  <RefreshCw className="h-3 w-3" aria-hidden="true" />
-                  {t.createSheet.geofence.retryBtn}
-                </button>
-              )}
+                {(geofenceState.phase === 'too_far' || geofenceState.phase === 'error') && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setLocalError(null);
+                      setGeofenceRetryTick((tick) => tick + 1);
+                    }}
+                    className="inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-full border border-rose-300 bg-white px-2.5 py-1 text-[11px] font-bold text-rose-800 transition-all hover:bg-rose-50 active:scale-[0.97]"
+                  >
+                    <RefreshCw className="h-3 w-3" aria-hidden="true" />
+                    {t.createSheet.geofence.retryBtn}
+                  </button>
+                )}
+              </div>
             </div>
           )}
 
