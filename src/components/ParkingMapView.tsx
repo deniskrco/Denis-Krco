@@ -3,6 +3,7 @@ import L from 'leaflet';
 import {
   CircleMarker,
   MapContainer,
+  Pane,
   Polyline,
   TileLayer,
   ZoomControl,
@@ -1417,7 +1418,9 @@ export const ParkingMapView: React.FC<ParkingMapViewProps> = ({
           <ZoomControl position="bottomleft" />
           <MapController onMapReady={handleMapReady} onMapTap={handleMapTap} />
 
-          {userLocation && <UserLocationBeacon position={userLocation} />}
+          <Pane name="userLocationPane" style={{ zIndex: 450, pointerEvents: 'none' }}>
+            {userLocation && <UserLocationBeacon position={userLocation} />}
+          </Pane>
 
           {savedCar && (
             <SavedCarPin
@@ -1438,7 +1441,7 @@ export const ParkingMapView: React.FC<ParkingMapViewProps> = ({
                 isSelected={selectedSpotId === spot.id}
                 userLocation={userLocation}
                 nowMs={nowMs}
-                zIndexOffset={idx + 1}
+                zIndexOffset={spot.status === 'police' ? 500 + idx : 100 + idx}
                 isUpdating={isUpdating}
                 actionError={actionError}
                 registerMarkerRef={registerMarkerRef}
@@ -1726,7 +1729,7 @@ export const ParkingMapView: React.FC<ParkingMapViewProps> = ({
         {resolvedRoute && !draftPin && (
           <div
             className={`pointer-events-none absolute inset-x-3 z-[1001] sm:left-auto sm:right-4 sm:w-[340px] lg:bottom-5 lg:left-1/2 lg:right-auto lg:w-auto lg:min-w-[290px] lg:max-w-[420px] lg:-translate-x-1/2 ${
-              savedCar && isCarCardOpen ? 'bottom-[348px]' : 'bottom-[142px]'
+              savedCar && isCarCardOpen ? 'bottom-[404px]' : 'bottom-[144px]'
             }`}
           >
             <RoutePreviewCard
@@ -1739,36 +1742,57 @@ export const ParkingMapView: React.FC<ParkingMapViewProps> = ({
           </div>
         )}
 
-        {/* Compact Collapsible Layer Micro-Legend */}
+        {/* Non-overlapping Bottom Row: Collapsible Layer Legend + Recenter GPS Button */}
         {!draftPin && (
-          <div className="pointer-events-none absolute bottom-[88px] left-[50px] z-[1001] max-w-[calc(100%-70px)] lg:bottom-5 lg:left-[60px] lg:max-w-none">
-            <MapLayerLegend
-              isOpen={isLegendOpen}
-              onToggleOpen={() => setIsLegendOpen((prev) => !prev)}
-              showParkingLayer={showParkingLayer}
-              showOsiLayer={showOsiLayer}
-              showZonesLayer={showZonesLayer}
-              showBusLayer={showBusLayer}
-              showTaxiLayer={showTaxiLayer}
-              showPoliceLayer={showPoliceLayer}
-              isBusTrackingDisabled={isBusTrackingDisabled}
-              parkingCount={Math.max(0, counts.all - counts.policeCount)}
-              osiCount={osiParkingSpots.length}
-              osiTotalSpaces={OSI_TOTAL_SPACES}
-              zonesCount={parkingZonesSabac.length}
-              busCount={buses.length}
-              taxiCount={taxis.length}
-              policeCount={counts.policeCount}
-              onToggleParking={() => setShowParkingLayer((prev) => !prev)}
-              onToggleOsi={() => setShowOsiLayer((prev) => !prev)}
-              onOpenZones={() => {
-                setShowZonesLayer(true);
-                setIsZonesDrawerOpen(true);
-              }}
-              onToggleBus={() => setShowBusLayer((prev) => !prev)}
-              onToggleTaxi={() => setShowTaxiLayer((prev) => !prev)}
-              onTogglePolice={() => setShowPoliceLayer((prev) => !prev)}
-            />
+          <div
+            className={`pointer-events-none absolute left-[52px] right-3 z-[1001] flex items-end justify-between gap-2.5 lg:bottom-5 lg:left-[60px] lg:right-4 ${
+              savedCar && isCarCardOpen
+                ? 'bottom-[348px] sm:bottom-24 lg:bottom-5'
+                : 'bottom-[84px] lg:bottom-5'
+            }`}
+          >
+            <div className="flex min-w-0 flex-1 items-center justify-start">
+              <MapLayerLegend
+                isOpen={isLegendOpen}
+                onToggleOpen={() => setIsLegendOpen((prev) => !prev)}
+                showParkingLayer={showParkingLayer}
+                showOsiLayer={showOsiLayer}
+                showZonesLayer={showZonesLayer}
+                showBusLayer={showBusLayer}
+                showTaxiLayer={showTaxiLayer}
+                showPoliceLayer={showPoliceLayer}
+                isBusTrackingDisabled={isBusTrackingDisabled}
+                parkingCount={Math.max(0, counts.all - counts.policeCount)}
+                osiCount={osiParkingSpots.length}
+                osiTotalSpaces={OSI_TOTAL_SPACES}
+                zonesCount={parkingZonesSabac.length}
+                busCount={buses.length}
+                taxiCount={taxis.length}
+                policeCount={counts.policeCount}
+                onToggleParking={() => setShowParkingLayer((prev) => !prev)}
+                onToggleOsi={() => setShowOsiLayer((prev) => !prev)}
+                onOpenZones={() => {
+                  setShowZonesLayer(true);
+                  setIsZonesDrawerOpen(true);
+                }}
+                onToggleBus={() => setShowBusLayer((prev) => !prev)}
+                onToggleTaxi={() => setShowTaxiLayer((prev) => !prev)}
+                onTogglePolice={() => setShowPoliceLayer((prev) => !prev)}
+              />
+            </div>
+
+            <button
+              type="button"
+              onClick={() => requestUserLocation(true)}
+              aria-label={t.map.recenterAria}
+              className="pointer-events-auto flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-slate-200 bg-white text-slate-800 shadow-lg transition-transform hover:bg-slate-50 active:scale-95 cursor-pointer lg:h-12 lg:w-12"
+            >
+              {isLocating ? (
+                <Navigation className="h-5 w-5 animate-pulse text-blue-600" aria-hidden="true" />
+              ) : (
+                <Crosshair className="h-5 w-5" aria-hidden="true" />
+              )}
+            </button>
           </div>
         )}
 
@@ -1962,25 +1986,21 @@ export const ParkingMapView: React.FC<ParkingMapViewProps> = ({
           </div>
         )}
 
-        {/* Recenter GPS Button */}
-        <button
-          type="button"
-          onClick={() => requestUserLocation(true)}
-          aria-label={t.map.recenterAria}
-          className={`absolute right-4 z-[1001] flex h-12 w-12 items-center justify-center rounded-2xl border border-slate-200 bg-white text-slate-800 shadow-lg transition-transform hover:bg-slate-50 active:scale-95 cursor-pointer ${
-            draftPin
-              ? 'bottom-[340px] sm:bottom-6 sm:right-[452px]'
-              : savedCar && isCarCardOpen
-                ? 'bottom-[360px] sm:bottom-24 lg:bottom-8'
-                : 'bottom-24 lg:bottom-8'
-          }`}
-        >
-          {isLocating ? (
-            <Navigation className="h-5 w-5 animate-pulse text-blue-600" aria-hidden="true" />
-          ) : (
-            <Crosshair className="h-5 w-5" aria-hidden="true" />
-          )}
-        </button>
+        {/* Recenter GPS Button when draft creation sheet is open */}
+        {draftPin && (
+          <button
+            type="button"
+            onClick={() => requestUserLocation(true)}
+            aria-label={t.map.recenterAria}
+            className="absolute right-4 bottom-[340px] z-[1001] flex h-12 w-12 items-center justify-center rounded-2xl border border-slate-200 bg-white text-slate-800 shadow-lg transition-transform hover:bg-slate-50 active:scale-95 cursor-pointer sm:bottom-6 sm:right-[452px]"
+          >
+            {isLocating ? (
+              <Navigation className="h-5 w-5 animate-pulse text-blue-600" aria-hidden="true" />
+            ) : (
+              <Crosshair className="h-5 w-5" aria-hidden="true" />
+            )}
+          </button>
+        )}
 
         {/* Mobile Bottom Thumb-Zone Primary CTA */}
         {!draftPin && (

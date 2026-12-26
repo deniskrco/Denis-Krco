@@ -546,7 +546,7 @@ export const ParkingPin: React.FC<ParkingPinProps> = ({
       ref={(marker) => registerMarkerRef(spot.id, marker)}
       position={[spot.lat, spot.lng]}
       icon={icon}
-      zIndexOffset={isSelected ? 1000 : zIndexOffset}
+      zIndexOffset={isSelected ? 1050 : zIndexOffset}
       title={
         isVenue
           ? `${statusHeading} (${
@@ -565,7 +565,10 @@ export const ParkingPin: React.FC<ParkingPinProps> = ({
                 : statusHeading
       }
       eventHandlers={{
-        click: () => onSelect(spot),
+        click: (e) => {
+          L.DomEvent.stopPropagation(e);
+          onSelect(spot);
+        },
         popupopen: () => {
           setIsPinUnlocked(isVenuePinUnlocked(spot.id));
           setPinError(null);
@@ -1500,9 +1503,9 @@ export const UserLocationBeacon: React.FC<UserLocationBeaconProps> = ({ position
       L.divIcon({
         className: 'curbfree-div-icon',
         html: `
-          <div style="position:relative;display:flex;width:24px;height:24px;align-items:center;justify-content:center;">
-            <span style="position:absolute;inset:2px;border-radius:9999px;background:rgba(2,132,199,0.2);"></span>
-            <span style="position:relative;width:11px;height:11px;border-radius:9999px;border:2px solid #ffffff;background:#0284c7;box-shadow:0 1px 3px rgba(15,23,42,0.35);"></span>
+          <div style="position:relative;display:flex;width:24px;height:24px;align-items:center;justify-content:center;pointer-events:none;">
+            <span style="position:absolute;inset:2px;border-radius:9999px;background:rgba(2,132,199,0.2);pointer-events:none;"></span>
+            <span style="position:relative;width:11px;height:11px;border-radius:9999px;border:2px solid #ffffff;background:#0284c7;box-shadow:0 1px 3px rgba(15,23,42,0.35);pointer-events:none;"></span>
           </div>
         `,
         iconSize: [24, 24],
@@ -1516,7 +1519,8 @@ export const UserLocationBeacon: React.FC<UserLocationBeaconProps> = ({ position
       position={[position.lat, position.lng]}
       icon={icon}
       interactive={false}
-      zIndexOffset={500}
+      pane="userLocationPane"
+      zIndexOffset={-1000}
       title={t.pin.userLocationTitle}
     />
   );

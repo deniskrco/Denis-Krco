@@ -102,7 +102,10 @@ const OsiSingleMarker: React.FC<{
       zIndexOffset={isSelected ? 800 : 320}
       title={`${spot.address} · ${spacesLabel}`}
       eventHandlers={{
-        click: () => onSelect?.(spot),
+        click: (e) => {
+          L.DomEvent.stopPropagation(e);
+          onSelect?.(spot);
+        },
       }}
     >
       <Popup maxWidth={250} minWidth={195} autoPan>
