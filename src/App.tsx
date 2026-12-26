@@ -62,7 +62,6 @@ export default function App() {
     isLoading,
     error,
     createSpot,
-    reportTrafficSpot,
     confirmSpot,
     markTaken,
     updateVenueAvailability,
@@ -232,7 +231,6 @@ export default function App() {
         isLoading={isLoading}
         serverError={error}
         onCreateSpot={createSpot}
-        onReportTraffic={reportTrafficSpot}
         onConfirmSpot={confirmSpot}
         onMarkTaken={markTaken}
         onUpdateVenueAvailability={updateVenueAvailability}

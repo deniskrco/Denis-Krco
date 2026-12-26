@@ -4,9 +4,7 @@ import {
   CircleMarker,
   MapContainer,
   Polyline,
-  Popup,
   TileLayer,
-  Tooltip,
   ZoomControl,
   useMap,
   useMapEvents,
@@ -31,7 +29,6 @@ import {
   Siren,
   Store,
   Tag,
-  TrafficCone,
   Trash2,
   X,
 } from 'lucide-react';
@@ -80,18 +77,6 @@ import { TaxiRadarDrawer } from './TaxiRadarDrawer';
 import { BusMarkerLayer } from './BusMarkerLayer';
 import { BusLinesDrawer } from './BusLinesDrawer';
 import { MapLayerLegend } from './MapLayerLegend';
-import { TrafficLegend } from './TrafficLegend';
-import { ReportTrafficPanel } from './ReportTrafficPanel';
-import {
-  TRAFFIC_COLORS,
-  computeTrafficSegments,
-  getTrafficLabel,
-  getTrafficLevelFromSpot,
-  getTrafficLocationNote,
-  getTrafficRemainingMinutes,
-  isTrafficReport,
-  type TrafficLevel,
-} from '../utils/trafficLines';
 import {
   RoutePreviewCard,
   getRouteKindColor,
@@ -115,12 +100,6 @@ interface ParkingMapViewProps {
   isLoading: boolean;
   serverError: string | null;
   onCreateSpot: (payload: CreateSpotPayload) => Promise<ParkingSpot>;
-  onReportTraffic: (payload: {
-    lat: number;
-    lng: number;
-    level: TrafficLevel;
-    note?: string;
-  }) => Promise<ParkingSpot>;
   onConfirmSpot: (spotId: string) => Promise<ParkingSpot>;
   onMarkTaken: (spotId: string) => Promise<ParkingSpot>;
   onUpdateVenueAvailability: (spotId: string, nextAvailable: number) => Promise<ParkingSpot>;
@@ -184,7 +163,6 @@ export const ParkingMapView: React.FC<ParkingMapViewProps> = ({
   isLoading,
   serverError,
   onCreateSpot,
-  onReportTraffic,
   onConfirmSpot,
   onMarkTaken,
   onUpdateVenueAvailability,
@@ -279,13 +257,6 @@ export const ParkingMapView: React.FC<ParkingMapViewProps> = ({
   const [actionError, setActionError] = useState<string | null>(null);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [isSosModalOpen, setIsSosModalOpen] = useState(false);
-
-  // Quick road traffic reporting state (uses existing parking_spots table, 40-min auto-expiry)
-  const [isTrafficPanelOpen, setIsTrafficPanelOpen] = useState(false);
-  const [selectedTrafficLevel, setSelectedTrafficLevel] = useState<TrafficLevel | null>(null);
-  const [trafficLocationNote, setTrafficLocationNote] = useState('');
-  const [isSubmittingTraffic, setIsSubmittingTraffic] = useState(false);
-  const [trafficReportError, setTrafficReportError] = useState<string | null>(null);
 
   // [DEV-ONLY] Temporary coordinate picker for fine-tuning bus stop coordinates in src/data/busRoutes.ts
   const [isDevCoordPickerActive, setIsDevCoordPickerActive] = useState(false);
@@ -543,40 +514,6 @@ export const ParkingMapView: React.FC<ParkingMapViewProps> = ({
         return;
       }
 
-      // If user is in quick "Prijavi gužvu" mode with a status selected, save right on this street tap
-      if (isTrafficPanelOpen && selectedTrafficLevel) {
-        if (isSubmittingTraffic) return;
-        setTrafficReportError(null);
-        setIsSubmittingTraffic(true);
-        void onReportTraffic({
-          lat: coords.lat,
-          lng: coords.lng,
-          level: selectedTrafficLevel,
-          note: trafficLocationNote,
-        })
-          .then(() => {
-            const label = getTrafficLabel(selectedTrafficLevel, lang);
-            setIsTrafficPanelOpen(false);
-            setSelectedTrafficLevel(null);
-            setTrafficLocationNote('');
-            setTrafficReportError(null);
-            showToast(lang === 'en' ? `Reported: ${label}` : `Prijavljeno: ${label}`);
-          })
-          .catch((err: unknown) => {
-            setTrafficReportError(
-              getFriendlyErrorMessage(
-                err,
-                tRef.current.hooks.networkError,
-                tRef.current.map.errors.savePin
-              )
-            );
-          })
-          .finally(() => {
-            setIsSubmittingTraffic(false);
-          });
-        return;
-      }
-
       mapRef.current?.closePopup();
       setSelectedSpotId(null);
       setActionError(null);
@@ -587,16 +524,7 @@ export const ParkingMapView: React.FC<ParkingMapViewProps> = ({
         sourceKind: 'tapped',
       });
     },
-    [
-      isDevCoordPickerActive,
-      isSubmittingTraffic,
-      isTrafficPanelOpen,
-      lang,
-      onReportTraffic,
-      selectedTrafficLevel,
-      showToast,
-      trafficLocationNote,
-    ]
+    [isDevCoordPickerActive, showToast]
   );
 
   const handleMarkHereClick = useCallback(() => {
@@ -663,18 +591,8 @@ export const ParkingMapView: React.FC<ParkingMapViewProps> = ({
     }
   }, [flyToCoords, userLocation]);
 
-  const trafficReportSpots = useMemo(
-    () => spots.filter((s) => isTrafficReport(s)),
-    [spots]
-  );
-
-  const regularSpots = useMemo(
-    () => spots.filter((s) => !isTrafficReport(s)),
-    [spots]
-  );
-
   const filteredSpots = useMemo(() => {
-    const list = regularSpots.filter((s) => {
+    const list = spots.filter((s) => {
       if (filterMode === 'free_now') {
         return s.status === 'free_now' || s.status === 'disabled_spot';
       }
@@ -700,15 +618,12 @@ export const ParkingMapView: React.FC<ParkingMapViewProps> = ({
       );
     }
     return list;
-  }, [regularSpots, filterMode, userLocation]);
+  }, [spots, filterMode, userLocation]);
 
   // Sort markers south-last for clean depth overlap
   const mapOrderedSpots = useMemo(() => {
     return [...filteredSpots].sort((a, b) => b.lat - a.lat);
   }, [filteredSpots]);
-
-  // Colored road segments derived exclusively from active Supabase reports (0 external Traffic API keys)
-  const trafficSegments = useMemo(() => computeTrafficSegments(spots), [spots]);
 
   const handleSelectSpot = useCallback(
     (spot: ParkingSpot, openPopup = false) => {
@@ -1483,98 +1398,6 @@ export const ParkingMapView: React.FC<ParkingMapViewProps> = ({
           <ZoomControl position="bottomleft" />
           <MapController onMapReady={handleMapReady} onMapTap={handleMapTap} />
 
-          {/* Road traffic polylines derived from real active user reports */}
-          {trafficSegments.map((seg) => {
-            const levelLabel =
-              seg.level === 'jam'
-                ? lang === 'en'
-                  ? 'Standstill'
-                  : 'Zastoj'
-                : seg.level === 'slow'
-                  ? lang === 'en'
-                    ? 'Slow'
-                    : 'Usporeno'
-                  : lang === 'en'
-                    ? 'Free'
-                    : 'Slobodno';
-            const sourceLabel =
-              lang === 'en' ? 'Based on user reports' : 'Prema prijavama korisnika';
-
-            return (
-              <Polyline
-                key={seg.id}
-                positions={seg.positions}
-                pathOptions={{
-                  color: seg.color,
-                  weight: 6,
-                  opacity: 0.72,
-                  lineCap: 'round',
-                  lineJoin: 'round',
-                }}
-              >
-                <Tooltip sticky direction="top" opacity={0.96}>
-                  <div className="text-[11px] leading-snug text-slate-900">
-                    <div className="font-bold">{seg.name}</div>
-                    <div className="flex items-center gap-1.5 font-semibold" style={{ color: seg.color }}>
-                      <span>{levelLabel}</span>
-                      <span className="text-slate-400">·</span>
-                      <span className="text-slate-600">{seg.reportCount}</span>
-                    </div>
-                    <div className="text-[10px] text-slate-500">{sourceLabel}</div>
-                  </div>
-                </Tooltip>
-              </Polyline>
-            );
-          })}
-
-          {/* Direct colored traffic dots on exact user-tapped street points (40-min auto-expiry) */}
-          {trafficReportSpots.map((spot) => {
-            const level = getTrafficLevelFromSpot(spot);
-            if (!level) return null;
-            const color = TRAFFIC_COLORS[level];
-            const label = getTrafficLabel(level, lang);
-            const note = getTrafficLocationNote(spot);
-            const minsLeft = getTrafficRemainingMinutes(spot, nowMs);
-
-            return (
-              <CircleMarker
-                key={`traffic-dot-${spot.id}`}
-                center={[spot.lat, spot.lng]}
-                radius={9}
-                pathOptions={{
-                  color: '#ffffff',
-                  weight: 2.5,
-                  fillColor: color,
-                  fillOpacity: 0.95,
-                }}
-              >
-                <Popup maxWidth={230} minWidth={170}>
-                  <div className="space-y-1 text-slate-900">
-                    <span
-                      className="inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[11px] font-extrabold text-white"
-                      style={{ backgroundColor: color }}
-                    >
-                      {label}
-                    </span>
-                    {note && (
-                      <p className="text-xs font-bold leading-snug text-slate-900">
-                        {note}
-                      </p>
-                    )}
-                    <p className="text-[10.5px] font-medium text-slate-500">
-                      {lang === 'en' ? 'Based on user reports' : 'Prema prijavama korisnika'}
-                    </p>
-                    <p className="text-[10.5px] font-semibold text-slate-600 tabular-nums">
-                      {lang === 'en'
-                        ? `Expires in ${minsLeft} min`
-                        : `Ističe za ${minsLeft} min`}
-                    </p>
-                  </div>
-                </Popup>
-              </CircleMarker>
-            );
-          })}
-
           {userLocation && <UserLocationBeacon position={userLocation} />}
 
           {savedCar && (
@@ -1839,16 +1662,6 @@ export const ParkingMapView: React.FC<ParkingMapViewProps> = ({
             </div>
           </div>
 
-          {/* Compact collapsible road traffic legend synced to active polylines & dots */}
-          {!draftPin && (
-            <div className="self-start">
-              <TrafficLegend
-                segments={trafficSegments}
-                trafficSpots={trafficReportSpots}
-              />
-            </div>
-          )}
-
           {/* Non-blocking Status Pill when OpenStreetMap tiles are slow or unavailable */}
           {tileStatus === 'slow' && (
             <div role="status" aria-live="polite" className="self-center max-w-full">
@@ -2097,9 +1910,12 @@ export const ParkingMapView: React.FC<ParkingMapViewProps> = ({
           </div>
         )}
 
-        {/* Bottom-right stacked controls: "Prijavi gužvu" (+ mini panel) + Recenter GPS */}
-        <div
-          className={`pointer-events-none absolute right-4 z-[1001] flex flex-col items-end gap-2 ${
+        {/* Recenter GPS Button */}
+        <button
+          type="button"
+          onClick={() => requestUserLocation(true)}
+          aria-label={t.map.recenterAria}
+          className={`absolute right-4 z-[1001] flex h-12 w-12 items-center justify-center rounded-2xl border border-slate-200 bg-white text-slate-800 shadow-lg transition-transform hover:bg-slate-50 active:scale-95 cursor-pointer ${
             draftPin
               ? 'bottom-[340px] sm:bottom-6 sm:right-[452px]'
               : savedCar && isCarCardOpen
@@ -2107,59 +1923,12 @@ export const ParkingMapView: React.FC<ParkingMapViewProps> = ({
                 : 'bottom-24 lg:bottom-8'
           }`}
         >
-          {!draftPin && isTrafficPanelOpen && (
-            <ReportTrafficPanel
-              selectedLevel={selectedTrafficLevel}
-              locationNote={trafficLocationNote}
-              isSubmitting={isSubmittingTraffic}
-              errorMessage={trafficReportError}
-              onSelectLevel={(level) => {
-                setSelectedTrafficLevel(level);
-                setTrafficReportError(null);
-              }}
-              onChangeNote={setTrafficLocationNote}
-              onClose={() => {
-                setIsTrafficPanelOpen(false);
-                setSelectedTrafficLevel(null);
-                setTrafficLocationNote('');
-                setTrafficReportError(null);
-              }}
-            />
+          {isLocating ? (
+            <Navigation className="h-5 w-5 animate-pulse text-blue-600" aria-hidden="true" />
+          ) : (
+            <Crosshair className="h-5 w-5" aria-hidden="true" />
           )}
-
-          {!draftPin && !isTrafficPanelOpen && (
-            <button
-              type="button"
-              onClick={() => {
-                mapRef.current?.closePopup();
-                setSelectedSpotId(null);
-                setTrafficReportError(null);
-                setIsTrafficPanelOpen(true);
-              }}
-              aria-label={lang === 'en' ? 'Report road traffic' : 'Prijavi gužvu na putu'}
-              className="pointer-events-auto inline-flex min-h-[42px] cursor-pointer items-center gap-1.5 rounded-2xl border border-slate-300 bg-[rgba(255,255,255,0.96)] px-3 py-2 text-xs font-extrabold text-slate-900 shadow-lg transition-all hover:bg-white active:scale-95"
-            >
-              <TrafficCone className="h-4 w-4 shrink-0 text-orange-500" aria-hidden="true" />
-              <span className="whitespace-nowrap">
-                {lang === 'en' ? 'Report traffic' : 'Prijavi gužvu'}
-              </span>
-            </button>
-          )}
-
-          {/* Recenter GPS Button */}
-          <button
-            type="button"
-            onClick={() => requestUserLocation(true)}
-            aria-label={t.map.recenterAria}
-            className="pointer-events-auto flex h-12 w-12 items-center justify-center rounded-2xl border border-slate-200 bg-white text-slate-800 shadow-lg transition-transform hover:bg-slate-50 active:scale-95 cursor-pointer"
-          >
-            {isLocating ? (
-              <Navigation className="h-5 w-5 animate-pulse text-blue-600" aria-hidden="true" />
-            ) : (
-              <Crosshair className="h-5 w-5" aria-hidden="true" />
-            )}
-          </button>
-        </div>
+        </button>
 
         {/* Mobile Bottom Thumb-Zone Primary CTA */}
         {!draftPin && (
