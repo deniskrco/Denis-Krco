@@ -77,6 +77,8 @@ import { TaxiRadarDrawer } from './TaxiRadarDrawer';
 import { BusMarkerLayer } from './BusMarkerLayer';
 import { BusLinesDrawer } from './BusLinesDrawer';
 import { MapLayerLegend } from './MapLayerLegend';
+import { OsiParkingLayer } from './OsiParkingLayer';
+import { OSI_TOTAL_SPACES, osiParkingSpots } from '../data/osiParkingSpots';
 import {
   RoutePreviewCard,
   getRouteKindColor,
@@ -268,6 +270,8 @@ export const ParkingMapView: React.FC<ParkingMapViewProps> = ({
 
   const [isTaxiDrawerOpen, setIsTaxiDrawerOpen] = useState(false);
   const [showParkingLayer, setShowParkingLayer] = useState(true);
+  const [showOsiLayer, setShowOsiLayer] = useState(true);
+  const [selectedOsiSpotId, setSelectedOsiSpotId] = useState<string | null>(null);
   const [showTaxiLayer, setShowTaxiLayer] = useState(true);
   const [showPoliceLayer, setShowPoliceLayer] = useState(true);
   const [isLegendOpen, setIsLegendOpen] = useState(true);
@@ -1436,6 +1440,16 @@ export const ParkingMapView: React.FC<ParkingMapViewProps> = ({
               />
             ))}
 
+          {showOsiLayer && (
+            <OsiParkingLayer
+              selectedSpotId={selectedOsiSpotId}
+              onSelectSpot={(spot) => {
+                setSelectedSpotId(null);
+                setSelectedOsiSpotId(spot.id);
+              }}
+            />
+          )}
+
           {showTaxiLayer && (
             <TaxiMarkerLayer
               taxis={taxis}
@@ -1699,20 +1713,24 @@ export const ParkingMapView: React.FC<ParkingMapViewProps> = ({
 
         {/* Compact Collapsible Layer Micro-Legend */}
         {!draftPin && (
-          <div className="pointer-events-none absolute bottom-[88px] left-[50px] z-[1001] max-w-[calc(100%-120px)] lg:bottom-5 lg:left-[60px] lg:max-w-none">
+          <div className="pointer-events-none absolute bottom-[88px] left-[50px] z-[1001] max-w-[calc(100%-70px)] lg:bottom-5 lg:left-[60px] lg:max-w-none">
             <MapLayerLegend
               isOpen={isLegendOpen}
               onToggleOpen={() => setIsLegendOpen((prev) => !prev)}
               showParkingLayer={showParkingLayer}
+              showOsiLayer={showOsiLayer}
               showBusLayer={showBusLayer}
               showTaxiLayer={showTaxiLayer}
               showPoliceLayer={showPoliceLayer}
               isBusTrackingDisabled={isBusTrackingDisabled}
               parkingCount={Math.max(0, counts.all - counts.policeCount)}
+              osiCount={osiParkingSpots.length}
+              osiTotalSpaces={OSI_TOTAL_SPACES}
               busCount={buses.length}
               taxiCount={taxis.length}
               policeCount={counts.policeCount}
               onToggleParking={() => setShowParkingLayer((prev) => !prev)}
+              onToggleOsi={() => setShowOsiLayer((prev) => !prev)}
               onToggleBus={() => setShowBusLayer((prev) => !prev)}
               onToggleTaxi={() => setShowTaxiLayer((prev) => !prev)}
               onTogglePolice={() => setShowPoliceLayer((prev) => !prev)}

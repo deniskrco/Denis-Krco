@@ -1,5 +1,5 @@
 import React from 'react';
-import { Bus, Car, CarTaxiFront, Layers, X } from 'lucide-react';
+import { Accessibility, Bus, Car, CarTaxiFront, Layers, X } from 'lucide-react';
 import { useLanguage } from '../i18n/LanguageContext';
 import { PoliceIcon } from './PoliceIcon';
 
@@ -10,15 +10,19 @@ interface MapLayerLegendProps {
   showBusLayer: boolean;
   showTaxiLayer: boolean;
   showPoliceLayer: boolean;
+  showOsiLayer: boolean;
   isBusTrackingDisabled: boolean;
   parkingCount: number;
   busCount: number;
   taxiCount: number;
   policeCount: number;
+  osiCount: number;
+  osiTotalSpaces: number;
   onToggleParking: () => void;
   onToggleBus: () => void;
   onToggleTaxi: () => void;
   onTogglePolice: () => void;
+  onToggleOsi: () => void;
 }
 
 export const MapLayerLegend: React.FC<MapLayerLegendProps> = ({
@@ -28,18 +32,27 @@ export const MapLayerLegend: React.FC<MapLayerLegendProps> = ({
   showBusLayer,
   showTaxiLayer,
   showPoliceLayer,
+  showOsiLayer,
   isBusTrackingDisabled,
   parkingCount,
   busCount,
   taxiCount,
   policeCount,
+  osiCount,
+  osiTotalSpaces,
   onToggleParking,
   onToggleBus,
   onToggleTaxi,
   onTogglePolice,
+  onToggleOsi,
 }) => {
-  const { t } = useLanguage();
+  const { lang, t } = useLanguage();
   const l = t.map.layerLegend;
+  const osiLabel = lang === 'en' ? 'OSI' : 'OSI';
+  const osiTitle =
+    lang === 'en'
+      ? `Accessible parking (${osiCount} locations · ${osiTotalSpaces} spaces)`
+      : `OSI parking (${osiCount} lokacije · ${osiTotalSpaces} mesta)`;
 
   if (!isOpen) {
     return (
@@ -52,7 +65,11 @@ export const MapLayerLegend: React.FC<MapLayerLegendProps> = ({
         <Layers className="h-3.5 w-3.5 text-sky-600" aria-hidden="true" />
         <span className="hidden sm:inline">{l.openBtn}</span>
         <span className="font-mono text-[11px] tabular-nums text-slate-600">
-          {parkingCount + (isBusTrackingDisabled ? 0 : busCount) + taxiCount + policeCount}
+          {parkingCount +
+            (isBusTrackingDisabled ? 0 : busCount) +
+            taxiCount +
+            policeCount +
+            osiCount}
         </span>
       </button>
     );
@@ -79,6 +96,23 @@ export const MapLayerLegend: React.FC<MapLayerLegendProps> = ({
         <Car className="h-3 w-3 shrink-0 sm:h-3.5 sm:w-3.5" aria-hidden="true" />
         <span className="hidden sm:inline">{l.parkingLabel}</span>
         <span className="font-mono text-[10px] tabular-nums sm:text-[11px]">{parkingCount}</span>
+      </button>
+
+      <button
+        type="button"
+        onClick={onToggleOsi}
+        aria-pressed={showOsiLayer}
+        aria-label={l.toggleAria(osiTitle, showOsiLayer)}
+        title={osiTitle}
+        className={`inline-flex h-7 cursor-pointer items-center gap-1 rounded-full border px-1.5 text-[10px] font-bold transition-colors sm:h-8 sm:px-2.5 sm:text-[11px] ${
+          showOsiLayer
+            ? 'border-blue-600 bg-blue-600 text-white'
+            : 'border-transparent bg-slate-100 text-slate-500 hover:text-slate-800'
+        }`}
+      >
+        <Accessibility className="h-3 w-3 shrink-0 sm:h-3.5 sm:w-3.5" aria-hidden="true" />
+        <span className="hidden sm:inline">{osiLabel}</span>
+        <span className="font-mono text-[10px] tabular-nums sm:text-[11px]">{osiCount}</span>
       </button>
 
       {!isBusTrackingDisabled && (
