@@ -27,9 +27,9 @@ export function estimateApproxMinutes(distanceMeters: number): number {
 }
 
 export function getRouteKindColor(kind: RouteTargetKind): string {
-  if (kind === 'taxi') return '#d97706';
+  if (kind === 'taxi') return '#ca8a04';
   if (kind === 'bus') return '#0284c7';
-  return '#059669';
+  return '#16a34a';
 }
 
 interface RoutePreviewCardProps {
@@ -53,16 +53,16 @@ export const RoutePreviewCard: React.FC<RoutePreviewCardProps> = ({
 
   const badgeClass =
     kind === 'taxi'
-      ? 'bg-amber-100 text-amber-800 border-amber-300/80'
+      ? 'bg-yellow-400 text-slate-950 border-slate-900'
       : kind === 'bus'
-        ? 'bg-sky-100 text-sky-800 border-sky-300/80'
-        : 'bg-emerald-100 text-emerald-800 border-emerald-300/80';
+        ? 'bg-sky-600 text-white border-sky-700'
+        : 'bg-green-600 text-white border-green-700';
 
   return (
     <div
       role="region"
       aria-label={rp.ariaLabel}
-      className="pointer-events-auto flex items-center gap-2.5 rounded-2xl border border-slate-200/80 bg-white/94 px-3 py-2.5 shadow-lg backdrop-blur-md"
+      className="pointer-events-auto flex items-center gap-2.5 rounded-2xl border border-slate-300 bg-white/95 px-3 py-2.5 text-slate-900 shadow-lg"
     >
       <div
         className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border ${badgeClass}`}
@@ -78,7 +78,7 @@ export const RoutePreviewCard: React.FC<RoutePreviewCardProps> = ({
       </div>
 
       <div className="min-w-0 flex-1">
-        <p className="truncate text-xs font-extrabold text-slate-900">{label}</p>
+        <p className="truncate text-xs font-bold text-slate-900">{label}</p>
         <div className="mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[11px] font-medium text-slate-600">
           <span className="inline-flex items-center gap-1 text-slate-500">
             <Route className="h-3 w-3 shrink-0" aria-hidden="true" />
@@ -87,7 +87,7 @@ export const RoutePreviewCard: React.FC<RoutePreviewCardProps> = ({
           <span aria-hidden="true" className="text-slate-300">
             ·
           </span>
-          <span className="font-mono font-extrabold tabular-nums text-slate-900">
+          <span className="font-mono font-bold tabular-nums text-slate-900">
             {formatDistance(distanceMeters)}
           </span>
           <span aria-hidden="true" className="text-slate-300">
@@ -101,7 +101,7 @@ export const RoutePreviewCard: React.FC<RoutePreviewCardProps> = ({
         type="button"
         onClick={onClose}
         aria-label={rp.closeAria}
-        className="flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-full border border-slate-200/80 bg-slate-50/90 text-slate-600 transition-all duration-200 hover:bg-slate-100 hover:text-slate-900 active:scale-[0.95]"
+        className="flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-full border border-slate-200 bg-slate-100 text-slate-600 transition-colors hover:bg-slate-200 hover:text-slate-900"
       >
         <X className="h-4 w-4" aria-hidden="true" />
       </button>

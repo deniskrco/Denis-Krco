@@ -29,108 +29,56 @@ function escapeHtml(value: string): string {
     .replace(/'/g, '&#39;');
 }
 
-function getShortLineLabel(lineName?: string, lineCode?: string): string {
-  const raw = (lineName ?? '').trim();
-  if (raw) {
-    const parts = raw
-      .split(/[–—-]/)
-      .map((part) => part.trim())
-      .filter(Boolean);
-    const nonSabac = parts.filter((part) => part.toLowerCase() !== 'šabac' && part.toLowerCase() !== 'sabac');
-    const chosen = nonSabac.length > 0 ? nonSabac[nonSabac.length - 1] : parts[parts.length - 1];
-    if (chosen) {
-      return chosen.length > 16 ? `${chosen.slice(0, 15).trim()}…` : chosen;
-    }
-  }
-  return (lineCode ?? 'BUS').trim().toUpperCase();
-}
-
-function formatCompactBusAge(tsMs: number, nowMs: number, liveLabel: string): string {
-  const diffMs = Math.max(0, nowMs - tsMs);
-  const mins = Math.floor(diffMs / 60_000);
-  if (mins < 1) return liveLabel;
-  return `${mins}m`;
+function formatCompactLineCode(lineCode?: string): string {
+  const clean = (lineCode ?? 'BUS').trim().toUpperCase();
+  return clean.length > 4 ? clean.slice(0, 4) : clean;
 }
 
 function createBusMarkerIcon(
-  shortLabel: string,
-  freshnessTag: string,
-  isLive: boolean,
-  heading: number,
-  color: string,
+  lineCode: string,
+  titleHint: string,
   isSelected: boolean
 ): L.DivIcon {
-  const safeLabel = escapeHtml(shortLabel);
-  const safeFresh = escapeHtml(freshnessTag);
-  const dotColor = isLive ? '#10b981' : '#f59e0b';
-  const normalizedHeading = ((Math.round(heading) % 360) + 360) % 360;
-  const circleShadow = isSelected
-    ? '0 0 0 2.5px rgba(15,23,42,0.22), 0 4px 10px rgba(15,23,42,0.34)'
-    : '0 2px 6px rgba(15,23,42,0.28)';
+  const safeCode = escapeHtml(formatCompactLineCode(lineCode));
+  const safeTitle = escapeHtml(titleHint);
+  const scale = isSelected ? 'transform:scale(1.12);' : '';
+  const ringStroke = isSelected ? '#0f172a' : '#ffffff';
+  const strokeWidth = isSelected ? '2.4' : '1.8';
 
   const html = `
-    <div style="position:relative;width:104px;height:44px;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;pointer-events:none;font-family:system-ui,-apple-system,sans-serif;">
-      <div style="
-        pointer-events:auto;
-        margin-bottom:2px;
-        display:inline-flex;
-        align-items:center;
-        gap:2.5px;
-        max-width:98px;
-        padding:1px 4.5px;
-        border-radius:9999px;
-        background:rgba(255,255,255,0.95);
-        backdrop-filter:blur(6px);
-        -webkit-backdrop-filter:blur(6px);
-        border:1px solid ${color};
-        box-shadow:0 2px 5px rgba(15,23,42,0.18);
-        color:#0f172a;
-        font-size:7px;
-        font-weight:800;
-        line-height:1.1;
-        white-space:nowrap;
-        overflow:hidden;
-      ">
-        <span style="width:4px;height:4px;border-radius:9999px;background:${dotColor};flex-shrink:0;"></span>
-        <span style="overflow:hidden;text-overflow:ellipsis;">${safeLabel}</span>
-        <span style="color:#94a3b8;font-weight:700;flex-shrink:0;">·</span>
-        <span style="color:${isLive ? '#047857' : '#b45309'};font-size:6.5px;font-weight:800;flex-shrink:0;">${safeFresh}</span>
-      </div>
-      <div style="position:relative;width:24px;height:24px;display:flex;align-items:center;justify-content:center;pointer-events:auto;">
-        <div style="
+    <div title="${safeTitle}" style="position:relative;width:44px;height:44px;display:flex;align-items:flex-end;justify-content:center;pointer-events:none;font-family:'Plus Jakarta Sans',system-ui,-apple-system,sans-serif;">
+      <div style="position:relative;width:30px;height:38px;pointer-events:auto;cursor:pointer;user-select:none;transform-origin:center bottom;${scale}filter:drop-shadow(0 2px 3px rgba(15,23,42,0.28));">
+        <svg width="30" height="38" viewBox="0 0 30 38" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+          <path d="M15 36.5C15 36.5 28 24.4 28 14.5C28 7.3203 22.1797 1.5 15 1.5C7.8203 1.5 2 7.3203 2 14.5C2 24.4 15 36.5 15 36.5Z" fill="#0284c7" stroke="${ringStroke}" stroke-width="${strokeWidth}" stroke-linejoin="round"/>
+          <g transform="translate(8,7.5)" stroke="#ffffff" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" fill="none">
+            <path d="M2.5 3.5v4.5"/>
+            <path d="M11.5 3.5v4.5"/>
+            <path d="M1 8h12"/>
+            <rect x="1" y="2" width="12" height="9.2" rx="2"/>
+            <circle cx="4" cy="11.8" r="1.1" fill="#ffffff"/>
+            <circle cx="10" cy="11.8" r="1.1" fill="#ffffff"/>
+          </g>
+        </svg>
+        <span style="
           position:absolute;
-          inset:0;
-          transform:rotate(${normalizedHeading}deg);
-          transform-origin:center center;
-          pointer-events:none;
-        ">
-          <svg width="24" height="24" viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg">
-            <path d="M24 0L30 10H18L24 0Z" fill="${color}" stroke="#ffffff" stroke-width="2" stroke-linejoin="round"/>
-          </svg>
-        </div>
-        <div style="
-          position:relative;
-          width:18px;
-          height:18px;
+          top:-5px;
+          right:-9px;
+          min-width:19px;
+          height:19px;
+          padding:0 3px;
           border-radius:9999px;
-          background:${color};
-          border:1.5px solid #ffffff;
-          box-shadow:${circleShadow};
+          background:#ffffff;
+          border:1.5px solid #0284c7;
+          color:#0284c7;
+          font-size:8.5px;
+          font-weight:800;
+          line-height:1;
           display:flex;
           align-items:center;
           justify-content:center;
-          color:#ffffff;
-        ">
-          <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M8 6v6"/>
-            <path d="M16 6v6"/>
-            <path d="M2 12h19.6"/>
-            <path d="M18 18h3s.5-1.7.8-2.8c.1-.4.2-.8.2-1.2 0-.4-.1-.8-.2-1.2l-1.4-5C20.1 6.8 19.1 6 18 6H4a2 2 0 0 0-2 2v10h3"/>
-            <circle cx="7" cy="18" r="2"/>
-            <path d="M9 18h5"/>
-            <circle cx="16" cy="18" r="2"/>
-          </svg>
-        </div>
+          letter-spacing:-0.02em;
+          box-shadow:0 1px 2px rgba(15,23,42,0.22);
+        ">${safeCode}</span>
       </div>
     </div>
   `;
@@ -138,9 +86,9 @@ function createBusMarkerIcon(
   return L.divIcon({
     html,
     className: 'parkingsabac-bus-marker',
-    iconSize: [104, 44],
-    iconAnchor: [52, 32],
-    popupAnchor: [0, -32],
+    iconSize: [44, 44],
+    iconAnchor: [22, 42],
+    popupAnchor: [0, -38],
   });
 }
 
@@ -167,10 +115,6 @@ export const BusMarkerLayer: React.FC<BusMarkerLayerProps> = ({
   const activeDirection: BusDirection =
     selectedBus?.direction === 'return' ? 'return' : 'departure';
 
-  const activeRouteColor = activeRoute
-    ? activeRoute.color ?? getBusOperatorColor(activeRoute.operator)
-    : '#0284c7';
-
   const activePolyline = useMemo(() => {
     if (!activeRoute) return [];
     return getRoutePolylinePositions(activeRoute, activeDirection);
@@ -182,9 +126,9 @@ export const BusMarkerLayer: React.FC<BusMarkerLayerProps> = ({
         <Polyline
           positions={activePolyline}
           pathOptions={{
-            color: activeRouteColor,
+            color: '#0284c7',
             weight: 4,
-            opacity: 0.78,
+            opacity: 0.85,
             dashArray: '8 6',
           }}
         />
@@ -194,7 +138,7 @@ export const BusMarkerLayer: React.FC<BusMarkerLayerProps> = ({
         const route = getBusRouteById(bus.lineId ?? bus.routeId);
         const color = route?.color ?? getBusOperatorColor(route?.operator ?? bus.operator);
         const isSelected = selectedBusId === bus.busId;
-        const shortLabel = getShortLineLabel(bus.lineName ?? route?.name, bus.lineCode ?? route?.lineCode);
+        const lineCode = bus.lineCode ?? route?.lineCode ?? 'BUS';
         const tsMs =
           typeof bus.updatedAt === 'number'
             ? bus.updatedAt
@@ -203,8 +147,8 @@ export const BusMarkerLayer: React.FC<BusMarkerLayerProps> = ({
               : nowMs;
         const ageMins = Math.floor(Math.max(0, nowMs - tsMs) / 60_000);
         const isLive = ageMins < 1;
-        const freshnessTag = formatCompactBusAge(tsMs, nowMs, t.buses.freshCompactLive);
-        const icon = createBusMarkerIcon(shortLabel, freshnessTag, isLive, bus.heading ?? 0, color, isSelected);
+        const titleHint = `${lineCode} · ${bus.lineName ?? route?.name ?? ''}`;
+        const icon = createBusMarkerIcon(lineCode, titleHint, isSelected);
         const normalizedDir: BusDirection = bus.direction === 'return' ? 'return' : 'departure';
         const upcomingStop = route
           ? findNearestUpcomingStop(route, bus.lat, bus.lng, normalizedDir)

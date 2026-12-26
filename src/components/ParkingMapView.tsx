@@ -172,12 +172,63 @@ export const ParkingMapView: React.FC<ParkingMapViewProps> = ({
   onAdminUpdateSpot,
   onAdminDeleteSpot,
 }) => {
-  const { t } = useLanguage();
+  const { lang, t } = useLanguage();
   const tRef = useRef(t);
   tRef.current = t;
 
   const mapRef = useRef<L.Map | null>(null);
   const markerRefs = useRef<Record<string, L.Marker | null>>({});
+
+  const [tileStatus, setTileStatus] = useState<'loading' | 'ready' | 'slow'>('loading');
+  const hasLoadedAnyTileRef = useRef(false);
+  const tileErrorCountRef = useRef(0);
+  const tileTimeoutRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    tileTimeoutRef.current = window.setTimeout(() => {
+      if (!hasLoadedAnyTileRef.current) {
+        setTileStatus('slow');
+      }
+    }, 4000);
+
+    return () => {
+      if (tileTimeoutRef.current !== null) {
+        window.clearTimeout(tileTimeoutRef.current);
+        tileTimeoutRef.current = null;
+      }
+    };
+  }, []);
+
+  const tileEventHandlers = useMemo<L.LeafletEventHandlerFnMap>(
+    () => ({
+      tileload: () => {
+        hasLoadedAnyTileRef.current = true;
+        tileErrorCountRef.current = 0;
+        if (tileTimeoutRef.current !== null) {
+          window.clearTimeout(tileTimeoutRef.current);
+          tileTimeoutRef.current = null;
+        }
+        setTileStatus('ready');
+      },
+      load: () => {
+        if (hasLoadedAnyTileRef.current) {
+          if (tileTimeoutRef.current !== null) {
+            window.clearTimeout(tileTimeoutRef.current);
+            tileTimeoutRef.current = null;
+          }
+          setTileStatus('ready');
+        }
+      },
+      tileerror: () => {
+        tileErrorCountRef.current += 1;
+        if (!hasLoadedAnyTileRef.current || tileErrorCountRef.current >= 4) {
+          setTileStatus('slow');
+        }
+      },
+    }),
+    []
+  );
 
   const [userLocation, setUserLocation] = useState<{ lat: number; lng: number } | null>(null);
   const [isLocating, setIsLocating] = useState(false);
@@ -1329,8 +1380,8 @@ export const ParkingMapView: React.FC<ParkingMapViewProps> = ({
         </div>
       </aside>
 
-      {/* Interactive Leaflet + OpenStreetMap Canvas */}
-      <div className="relative flex-1 min-h-0 h-full w-full">
+      {/* Interactive Leaflet + OpenStreetMap Canvas (0 API keys) */}
+      <div className="relative flex-1 min-h-0 h-full w-full bg-[#e5e7eb]">
         <MapContainer
           center={DEFAULT_CENTER}
           zoom={DEFAULT_ZOOM}
@@ -1338,8 +1389,10 @@ export const ParkingMapView: React.FC<ParkingMapViewProps> = ({
           className="h-full w-full"
         >
           <TileLayer
-            attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
-            url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
+            attribution="&copy; OpenStreetMap contributors"
+            url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
+            maxZoom={19}
+            eventHandlers={tileEventHandlers}
           />
           <ZoomControl position="bottomleft" />
           <MapController onMapReady={handleMapReady} onMapTap={handleMapTap} />
@@ -1533,11 +1586,97 @@ export const ParkingMapView: React.FC<ParkingMapViewProps> = ({
           </div>
         )}
 
-        {/* Map Hint Pill (Desktop top-left) */}
-        <div className="pointer-events-none absolute top-4 left-4 z-[1001] hidden lg:block">
-          <div className="rounded-full border border-slate-200/70 bg-white/90 px-4 py-2 text-xs font-medium text-slate-700 shadow-sm backdrop-blur-md">
-            {t.map.desktopHint}
+        {/* Non-overlapping top overlay container for desktop hint, slow-tile notice, and quick actions */}
+        <div className="pointer-events-none absolute inset-x-3 top-16 z-[1001] flex flex-col gap-2 lg:inset-x-4 lg:top-4">
+          <div className="flex flex-col-reverse gap-2 xl:flex-row xl:items-start xl:justify-between xl:gap-3">
+            {/* Map Hint Pill (Desktop only — never overlaps quick action buttons) */}
+            <div className="hidden self-start lg:block">
+              <div className="rounded-full border border-slate-300 bg-white/95 px-4 py-2 text-xs font-medium text-slate-700 shadow-sm">
+                {t.map.desktopHint}
+              </div>
+            </div>
+
+            {/* Floating Quick Actions: Gradske linije + Taksi + SOS + Gde sam parkirao */}
+            <div className="flex flex-wrap items-center justify-end gap-2">
+              {!isBusTrackingDisabled && (
+                <button
+                  type="button"
+                  onClick={() => setIsBusDrawerOpen(true)}
+                  aria-label={t.buses.triggerAria}
+                  className="pointer-events-auto inline-flex min-h-[42px] items-center gap-1.5 rounded-2xl border border-sky-700 bg-sky-600 px-3.5 py-2 text-xs font-extrabold text-white shadow-lg transition-all hover:bg-sky-700 active:scale-95 cursor-pointer"
+                >
+                  <Bus className="h-4 w-4 shrink-0" aria-hidden="true" />
+                  <span>
+                    {t.buses.triggerBtn}
+                    {buses.length > 0 ? ` (${buses.length})` : ''}
+                  </span>
+                </button>
+              )}
+
+              <button
+                type="button"
+                onClick={() => setIsTaxiDrawerOpen(true)}
+                aria-label={t.taxi.triggerAria}
+                className="pointer-events-auto inline-flex min-h-[42px] items-center gap-1.5 rounded-2xl border-2 border-slate-900 bg-yellow-400 px-3.5 py-2 text-xs font-black text-slate-950 shadow-lg transition-all hover:bg-yellow-300 active:scale-95 cursor-pointer"
+              >
+                <CarTaxiFront className="h-4 w-4 shrink-0" aria-hidden="true" />
+                <span>
+                  {t.taxi.triggerBtn}
+                  {taxis.length > 0 ? ` (${taxis.length})` : ''}
+                </span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setIsSosModalOpen(true)}
+                aria-label={t.sos.triggerAria}
+                className="pointer-events-auto inline-flex min-h-[42px] items-center gap-2 rounded-2xl border border-rose-700 bg-rose-600 px-3.5 py-2 text-xs font-extrabold text-white shadow-lg transition-all hover:bg-rose-700 active:scale-95 cursor-pointer"
+              >
+                <Siren className="h-4 w-4 shrink-0" aria-hidden="true" />
+                <span>{t.sos.triggerBtn}</span>
+              </button>
+
+              <button
+                type="button"
+                disabled={isSavingCar}
+                onClick={handleSaveCarOrOpen}
+                className={`pointer-events-auto inline-flex min-h-[42px] items-center gap-2 rounded-2xl border px-3.5 py-2 text-xs font-bold shadow-lg transition-all active:scale-95 disabled:opacity-60 cursor-pointer ${
+                  savedCar
+                    ? 'border-amber-300 bg-slate-900 text-white hover:bg-slate-800'
+                    : 'border-slate-200 bg-white text-slate-900 hover:bg-slate-50'
+                }`}
+              >
+                <Car
+                  className={`h-4 w-4 shrink-0 ${savedCar ? 'text-amber-400' : 'text-slate-700'}`}
+                  aria-hidden="true"
+                />
+                <span>
+                  {isSavingCar
+                    ? t.map.car.saving
+                    : savedCar
+                      ? t.map.car.myCarBtn
+                      : t.map.car.saveBtn}
+                </span>
+              </button>
+            </div>
           </div>
+
+          {/* Non-blocking Status Pill when OpenStreetMap tiles are slow or unavailable */}
+          {tileStatus === 'slow' && (
+            <div role="status" aria-live="polite" className="self-center max-w-full">
+              <div className="flex items-center gap-2 rounded-full border border-slate-300 bg-white/95 px-3.5 py-1.5 text-[11px] font-medium text-slate-700 shadow-md whitespace-nowrap">
+                <span
+                  className="h-1.5 w-1.5 shrink-0 rounded-full bg-amber-500"
+                  aria-hidden="true"
+                />
+                <span>
+                  {lang === 'en'
+                    ? 'Map tiles loading slowly — markers & SOS active'
+                    : 'Podloga mape se sporije učitava — markeri i SOS rade'}
+                </span>
+              </div>
+            </div>
+          )}
         </div>
 
         {/* Compact Route Preview Card (clear polyline with 1 tap) */}
@@ -1607,70 +1746,6 @@ export const ParkingMapView: React.FC<ParkingMapViewProps> = ({
             )}
           </div>
         )}
-
-        {/* Floating Quick Actions: Taksi na mapi + SOS / Blokiran sam + Gde sam parkirao */}
-        <div className="pointer-events-none absolute top-16 right-3 left-3 z-[1001] flex flex-wrap items-center justify-end gap-2 lg:left-auto lg:top-4 lg:right-4">
-          {!isBusTrackingDisabled && (
-            <button
-              type="button"
-              onClick={() => setIsBusDrawerOpen(true)}
-              aria-label={t.buses.triggerAria}
-              className="pointer-events-auto inline-flex min-h-[42px] items-center gap-1.5 rounded-2xl border border-sky-700 bg-sky-600 px-3.5 py-2 text-xs font-extrabold text-white shadow-lg transition-all hover:bg-sky-700 active:scale-95 cursor-pointer"
-            >
-              <Bus className="h-4 w-4 shrink-0" aria-hidden="true" />
-              <span>
-                {t.buses.triggerBtn}
-                {buses.length > 0 ? ` (${buses.length})` : ''}
-              </span>
-            </button>
-          )}
-
-          <button
-            type="button"
-            onClick={() => setIsTaxiDrawerOpen(true)}
-            aria-label={t.taxi.triggerAria}
-            className="pointer-events-auto inline-flex min-h-[42px] items-center gap-1.5 rounded-2xl border-2 border-slate-900 bg-yellow-400 px-3.5 py-2 text-xs font-black text-slate-950 shadow-lg transition-all hover:bg-yellow-300 active:scale-95 cursor-pointer"
-          >
-            <CarTaxiFront className="h-4 w-4 shrink-0" aria-hidden="true" />
-            <span>
-              {t.taxi.triggerBtn}
-              {taxis.length > 0 ? ` (${taxis.length})` : ''}
-            </span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setIsSosModalOpen(true)}
-            aria-label={t.sos.triggerAria}
-            className="pointer-events-auto inline-flex min-h-[42px] items-center gap-2 rounded-2xl border border-rose-700 bg-rose-600 px-3.5 py-2 text-xs font-extrabold text-white shadow-lg transition-all hover:bg-rose-700 active:scale-95 cursor-pointer"
-          >
-            <Siren className="h-4 w-4 shrink-0" aria-hidden="true" />
-            <span>{t.sos.triggerBtn}</span>
-          </button>
-
-          <button
-            type="button"
-            disabled={isSavingCar}
-            onClick={handleSaveCarOrOpen}
-            className={`pointer-events-auto inline-flex min-h-[42px] items-center gap-2 rounded-2xl border px-3.5 py-2 text-xs font-bold shadow-lg transition-all active:scale-95 disabled:opacity-60 cursor-pointer ${
-              savedCar
-                ? 'border-amber-300 bg-slate-900 text-white hover:bg-slate-800'
-                : 'border-slate-200 bg-white text-slate-900 hover:bg-slate-50'
-            }`}
-          >
-            <Car
-              className={`h-4 w-4 shrink-0 ${savedCar ? 'text-amber-400' : 'text-slate-700'}`}
-              aria-hidden="true"
-            />
-            <span>
-              {isSavingCar
-                ? t.map.car.saving
-                : savedCar
-                  ? t.map.car.myCarBtn
-                  : t.map.car.saveBtn}
-            </span>
-          </button>
-        </div>
 
         {/* Feature A: Saved Car Bottom Card */}
         {savedCar && isCarCardOpen && !draftPin && (

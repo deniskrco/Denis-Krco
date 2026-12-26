@@ -11,27 +11,6 @@ import {
   sanitizePhoneForTel,
 } from '../utils/taxiRadar';
 
-function escapeHtml(raw: string): string {
-  return raw
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#39;');
-}
-
-function getShortTaxiSubLabel(associationName?: string | null, driverCode?: string | null): string | null {
-  const assoc = (associationName ?? '').trim();
-  if (assoc) {
-    return assoc.length > 16 ? `${assoc.slice(0, 15).trim()}…` : assoc;
-  }
-  const code = (driverCode ?? '').trim();
-  if (code) {
-    return code.length > 14 ? `${code.slice(0, 13).trim()}…` : code;
-  }
-  return null;
-}
-
 interface TaxiSingleMarkerProps {
   taxi: TaxiDriverLocation;
   isSelected: boolean;
@@ -52,9 +31,6 @@ const TaxiSingleMarker: React.FC<TaxiSingleMarkerProps> = ({
   const freshnessLabel =
     ageMinutes < 1 ? t.taxi.nearest.freshNow : t.taxi.nearest.freshMinsAgo(ageMinutes);
 
-  const freshnessDotColor =
-    ageMinutes <= 5 ? '#16a34a' : ageMinutes <= 15 ? '#f59e0b' : '#64748b';
-
   const distanceMeters = userLocation
     ? calculateDistanceMeters(userLocation, { lat: taxi.lat, lng: taxi.lng })
     : null;
@@ -62,103 +38,48 @@ const TaxiSingleMarker: React.FC<TaxiSingleMarkerProps> = ({
   const telHref = sanitizePhoneForTel(taxi.phone);
   const mapsUrl = buildTaxiGoogleMapsUrl(taxi, userLocation);
 
-  const freshnessCompact =
-    ageMinutes < 1 ? t.taxi.nearest.freshCompactLive : `${ageMinutes}m`;
-  const isFreshLive = ageMinutes < 1;
-
   const icon = useMemo(() => {
-    const subLabel = getShortTaxiSubLabel(taxi.association_name, taxi.driver_code);
-    const selectedScale = isSelected ? 'transform:scale(1.06);' : '';
-    const badgeShadow = isSelected
-      ? '0 0 0 1.5px rgba(255,255,255,0.95), 0 0 0 3px rgba(245,158,11,0.8), 0 3px 8px rgba(15,23,42,0.42)'
-      : '0 0 0 1px rgba(255,255,255,0.95), 0 2px 5px rgba(15,23,42,0.34)';
-    const freshTextColor = isFreshLive ? '#047857' : ageMinutes <= 5 ? '#b45309' : '#475569';
-
-    const labelParts = subLabel
-      ? `<span style="overflow:hidden;text-overflow:ellipsis;">${escapeHtml(subLabel)}</span><span style="color:#94a3b8;font-weight:700;flex-shrink:0;">·</span><span style="color:${freshTextColor};font-weight:800;flex-shrink:0;">${escapeHtml(freshnessCompact)}</span>`
-      : `<span style="color:${freshTextColor};font-weight:800;flex-shrink:0;">${escapeHtml(freshnessCompact)}</span>`;
-
-    const pillHtml = `
-      <div style="
-        pointer-events:auto;
-        cursor:pointer;
-        user-select:none;
-        margin-top:1.5px;
-        display:inline-flex;
-        align-items:center;
-        gap:2px;
-        max-width:78px;
-        padding:1px 4px;
-        border-radius:9999px;
-        background:rgba(255,255,255,0.96);
-        backdrop-filter:blur(6px);
-        -webkit-backdrop-filter:blur(6px);
-        border:1px solid #b45309;
-        box-shadow:0 1.5px 4px rgba(15,23,42,0.24);
-        color:#0f172a;
-        font-size:6.5px;
-        font-weight:800;
-        line-height:1.1;
-        letter-spacing:0.01em;
-        white-space:nowrap;
-        overflow:hidden;
-      ">
-        <span style="width:3.5px;height:3.5px;border-radius:9999px;background:${freshnessDotColor};flex-shrink:0;"></span>
-        ${labelParts}
-      </div>
-    `;
+    const scale = isSelected ? 'transform:scale(1.12);' : '';
+    const strokeWidth = isSelected ? '2.5' : '2';
 
     return L.divIcon({
       className: 'curbfree-div-icon',
       html: `
-        <div style="position:relative;width:86px;height:32px;padding-top:1.5px;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;pointer-events:none;font-family:system-ui,-apple-system,sans-serif;">
-          <div style="position:relative;width:28px;height:15px;pointer-events:auto;cursor:pointer;user-select:none;${selectedScale}">
-            <div style="
-              width:28px;
-              height:15px;
-              border-radius:4px;
-              border:1px solid #0f172a;
-              overflow:hidden;
-              display:flex;
-              flex-direction:column;
-              background:linear-gradient(180deg,#fef08a 0%,#facc15 100%);
-              box-shadow:${badgeShadow};
-            ">
-              <div style="
-                flex:1;
-                display:flex;
-                align-items:center;
-                justify-content:center;
-              ">
-                <span style="color:#0f172a;font-size:6px;font-weight:900;letter-spacing:0.04em;line-height:1;">TAKSI</span>
-              </div>
-              <div style="
-                height:3px;
-                width:100%;
-                background:conic-gradient(#0f172a 90deg,#facc15 90deg 180deg,#0f172a 180deg 270deg,#facc15 270deg) 0 0 / 3px 3px;
-                border-top:0.5px solid rgba(15,23,42,0.28);
-              "></div>
-            </div>
+        <div style="position:relative;width:54px;height:52px;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;pointer-events:none;font-family:'Plus Jakarta Sans',system-ui,-apple-system,sans-serif;">
+          <div style="display:flex;flex-direction:column;align-items:center;pointer-events:auto;cursor:pointer;user-select:none;transform-origin:center bottom;${scale}filter:drop-shadow(0 2px 3px rgba(15,23,42,0.28));">
             <span style="
-              position:absolute;
-              right:-2px;
-              bottom:-2px;
-              width:5px;
-              height:5px;
-              border-radius:9999px;
-              background:${freshnessDotColor};
-              border:1px solid #ffffff;
-              box-shadow:0 1px 2px rgba(15,23,42,0.35);
-            "></span>
+              margin-bottom:2px;
+              padding:1px 5px;
+              border-radius:4px;
+              background:#facc15;
+              border:1.5px solid #111827;
+              color:#111827;
+              font-size:8px;
+              font-weight:900;
+              line-height:1.15;
+              letter-spacing:0.04em;
+              white-space:nowrap;
+            ">TAXI</span>
+            <svg width="26" height="33" viewBox="0 0 30 38" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+              <path d="M15 36.5C15 36.5 28 24.4 28 14.5C28 7.3203 22.1797 1.5 15 1.5C7.8203 1.5 2 7.3203 2 14.5C2 24.4 15 36.5 15 36.5Z" fill="#facc15" stroke="#111827" stroke-width="${strokeWidth}" stroke-linejoin="round"/>
+              <g transform="translate(8,7.5)" stroke="#111827" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" fill="none">
+                <path d="M5 1.5h4"/>
+                <path d="m12.8 4.6-1.2 1.2-1-2.2A1.4 1.4 0 0 0 9.3 2.8H4.7a1.4 1.4 0 0 0-1.3.8l-1 2.2-1.2-1.2"/>
+                <rect width="12" height="5.6" x="1" y="5.8" rx="1.4"/>
+                <circle cx="3.6" cy="8.6" r="0.5" fill="#111827"/>
+                <circle cx="10.4" cy="8.6" r="0.5" fill="#111827"/>
+                <path d="M2.5 11.4v1.4"/>
+                <path d="M11.5 11.4v1.4"/>
+              </g>
+            </svg>
           </div>
-          ${pillHtml}
         </div>
       `,
-      iconSize: [86, 32],
-      iconAnchor: [43, 9],
-      popupAnchor: [0, -9],
+      iconSize: [54, 52],
+      iconAnchor: [27, 50],
+      popupAnchor: [0, -48],
     });
-  }, [ageMinutes, freshnessCompact, freshnessDotColor, isFreshLive, isSelected, taxi.association_name, taxi.driver_code]);
+  }, [isSelected]);
 
   return (
     <Marker

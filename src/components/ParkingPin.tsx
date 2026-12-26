@@ -80,17 +80,33 @@ interface ParkingPinProps {
   onAdminDeleteSpot: (spotId: string) => Promise<boolean>;
 }
 
-const CHECK_SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>`;
-const INFINITY_SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 12c-2-2.67-4-4-6-4a4 4 0 1 0 0 8c2 0 4-1.33 6-4Zm0 0c2 2.67 4 4 6 4a4 4 0 0 0 0-8c-2 0-4 1.33-6 4Z"/></svg>`;
-const STORE_SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m2 7 4.41-4.41A2 2 0 0 1 7.83 2h8.34a2 2 0 0 1 1.42.59L22 7"/><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><path d="M15 22v-4a2 2 0 0 0-2-2h-2a2 2 0 0 0-2 2v4"/><path d="M2 7h20"/><path d="M22 7v3a2 2 0 0 1-2 2a2.7 2.7 0 0 1-1.59-.63.7.7 0 0 0-.82 0A2.7 2.7 0 0 1 16 12a2.7 2.7 0 0 1-1.59-.63.7.7 0 0 0-.82 0A2.7 2.7 0 0 1 12 12a2.7 2.7 0 0 1-1.59-.63.7.7 0 0 0-.82 0A2.7 2.7 0 0 1 8 12a2.7 2.7 0 0 1-1.59-.63.7.7 0 0 0-.82 0A2.7 2.7 0 0 1 4 12a2 2 0 0 1-2-2V7"/></svg>`;
-const HOME_SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"/><path d="M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>`;
-const X_SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>`;
-const OCTAGON_ALERT_SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16h.01"/><path d="M12 8v4"/><path d="M15.312 2a2 2 0 0 1 1.414.586l4.688 4.688A2 2 0 0 1 22 8.688v6.624a2 2 0 0 1-.586 1.414l-4.688 4.688a2 2 0 0 1-1.414.586H8.688a2 2 0 0 1-1.414-.586l-4.688-4.688A2 2 0 0 1 2 15.312V8.688a2 2 0 0 1 .586-1.414l4.688-4.688A2 2 0 0 1 8.688 2z"/></svg>`;
-const BAN_SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m4.9 4.9 14.2 14.2"/></svg>`;
-const CONSTRUCTION_SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="6" width="20" height="8" rx="1"/><path d="M17 14v7"/><path d="M7 14v7"/><path d="M17 3v3"/><path d="M7 3v3"/><path d="M10 14 2.3 6.3"/><path d="m14 6 7.7 7.7"/><path d="m8 6 8 8"/></svg>`;
-const ACCESSIBLE_SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="16" cy="4" r="1"/><path d="m18 19 1-7-6 1"/><path d="m5 8 3-3 5.5 3-2.36 3.5"/><path d="M4.24 14.5a5 5 0 0 0 6.88 6"/><path d="M13.76 17.5a5 5 0 0 0-6.88-6"/></svg>`;
-const NEW_PIN_SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="#34d399" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0"/><path d="M12 7v6"/><path d="M9 10h6"/></svg>`;
-const CAR_SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="#fbbf24" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 17h2c.6 0 1-.4 1-1v-3c0-.9-.7-1.7-1.5-1.9C18.7 10.6 16 10 16 10s-1.3-1.4-2.2-2.3c-.5-.4-1.1-.7-1.8-.7H5c-.6 0-1.1.4-1.4.9l-1.4 2.9A3.7 3.7 0 0 0 2 12v4c0 .6.4 1 1 1h2"/><circle cx="7" cy="17" r="2"/><path d="M9 17h6"/><circle cx="17" cy="17" r="2"/></svg>`;
+const CHECK_SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>`;
+const INFINITY_SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 12c-2-2.67-4-4-6-4a4 4 0 1 0 0 8c2 0 4-1.33 6-4Zm0 0c2 2.67 4 4 6 4a4 4 0 0 0 0-8c-2 0-4 1.33-6 4Z"/></svg>`;
+const STORE_SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m2 7 4.41-4.41A2 2 0 0 1 7.83 2h8.34a2 2 0 0 1 1.42.59L22 7"/><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><path d="M15 22v-4a2 2 0 0 0-2-2h-2a2 2 0 0 0-2 2v4"/><path d="M2 7h20"/><path d="M22 7v3a2 2 0 0 1-2 2a2.7 2.7 0 0 1-1.59-.63.7.7 0 0 0-.82 0A2.7 2.7 0 0 1 16 12a2.7 2.7 0 0 1-1.59-.63.7.7 0 0 0-.82 0A2.7 2.7 0 0 1 12 12a2.7 2.7 0 0 1-1.59-.63.7.7 0 0 0-.82 0A2.7 2.7 0 0 1 8 12a2.7 2.7 0 0 1-1.59-.63.7.7 0 0 0-.82 0A2.7 2.7 0 0 1 4 12a2 2 0 0 1-2-2V7"/></svg>`;
+const HOME_SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"/><path d="M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>`;
+const X_SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>`;
+const OCTAGON_ALERT_SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16h.01"/><path d="M12 8v4"/><path d="M15.312 2a2 2 0 0 1 1.414.586l4.688 4.688A2 2 0 0 1 22 8.688v6.624a2 2 0 0 1-.586 1.414l-4.688 4.688a2 2 0 0 1-1.414.586H8.688a2 2 0 0 1-1.414-.586l-4.688-4.688A2 2 0 0 1 2 15.312V8.688a2 2 0 0 1 .586-1.414l4.688-4.688A2 2 0 0 1 8.688 2z"/></svg>`;
+const BAN_SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m4.9 4.9 14.2 14.2"/></svg>`;
+const CONSTRUCTION_SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="6" width="20" height="8" rx="1"/><path d="M17 14v7"/><path d="M7 14v7"/><path d="M17 3v3"/><path d="M7 3v3"/><path d="M10 14 2.3 6.3"/><path d="m14 6 7.7 7.7"/><path d="m8 6 8 8"/></svg>`;
+const ACCESSIBLE_SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="16" cy="4" r="1"/><path d="m18 19 1-7-6 1"/><path d="m5 8 3-3 5.5 3-2.36 3.5"/><path d="M4.24 14.5a5 5 0 0 0 6.88 6"/><path d="M13.76 17.5a5 5 0 0 0-6.88-6"/></svg>`;
+const NEW_PIN_SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0"/><path d="M12 7v6"/><path d="M9 10h6"/></svg>`;
+const CAR_SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#facc15" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 17h2c.6 0 1-.4 1-1v-3c0-.9-.7-1.7-1.5-1.9C18.7 10.6 16 10 16 10s-1.3-1.4-2.2-2.3c-.5-.4-1.1-.7-1.8-.7H5c-.6 0-1.1.4-1.4.9l-1.4 2.9A3.7 3.7 0 0 0 2 12v4c0 .6.4 1 1 1h2"/><circle cx="7" cy="17" r="2"/><path d="M9 17h6"/><circle cx="17" cy="17" r="2"/></svg>`;
+
+function escapePinHtml(value: string): string {
+  return value
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+// Keep unused icon refs harmlessly out of bundle by exporting only used helpers
+void CHECK_SVG;
+void INFINITY_SVG;
+void STORE_SVG;
+void X_SVG;
+void OCTAGON_ALERT_SVG;
 
 export const ParkingPin: React.FC<ParkingPinProps> = ({
   spot,
@@ -241,88 +257,161 @@ export const ParkingPin: React.FC<ParkingPinProps> = ({
       : 1;
 
   const icon = useMemo(() => {
-    let bgHex = '#475569';
-    let borderHex = '#ffffff';
-    let textHex = '#ffffff';
-    let iconSvg = X_SVG;
+    const selectedBorder = isSelected ? '#0f172a' : '#ffffff';
+    const selectedScale = isSelected ? 'transform:scale(1.12);' : '';
+    const dropShadow = 'filter:drop-shadow(0 2px 3px rgba(15,23,42,0.28));';
+    const offerDotHtml = hasDailyOffer
+      ? `<span title="${escapePinHtml(t.pin.dailyOfferTitle)}" style="color:#facc15;font-size:8px;margin-left:1px;line-height:1;">★</span>`
+      : '';
 
-    if (isFreeNow) {
-      bgHex = '#16a34a';
-      iconSvg = CHECK_SVG;
-    } else if (isAlwaysFree) {
-      bgHex = '#2563eb';
-      iconSvg = INFINITY_SVG;
-    } else if (isDisabledSpot) {
-      bgHex = '#0284c7';
-      iconSvg = ACCESSIBLE_SVG;
-    } else if (isVenue) {
-      bgHex = isVenueFull ? '#dc2626' : '#0d9488';
-      iconSvg = STORE_SVG;
-    } else if (isPrivate) {
-      bgHex = spot.isFree ? '#7c3aed' : '#475569';
-      borderHex = spot.isFree ? '#ffffff' : '#fecdd3';
-      iconSvg = HOME_SVG;
-    } else if (isDoNotPark) {
-      bgHex = '#dc2626';
-      iconSvg = OCTAGON_ALERT_SVG;
-    } else if (isNoParking) {
-      bgHex = '#f97316';
-      iconSvg = BAN_SVG;
-    } else if (isRoadworks) {
-      bgHex = '#f59e0b';
-      textHex = '#0f172a';
-      iconSvg = CONSTRUCTION_SVG;
-    } else if (isPolice) {
-      bgHex = '#0f172a';
-      borderHex = '#ffffff';
-      textHex = '#ffffff';
-      iconSvg = POLICE_CAP_PIN_SVG;
-    } else if (isTaken) {
-      bgHex = '#475569';
-      borderHex = '#fecdd3';
-      textHex = '#ffe4e6';
-      iconSvg = X_SVG;
+    // 1. SOS (do_not_park): crisp red triangular pin with white "!" and "SOS" badge (NO pulse/ripple)
+    if (isDoNotPark) {
+      const sosHtml = `
+        <div style="position:relative;transform:translate(-50%,-100%);width:max-content;font-family:'Plus Jakarta Sans',system-ui,sans-serif;">
+          <div style="display:flex;flex-direction:column;align-items:center;cursor:pointer;user-select:none;transform-origin:center bottom;${selectedScale}${dropShadow}">
+            <span style="
+              margin-bottom:2px;
+              padding:1px 5px;
+              border-radius:4px;
+              background:#dc2626;
+              border:1.5px solid ${selectedBorder};
+              color:#ffffff;
+              font-size:8px;
+              font-weight:900;
+              line-height:1.15;
+              letter-spacing:0.05em;
+              white-space:nowrap;
+            ">SOS</span>
+            <svg width="28" height="25" viewBox="0 0 28 25" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+              <path d="M12.3 2.1C13.06 0.8 14.94 0.8 15.7 2.1L26.5 20.6C27.27 21.92 26.32 23.6 24.8 23.6H3.2C1.68 23.6 0.73 21.92 1.5 20.6L12.3 2.1Z" fill="#dc2626" stroke="${selectedBorder}" stroke-width="2" stroke-linejoin="round"/>
+              <path d="M14 8.2V14.6" stroke="#ffffff" stroke-width="2.6" stroke-linecap="round"/>
+              <circle cx="14" cy="18.6" r="1.5" fill="#ffffff"/>
+            </svg>
+          </div>
+        </div>
+      `;
+
+      return L.divIcon({
+        className: 'curbfree-div-icon',
+        html: sosHtml,
+        iconSize: [0, 0],
+        iconAnchor: [0, 0],
+        popupAnchor: [0, -34],
+      });
     }
 
-    const scaleClass = isSelected ? 'scale-125' : 'hover:scale-110';
-    const ringShadow = isSelected
-      ? '0 0 0 2.5px rgba(15, 23, 42, 0.25), 0 3px 8px rgba(15, 23, 42, 0.3)'
-      : '0 2px 5px rgba(15, 23, 42, 0.24)';
+    // 2. PARKING circles (free_now, always_free, venue_parking, taken): solid green #16a34a or red #dc2626 "P"
+    if (isFreeNow || isAlwaysFree || isVenue || isTaken) {
+      let bgHex = '#16a34a';
+      let shortCount = '';
 
-    const offerBadgeHtml = hasDailyOffer
-      ? `<span title="${t.pin.dailyOfferTitle}" style="display:inline-flex;align-items:center;justify-content:center;background:#fbbf24;color:#451a03;border-radius:9999px;padding:0.5px 3px;font-size:6.5px;font-weight:800;line-height:1;">★</span>`
-      : '';
+      if (isFreeNow) {
+        bgHex = '#16a34a';
+        shortCount = `${remaining ?? 45}m`;
+      } else if (isAlwaysFree) {
+        bgHex = '#0284c7';
+        shortCount = '';
+      } else if (isVenue) {
+        if (isVenueFull) {
+          bgHex = '#dc2626';
+          shortCount = '0';
+        } else {
+          bgHex = '#16a34a';
+          shortCount = `${venueAvailable}`;
+        }
+      } else if (isTaken) {
+        bgHex = '#dc2626';
+        shortCount = '';
+      }
 
-    const policeStripeHtml = isPolice
-      ? `<div style="position:absolute;top:0;left:0;right:0;height:2px;background:linear-gradient(90deg,#ef4444 0 50%,#2563eb 50% 100%);pointer-events:none;"></div>`
-      : '';
+      const countPillHtml = shortCount
+        ? `<span style="
+            margin-left:-3px;
+            padding:1px 4px;
+            border-radius:9999px;
+            background:#ffffff;
+            border:1.5px solid ${bgHex};
+            color:${bgHex};
+            font-size:8px;
+            font-weight:800;
+            line-height:1.1;
+            font-variant-numeric:tabular-nums;
+            white-space:nowrap;
+          ">${escapePinHtml(shortCount)}${offerDotHtml}</span>`
+        : hasDailyOffer
+          ? `<span style="margin-left:-3px;padding:1px 3px;border-radius:9999px;background:#ffffff;border:1.5px solid ${bgHex};font-size:8px;line-height:1;">${offerDotHtml}</span>`
+          : '';
 
-    const labelFontStyle = isAlwaysFree
-      ? "font-family:Inter,system-ui,-apple-system,sans-serif;font-size:7.5px;font-weight:700;line-height:1;letter-spacing:-0.01em;"
-      : "font-family:'JetBrains Mono',ui-monospace,monospace;font-size:7.5px;font-weight:700;line-height:1;letter-spacing:-0.02em;font-variant-numeric:tabular-nums;";
-
-    const html = `
-      <div style="position:relative;transform:translate(-50%,-100%);width:max-content;">
-        <div class="curbfree-pin ${scaleClass}" style="opacity:${opacity};display:flex;flex-direction:column;align-items:center;transition:transform 150ms ease;cursor:pointer;user-select:none;">
-          <div style="position:relative;overflow:hidden;display:flex;align-items:center;gap:2.5px;background:${bgHex};color:${textHex};border:1px solid ${borderHex};border-radius:6px;padding:${isPolice ? '3px 4.5px 2px 4px' : '2px 4px'};box-shadow:${ringShadow};white-space:nowrap;">
-            ${policeStripeHtml}
-            ${iconSvg}
-            <span style="${labelFontStyle}">
-              ${labelText}
-            </span>
-            ${offerBadgeHtml}
+      const parkingHtml = `
+        <div style="position:relative;transform:translate(-50%,-50%);width:max-content;font-family:'Plus Jakarta Sans',system-ui,sans-serif;">
+          <div style="opacity:${opacity};display:inline-flex;align-items:center;cursor:pointer;user-select:none;${selectedScale}${dropShadow}">
+            <div style="
+              width:23px;
+              height:23px;
+              border-radius:9999px;
+              background:${bgHex};
+              border:2px solid ${selectedBorder};
+              display:flex;
+              align-items:center;
+              justify-content:center;
+              color:#ffffff;
+              font-size:11px;
+              font-weight:900;
+              line-height:1;
+              flex-shrink:0;
+            ">P</div>
+            ${countPillHtml}
           </div>
-          <div style="width:4.5px;height:4.5px;background:${bgHex};transform:rotate(45deg);margin-top:-2.5px;"></div>
+        </div>
+      `;
+
+      return L.divIcon({
+        className: 'curbfree-div-icon',
+        html: parkingHtml,
+        iconSize: [0, 0],
+        iconAnchor: [0, 0],
+        popupAnchor: [0, -16],
+      });
+    }
+
+    // 3. Other solid round pins (disabled_spot, private_parking, no_parking, roadworks, police)
+    let pinBg = '#475569';
+    let iconSvg = BAN_SVG;
+    let topStripeHtml = '';
+
+    if (isDisabledSpot) {
+      pinBg = '#0284c7';
+      iconSvg = ACCESSIBLE_SVG;
+    } else if (isPrivate) {
+      pinBg = spot.isFree ? '#7c3aed' : '#64748b';
+      iconSvg = HOME_SVG;
+    } else if (isNoParking) {
+      pinBg = '#ea580c';
+      iconSvg = BAN_SVG;
+    } else if (isRoadworks) {
+      pinBg = '#d97706';
+      iconSvg = CONSTRUCTION_SVG;
+    } else if (isPolice) {
+      pinBg = '#1e3a8a';
+      iconSvg = POLICE_CAP_PIN_SVG;
+      topStripeHtml = `<span style="position:absolute;top:0;left:0;right:0;height:3px;background:linear-gradient(90deg,#dc2626 0 50%,#2563eb 50% 100%);"></span>`;
+    }
+
+    const otherHtml = `
+      <div style="position:relative;transform:translate(-50%,-50%);width:max-content;font-family:'Plus Jakarta Sans',system-ui,sans-serif;">
+        <div title="${escapePinHtml(labelText)}" style="opacity:${opacity};position:relative;overflow:hidden;width:24px;height:24px;border-radius:9999px;background:${pinBg};border:2px solid ${selectedBorder};display:flex;align-items:center;justify-content:center;color:#ffffff;cursor:pointer;user-select:none;${selectedScale}${dropShadow}">
+          ${topStripeHtml}
+          ${iconSvg}
         </div>
       </div>
     `;
 
     return L.divIcon({
       className: 'curbfree-div-icon',
-      html,
+      html: otherHtml,
       iconSize: [0, 0],
       iconAnchor: [0, 0],
-      popupAnchor: [0, -18],
+      popupAnchor: [0, -16],
     });
   }, [
     hasDailyOffer,
@@ -340,8 +429,10 @@ export const ParkingPin: React.FC<ParkingPinProps> = ({
     isVenueFull,
     labelText,
     opacity,
+    remaining,
     spot.isFree,
     t.pin.dailyOfferTitle,
+    venueAvailable,
   ]);
 
   const defaultHeading = isFreeNow
@@ -1392,13 +1483,13 @@ export const UserLocationBeacon: React.FC<UserLocationBeaconProps> = ({ position
       L.divIcon({
         className: 'curbfree-div-icon',
         html: `
-          <div style="position:relative;display:flex;width:18px;height:18px;align-items:center;justify-content:center;">
-            <span class="animate-ping" style="position:absolute;width:18px;height:18px;border-radius:9999px;background:rgba(59,130,246,0.28);"></span>
-            <span style="position:relative;width:10px;height:10px;border-radius:9999px;border:1.5px solid #ffffff;background:#2563eb;box-shadow:0 1px 4px rgba(15,23,42,0.3);"></span>
+          <div style="position:relative;display:flex;width:24px;height:24px;align-items:center;justify-content:center;">
+            <span style="position:absolute;inset:2px;border-radius:9999px;background:rgba(2,132,199,0.2);"></span>
+            <span style="position:relative;width:11px;height:11px;border-radius:9999px;border:2px solid #ffffff;background:#0284c7;box-shadow:0 1px 3px rgba(15,23,42,0.35);"></span>
           </div>
         `,
-        iconSize: [18, 18],
-        iconAnchor: [9, 9],
+        iconSize: [24, 24],
+        iconAnchor: [12, 12],
       }),
     []
   );
@@ -1426,13 +1517,13 @@ export const SavedCarPin: React.FC<SavedCarPinProps> = ({ position, onSelect }) 
       L.divIcon({
         className: 'curbfree-div-icon',
         html: `
-          <div style="position:relative;transform:translate(-50%,-100%);width:max-content;">
-            <div style="display:flex;flex-direction:column;align-items:center;cursor:pointer;user-select:none;">
-              <div style="display:flex;align-items:center;gap:3px;border-radius:7px;border:1.5px solid #fbbf24;background:#0f172a;padding:2.5px 5px;color:#ffffff;box-shadow:0 3px 8px rgba(15,23,42,0.34);white-space:nowrap;">
+          <div style="position:relative;transform:translate(-50%,-100%);width:max-content;font-family:'Plus Jakarta Sans',system-ui,sans-serif;">
+            <div style="display:flex;flex-direction:column;align-items:center;cursor:pointer;user-select:none;filter:drop-shadow(0 2px 3px rgba(15,23,42,0.3));">
+              <div style="display:flex;align-items:center;gap:3.5px;border-radius:6px;border:1.5px solid #facc15;background:#0f172a;padding:2.5px 6px;color:#facc15;white-space:nowrap;">
                 ${CAR_SVG}
-                <span style="font-size:7.5px;font-weight:800;line-height:1;letter-spacing:0.01em;">${t.pin.myCarMarkerBadge}</span>
+                <span style="font-size:8.5px;font-weight:900;line-height:1.1;letter-spacing:0.03em;">${escapePinHtml(t.pin.myCarMarkerBadge)}</span>
               </div>
-              <div style="width:5px;height:5px;background:#0f172a;border-right:1.5px solid #fbbf24;border-bottom:1.5px solid #fbbf24;transform:rotate(45deg);margin-top:-3px;"></div>
+              <div style="width:6px;height:6px;background:#0f172a;border-right:1.5px solid #facc15;border-bottom:1.5px solid #facc15;transform:rotate(45deg);margin-top:-3.5px;"></div>
             </div>
           </div>
         `,
@@ -1466,13 +1557,13 @@ export const DraftSpotPin: React.FC<DraftSpotPinProps> = ({ position }) => {
       L.divIcon({
         className: 'curbfree-div-icon',
         html: `
-          <div style="position:relative;transform:translate(-50%,-100%);width:max-content;">
-            <div class="animate-bounce" style="display:flex;flex-direction:column;align-items:center;">
-              <div style="display:flex;align-items:center;gap:3px;border-radius:7px;border:1.5px solid #ffffff;background:#0f172a;padding:2.5px 5px;color:#ffffff;box-shadow:0 3px 8px rgba(15,23,42,0.34);white-space:nowrap;">
+          <div style="position:relative;transform:translate(-50%,-100%);width:max-content;font-family:'Plus Jakarta Sans',system-ui,sans-serif;">
+            <div style="display:flex;flex-direction:column;align-items:center;filter:drop-shadow(0 2px 3px rgba(15,23,42,0.3));">
+              <div style="display:flex;align-items:center;gap:3px;border-radius:6px;border:2px solid #ffffff;background:#16a34a;padding:2.5px 6px;color:#ffffff;white-space:nowrap;">
                 ${NEW_PIN_SVG}
-                <span style="font-size:7.5px;font-weight:700;line-height:1;">${t.pin.newPinBadge}</span>
+                <span style="font-size:8.5px;font-weight:800;line-height:1.1;">${escapePinHtml(t.pin.newPinBadge)}</span>
               </div>
-              <div style="width:5px;height:5px;background:#0f172a;transform:rotate(45deg);margin-top:-2.5px;"></div>
+              <div style="width:6px;height:6px;background:#16a34a;border-right:2px solid #ffffff;border-bottom:2px solid #ffffff;transform:rotate(45deg);margin-top:-3.5px;"></div>
             </div>
           </div>
         `,

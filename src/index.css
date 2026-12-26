@@ -18,19 +18,55 @@
 
 .leaflet-container {
   font-family: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif;
-  background-color: #f1f5f9;
+  background-color: #e5e7eb;
 }
 
-.curbfree-div-icon {
+.curbfree-div-icon,
+.parkingsabac-bus-marker {
   background: transparent;
   border: none;
+}
+
+/* Clean high-contrast styling for built-in Leaflet zoom & attribution controls */
+.leaflet-control-zoom {
+  border: 1px solid #cbd5e1 !important;
+  border-radius: 12px !important;
+  overflow: hidden;
+  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.14) !important;
+}
+
+.leaflet-control-zoom a {
+  background-color: rgba(255, 255, 255, 0.96) !important;
+  color: #0f172a !important;
+  border-bottom: 1px solid #e2e8f0 !important;
+  transition: background-color 150ms ease, color 150ms ease;
+}
+
+.leaflet-control-zoom a:hover {
+  background-color: #f1f5f9 !important;
+  color: #0284c7 !important;
+}
+
+.leaflet-control-zoom a:last-child {
+  border-bottom: none !important;
+}
+
+.leaflet-control-attribution {
+  background: rgba(255, 255, 255, 0.88) !important;
+  color: #475569 !important;
+  border-top-left-radius: 8px;
+  font-size: 9px !important;
+}
+
+.leaflet-control-attribution a {
+  color: #0284c7 !important;
 }
 
 .leaflet-popup-content-wrapper {
   border-radius: 16px;
   padding: 2px;
-  box-shadow: 0 18px 40px rgba(15, 23, 42, 0.22);
-  border: 1px solid #e2e8f0;
+  box-shadow: 0 14px 32px rgba(15, 23, 42, 0.2);
+  border: 1px solid #cbd5e1;
 }
 
 .leaflet-popup-content {

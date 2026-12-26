@@ -252,8 +252,8 @@ export default function App() {
             aria-label={lang === 'en' ? 'Quick FAQ / Help' : 'Brza pitanja / Pomoć'}
             className="inline-flex min-h-[34px] shrink-0 items-center justify-center gap-1.5 rounded-xl border border-white/25 bg-slate-900/75 px-3 py-1.5 text-[11px] font-semibold text-white shadow-lg shadow-slate-950/25 backdrop-blur-md transition-all hover:border-white/40 hover:bg-slate-900/90 active:scale-[0.98] whitespace-nowrap cursor-pointer lg:min-h-[36px] lg:px-3.5 lg:py-2 lg:text-xs"
           >
-            <HelpCircle className="h-3.5 w-3.5 shrink-0 text-white" aria-hidden="true" />
-            <span>{lang === 'en' ? 'Help' : 'Pomoć'}</span>
+            <HelpCircle className="h-3.5 w-3.5 shrink-0 text-cyan-300" aria-hidden="true" />
+            <span>{lang === 'en' ? 'Help / FAQ' : 'Pomoć / FAQ'}</span>
           </button>
           <InstagramContactButton className="flex-1 min-h-[34px] py-1.5 px-2.5 text-[11px] lg:flex-none lg:min-h-[36px] lg:px-3.5 lg:py-2 lg:text-xs" />
         </div>
