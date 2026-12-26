@@ -4,6 +4,7 @@ import { useLanguage } from '../i18n/LanguageContext';
 import { INSTAGRAM_DM_URL } from './InstagramContactButton';
 import { AppLogo } from './AppLogo';
 import { EmergencyContactsCard } from './EmergencyContactsCard';
+import { DiagnosticsPanel } from './DiagnosticsPanel';
 
 interface QuickFaqModalProps {
   isOpen: boolean;
@@ -198,6 +199,7 @@ export const QuickFaqModal: React.FC<QuickFaqModalProps> = ({ isOpen, onClose })
   const { lang } = useLanguage();
   const [query, setQuery] = useState('');
   const [openId, setOpenId] = useState<number | null>(1);
+  const [showDiagnostics, setShowDiagnostics] = useState(false);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -382,8 +384,19 @@ export const QuickFaqModal: React.FC<QuickFaqModalProps> = ({ isOpen, onClose })
             })
           )}
 
-          <div className="pt-2">
+          <div className="pt-2 space-y-2">
             <EmergencyContactsCard tone="dark" />
+
+            <button
+              type="button"
+              onClick={() => setShowDiagnostics((prev) => !prev)}
+              aria-expanded={showDiagnostics}
+              className="flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-amber-400/35 bg-amber-500/10 px-3 py-2 text-[11px] font-bold text-amber-200 transition-colors hover:bg-amber-500/20"
+            >
+              <span>{showDiagnostics ? 'Sakrij dijagnostiku' : 'Dijagnostika'}</span>
+            </button>
+
+            {showDiagnostics && <DiagnosticsPanel tone="dark" />}
           </div>
         </div>
 

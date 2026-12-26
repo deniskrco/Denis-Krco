@@ -18,6 +18,7 @@ import { useLanguage } from '../i18n/LanguageContext';
 import type { TaxiDriverLocation } from '../types/parking';
 import { getFriendlyErrorMessage, isNetworkError } from '../utils/networkError';
 import { calculateDistanceMeters, formatDistance } from '../utils/session';
+import { getCurrentPositionWithFallback } from '../utils/geoProximity';
 import { FreshnessBanner } from './FreshnessBanner';
 import {
   buildTaxiGoogleMapsUrl,
@@ -146,11 +147,10 @@ export const TaxiRadarDrawer: React.FC<TaxiRadarDrawerProps> = ({
 
       try {
         const position = await new Promise<GeolocationPosition>((resolve, reject) => {
-          navigator.geolocation.getCurrentPosition(resolve, reject, {
-            enableHighAccuracy: true,
-            timeout: 12000,
-            maximumAge: 5000,
-          });
+          getCurrentPositionWithFallback(
+            (pos) => resolve(pos),
+            (err) => reject(err)
+          );
         });
 
         const lat = position.coords.latitude;

@@ -70,6 +70,7 @@ import {
   unlockVenuePin,
   type SavedCarLocation,
 } from '../utils/session';
+import { getCurrentPositionWithFallback } from '../utils/geoProximity';
 import { DraftSpotPin, ParkingPin, SavedCarPin, UserLocationBeacon } from './ParkingPin';
 import { CreateSpotSheet } from './CreateSpotSheet';
 import { SosPlateModal } from './SosPlateModal';
@@ -132,11 +133,6 @@ interface ParkingMapViewProps {
 // Default center: Šabac, Serbia
 const DEFAULT_CENTER: [number, number] = [44.7553, 19.6923];
 const DEFAULT_ZOOM = 15;
-const USER_GEOLOCATION_OPTIONS: PositionOptions = {
-  enableHighAccuracy: false,
-  timeout: 5000,
-  maximumAge: 60000,
-};
 
 interface MapControllerProps {
   onMapReady: (map: L.Map) => void;
@@ -377,7 +373,7 @@ export const ParkingMapView: React.FC<ParkingMapViewProps> = ({
       locationRequestInFlightRef.current = true;
       setIsLocating(true);
       setGeoWarning(null);
-      navigator.geolocation.getCurrentPosition(
+      getCurrentPositionWithFallback(
         (pos) => {
           if (reqId !== locationRequestSeqRef.current) return;
           locationRequestInFlightRef.current = false;
@@ -406,8 +402,7 @@ export const ParkingMapView: React.FC<ParkingMapViewProps> = ({
               err.code === 1 ? tRef.current.map.gpsDenied : tRef.current.map.gpsUnavailable
             );
           }
-        },
-        USER_GEOLOCATION_OPTIONS
+        }
       );
     },
     [flyToCoords]
@@ -433,7 +428,7 @@ export const ParkingMapView: React.FC<ParkingMapViewProps> = ({
 
     setIsSavingCar(true);
     setGeoWarning(null);
-    navigator.geolocation.getCurrentPosition(
+    getCurrentPositionWithFallback(
       (pos) => {
         const nextCar: SavedCarLocation = {
           lat: pos.coords.latitude,
@@ -453,8 +448,7 @@ export const ParkingMapView: React.FC<ParkingMapViewProps> = ({
         setGeoWarning(
           err.code === 1 ? tRef.current.map.gpsCarDenied : tRef.current.map.gpsCarUnavailable
         );
-      },
-      USER_GEOLOCATION_OPTIONS
+      }
     );
   }, [flyToCoords, isSavingCar, savedCar, showToast]);
 
@@ -578,7 +572,7 @@ export const ParkingMapView: React.FC<ParkingMapViewProps> = ({
       const reqId = ++locationRequestSeqRef.current;
       locationRequestInFlightRef.current = true;
       setIsLocating(true);
-      navigator.geolocation.getCurrentPosition(
+      getCurrentPositionWithFallback(
         (pos) => {
           if (reqId !== locationRequestSeqRef.current) return;
           locationRequestInFlightRef.current = false;
@@ -601,8 +595,7 @@ export const ParkingMapView: React.FC<ParkingMapViewProps> = ({
             lng: centerCoords.lng,
             sourceKind: 'center',
           });
-        },
-        USER_GEOLOCATION_OPTIONS
+        }
       );
     } else {
       setDraftPin({

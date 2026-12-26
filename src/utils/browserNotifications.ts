@@ -45,11 +45,13 @@ export function getNotificationPermission(): BrowserNotificationPermission {
 }
 
 export function getNotificationsEnabledPreference(): boolean {
+  if (getNotificationPermission() !== 'granted') return false;
   if (typeof window === 'undefined') return false;
   try {
-    return window.localStorage.getItem(NOTIFICATIONS_ENABLED_STORAGE_KEY) === '1';
+    return window.localStorage.getItem(NOTIFICATIONS_ENABLED_STORAGE_KEY) !== '0';
   } catch {
-    return false;
+    // In Incognito/private mode where localStorage is blocked, trust real browser permission
+    return true;
   }
 }
 
@@ -60,7 +62,7 @@ export function setNotificationsEnabledPreference(enabled: boolean): void {
       if (getNotificationPermission() !== 'granted') return;
       window.localStorage.setItem(NOTIFICATIONS_ENABLED_STORAGE_KEY, '1');
     } else {
-      window.localStorage.removeItem(NOTIFICATIONS_ENABLED_STORAGE_KEY);
+      window.localStorage.setItem(NOTIFICATIONS_ENABLED_STORAGE_KEY, '0');
     }
     notifyPreferenceChanged();
   } catch {
@@ -135,11 +137,11 @@ export async function showBrowserNotificationDetailed(
   if (!isNotificationSupported()) {
     return { ok: false, via: 'unsupported' };
   }
-  if (!getNotificationsEnabledPreference()) {
-    return { ok: false, via: 'disabled' };
-  }
   if (getNotificationPermission() !== 'granted') {
     return { ok: false, via: 'permission_not_granted' };
+  }
+  if (!getNotificationsEnabledPreference()) {
+    return { ok: false, via: 'disabled' };
   }
 
   const title = payload.title.trim();

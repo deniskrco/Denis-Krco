@@ -4,7 +4,10 @@ import App from './App.tsx';
 import { AdminProvider } from './context/AdminContext.tsx';
 import { LanguageProvider } from './i18n/LanguageContext.tsx';
 import { updatePushPipelineStatus } from './utils/sosDiagnostics.ts';
+import { installRuntimeErrorCapture } from './utils/runtimeErrors.ts';
 import './index.css';
+
+installRuntimeErrorCapture();
 
 createRoot(document.getElementById('root')!).render(
   <LanguageProvider>

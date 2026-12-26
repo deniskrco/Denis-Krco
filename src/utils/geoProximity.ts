@@ -13,10 +13,25 @@ export class GeoProximityError extends Error {
   }
 }
 
+export type GpsAccuracyMode = 'high' | 'low';
+
+export const GPS_HIGH_ACCURACY_OPTIONS: PositionOptions = {
+  enableHighAccuracy: true,
+  timeout: 10000,
+  maximumAge: 5000,
+};
+
+export const GPS_LOW_ACCURACY_FALLBACK_OPTIONS: PositionOptions = {
+  enableHighAccuracy: false,
+  timeout: 15000,
+  maximumAge: 60000,
+};
+
 export interface FreshGpsReading {
   lat: number;
   lng: number;
   accuracy: number;
+  accuracyMode?: GpsAccuracyMode;
 }
 
 export interface ProximityCheckResult {
@@ -24,6 +39,37 @@ export interface ProximityCheckResult {
   reading: FreshGpsReading;
   distanceMeters: number | null;
   allowedMeters: number;
+}
+
+/**
+ * Calls navigator.geolocation.getCurrentPosition with a two-stage fallback:
+ * 1. High accuracy ({ enableHighAccuracy: true, timeout: 10000, maximumAge: 5000 })
+ * 2. If TIMEOUT (3) or POSITION_UNAVAILABLE (2), automatically retries once with
+ *    low accuracy ({ enableHighAccuracy: false, timeout: 15000, maximumAge: 60000 }).
+ */
+export function getCurrentPositionWithFallback(
+  onSuccess: (position: GeolocationPosition, accuracyMode: GpsAccuracyMode) => void,
+  onError: (error: GeolocationPositionError) => void
+): void {
+  if (typeof navigator === 'undefined' || !navigator.geolocation) {
+    return;
+  }
+
+  navigator.geolocation.getCurrentPosition(
+    (position) => onSuccess(position, 'high'),
+    (error) => {
+      if (error.code === 2 || error.code === 3) {
+        navigator.geolocation.getCurrentPosition(
+          (fallbackPos) => onSuccess(fallbackPos, 'low'),
+          (fallbackErr) => onError(fallbackErr),
+          GPS_LOW_ACCURACY_FALLBACK_OPTIONS
+        );
+        return;
+      }
+      onError(error);
+    },
+    GPS_HIGH_ACCURACY_OPTIONS
+  );
 }
 
 /**
@@ -64,7 +110,7 @@ export function computeAllowedProximityMeters(accuracy?: number | null): number 
 }
 
 /**
- * Requests a fresh high-accuracy GPS fix from the browser.
+ * Requests a fresh GPS fix using the two-stage high -> low accuracy fallback.
  * Never allows bypassing when permission is denied or geolocation fails.
  */
 export function requestFreshGpsPosition(): Promise<FreshGpsReading> {
@@ -78,8 +124,8 @@ export function requestFreshGpsPosition(): Promise<FreshGpsReading> {
   }
 
   return new Promise<FreshGpsReading>((resolve, reject) => {
-    navigator.geolocation.getCurrentPosition(
-      (position) => {
+    getCurrentPositionWithFallback(
+      (position, accuracyMode) => {
         const { latitude, longitude, accuracy } = position.coords;
         if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) {
           reject(
@@ -94,6 +140,7 @@ export function requestFreshGpsPosition(): Promise<FreshGpsReading> {
           lat: latitude,
           lng: longitude,
           accuracy: Number.isFinite(accuracy) ? accuracy : 0,
+          accuracyMode,
         });
       },
       (error) => {
@@ -104,11 +151,6 @@ export function requestFreshGpsPosition(): Promise<FreshGpsReading> {
         } else {
           reject(new GeoProximityError('unavailable', 'Location unavailable.'));
         }
-      },
-      {
-        enableHighAccuracy: false,
-        timeout: 5000,
-        maximumAge: 60000,
       }
     );
   });
