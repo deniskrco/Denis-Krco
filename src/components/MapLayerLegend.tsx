@@ -1,5 +1,5 @@
 import React from 'react';
-import { Accessibility, Bus, Car, CarTaxiFront, Layers, X } from 'lucide-react';
+import { Accessibility, Bus, Car, CarTaxiFront, Layers, MessageSquare, X } from 'lucide-react';
 import { useLanguage } from '../i18n/LanguageContext';
 import { PoliceIcon } from './PoliceIcon';
 
@@ -11,6 +11,7 @@ interface MapLayerLegendProps {
   showTaxiLayer: boolean;
   showPoliceLayer: boolean;
   showOsiLayer: boolean;
+  showZonesLayer: boolean;
   isBusTrackingDisabled: boolean;
   parkingCount: number;
   busCount: number;
@@ -18,11 +19,13 @@ interface MapLayerLegendProps {
   policeCount: number;
   osiCount: number;
   osiTotalSpaces: number;
+  zonesCount: number;
   onToggleParking: () => void;
   onToggleBus: () => void;
   onToggleTaxi: () => void;
   onTogglePolice: () => void;
   onToggleOsi: () => void;
+  onOpenZones: () => void;
 }
 
 export const MapLayerLegend: React.FC<MapLayerLegendProps> = ({
@@ -33,6 +36,7 @@ export const MapLayerLegend: React.FC<MapLayerLegendProps> = ({
   showTaxiLayer,
   showPoliceLayer,
   showOsiLayer,
+  showZonesLayer,
   isBusTrackingDisabled,
   parkingCount,
   busCount,
@@ -40,19 +44,26 @@ export const MapLayerLegend: React.FC<MapLayerLegendProps> = ({
   policeCount,
   osiCount,
   osiTotalSpaces,
+  zonesCount,
   onToggleParking,
   onToggleBus,
   onToggleTaxi,
   onTogglePolice,
   onToggleOsi,
+  onOpenZones,
 }) => {
   const { lang, t } = useLanguage();
   const l = t.map.layerLegend;
-  const osiLabel = lang === 'en' ? 'OSI' : 'OSI';
+  const osiLabel = 'OSI';
   const osiTitle =
     lang === 'en'
       ? `Accessible parking (${osiCount} locations · ${osiTotalSpaces} spaces)`
       : `OSI parking (${osiCount} lokacije · ${osiTotalSpaces} mesta)`;
+  const zonesLabel = lang === 'en' ? 'Zones / SMS' : 'Zone / SMS';
+  const zonesTitle =
+    lang === 'en'
+      ? `Parking zones & SMS (${zonesCount} streets)`
+      : `Parking zone i SMS (${zonesCount} ulica)`;
 
   if (!isOpen) {
     return (
@@ -79,7 +90,7 @@ export const MapLayerLegend: React.FC<MapLayerLegendProps> = ({
     <div
       role="region"
       aria-label={l.ariaLabel}
-      className="pointer-events-auto flex items-center gap-0.5 rounded-full border border-slate-300 bg-white/95 p-1 shadow-md sm:gap-1"
+      className="pointer-events-auto flex flex-wrap items-center gap-0.5 rounded-2xl border border-slate-300 bg-white/95 p-1 shadow-md sm:flex-nowrap sm:gap-1 sm:rounded-full"
     >
       <button
         type="button"
@@ -113,6 +124,21 @@ export const MapLayerLegend: React.FC<MapLayerLegendProps> = ({
         <Accessibility className="h-3 w-3 shrink-0 sm:h-3.5 sm:w-3.5" aria-hidden="true" />
         <span className="hidden sm:inline">{osiLabel}</span>
         <span className="font-mono text-[10px] tabular-nums sm:text-[11px]">{osiCount}</span>
+      </button>
+
+      <button
+        type="button"
+        onClick={onOpenZones}
+        aria-label={zonesTitle}
+        title={zonesTitle}
+        className={`inline-flex h-7 cursor-pointer items-center gap-1 rounded-full border px-2 text-[10px] font-bold whitespace-nowrap transition-colors sm:h-8 sm:px-2.5 sm:text-[11px] ${
+          showZonesLayer
+            ? 'border-red-600 bg-red-600 text-white'
+            : 'border-slate-200 bg-slate-100 text-slate-800 hover:bg-slate-200'
+        }`}
+      >
+        <MessageSquare className="h-3 w-3 shrink-0 sm:h-3.5 sm:w-3.5" aria-hidden="true" />
+        <span>{zonesLabel}</span>
       </button>
 
       {!isBusTrackingDisabled && (

@@ -79,6 +79,9 @@ import { BusLinesDrawer } from './BusLinesDrawer';
 import { MapLayerLegend } from './MapLayerLegend';
 import { OsiParkingLayer } from './OsiParkingLayer';
 import { OSI_TOTAL_SPACES, osiParkingSpots } from '../data/osiParkingSpots';
+import { ParkingZonesLayer } from './ParkingZonesLayer';
+import { ParkingZonesDrawer } from './ParkingZonesDrawer';
+import { parkingZonesSabac, type ParkingZoneStreet } from '../data/parkingZonesSabac';
 import {
   RoutePreviewCard,
   getRouteKindColor,
@@ -180,6 +183,7 @@ export const ParkingMapView: React.FC<ParkingMapViewProps> = ({
 
   const mapRef = useRef<L.Map | null>(null);
   const markerRefs = useRef<Record<string, L.Marker | null>>({});
+  const zoneMarkerRefs = useRef<Record<string, L.Marker | null>>({});
 
   const [tileStatus, setTileStatus] = useState<'loading' | 'ready' | 'slow'>('loading');
   const hasLoadedAnyTileRef = useRef(false);
@@ -272,6 +276,9 @@ export const ParkingMapView: React.FC<ParkingMapViewProps> = ({
   const [showParkingLayer, setShowParkingLayer] = useState(true);
   const [showOsiLayer, setShowOsiLayer] = useState(true);
   const [selectedOsiSpotId, setSelectedOsiSpotId] = useState<string | null>(null);
+  const [showZonesLayer, setShowZonesLayer] = useState(false);
+  const [isZonesDrawerOpen, setIsZonesDrawerOpen] = useState(false);
+  const [selectedZoneStreetId, setSelectedZoneStreetId] = useState<string | null>(null);
   const [showTaxiLayer, setShowTaxiLayer] = useState(true);
   const [showPoliceLayer, setShowPoliceLayer] = useState(true);
   const [isLegendOpen, setIsLegendOpen] = useState(true);
@@ -329,6 +336,14 @@ export const ParkingMapView: React.FC<ParkingMapViewProps> = ({
       markerRefs.current[spotId] = marker;
     } else {
       delete markerRefs.current[spotId];
+    }
+  }, []);
+
+  const registerZoneMarkerRef = useCallback((id: string, marker: L.Marker | null) => {
+    if (marker) {
+      zoneMarkerRefs.current[id] = marker;
+    } else {
+      delete zoneMarkerRefs.current[id];
     }
   }, []);
 
@@ -1445,7 +1460,20 @@ export const ParkingMapView: React.FC<ParkingMapViewProps> = ({
               selectedSpotId={selectedOsiSpotId}
               onSelectSpot={(spot) => {
                 setSelectedSpotId(null);
+                setSelectedZoneStreetId(null);
                 setSelectedOsiSpotId(spot.id);
+              }}
+            />
+          )}
+
+          {showZonesLayer && (
+            <ParkingZonesLayer
+              selectedZoneStreetId={selectedZoneStreetId}
+              registerMarkerRef={registerZoneMarkerRef}
+              onSelectStreet={(street: ParkingZoneStreet) => {
+                setSelectedSpotId(null);
+                setSelectedOsiSpotId(null);
+                setSelectedZoneStreetId(street.id);
               }}
             />
           )}
@@ -1719,6 +1747,7 @@ export const ParkingMapView: React.FC<ParkingMapViewProps> = ({
               onToggleOpen={() => setIsLegendOpen((prev) => !prev)}
               showParkingLayer={showParkingLayer}
               showOsiLayer={showOsiLayer}
+              showZonesLayer={showZonesLayer}
               showBusLayer={showBusLayer}
               showTaxiLayer={showTaxiLayer}
               showPoliceLayer={showPoliceLayer}
@@ -1726,11 +1755,16 @@ export const ParkingMapView: React.FC<ParkingMapViewProps> = ({
               parkingCount={Math.max(0, counts.all - counts.policeCount)}
               osiCount={osiParkingSpots.length}
               osiTotalSpaces={OSI_TOTAL_SPACES}
+              zonesCount={parkingZonesSabac.length}
               busCount={buses.length}
               taxiCount={taxis.length}
               policeCount={counts.policeCount}
               onToggleParking={() => setShowParkingLayer((prev) => !prev)}
               onToggleOsi={() => setShowOsiLayer((prev) => !prev)}
+              onOpenZones={() => {
+                setShowZonesLayer(true);
+                setIsZonesDrawerOpen(true);
+              }}
               onToggleBus={() => setShowBusLayer((prev) => !prev)}
               onToggleTaxi={() => setShowTaxiLayer((prev) => !prev)}
               onTogglePolice={() => setShowPoliceLayer((prev) => !prev)}
@@ -2083,6 +2117,25 @@ export const ParkingMapView: React.FC<ParkingMapViewProps> = ({
           onChangeBroadcastDirection={updateBusBroadcastDirection}
           onClose={() => setIsBusDrawerOpen(false)}
           onToast={showToast}
+        />
+
+        {/* Static Parking Zones & SMS Numbers Guide */}
+        <ParkingZonesDrawer
+          isOpen={isZonesDrawerOpen}
+          showZonesLayer={showZonesLayer}
+          onToggleZonesLayer={() => setShowZonesLayer((prev) => !prev)}
+          onSelectStreet={(street) => {
+            setShowZonesLayer(true);
+            setSelectedSpotId(null);
+            setSelectedOsiSpotId(null);
+            setSelectedZoneStreetId(street.id);
+            setIsZonesDrawerOpen(false);
+            flyToCoords({ lat: street.lat, lng: street.lng }, 16);
+            setTimeout(() => {
+              zoneMarkerRefs.current[street.id]?.openPopup();
+            }, 220);
+          }}
+          onClose={() => setIsZonesDrawerOpen(false)}
         />
       </div>
     </div>
