@@ -815,12 +815,12 @@ export interface TranslationDictionary {
 export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
   sr: {
     meta: {
-      title: 'Parkingsabac — Besplatan parking uživo u Šapcu',
+      title: 'Saobraćaj Šabac Uživo',
       description:
-        'Mapa slobodnih parking mesta, parkinga lokala, privatnih parkinga i upozorenja u Šapcu u realnom vremenu.',
+        'Nezavisna mapa parkinga, zona, OSI mesta, busa, taksija i SOS prijava',
     },
     header: {
-      brand: 'Parkingsabac',
+      brand: 'Saobraćaj Šabac Uživo',
       tapToDrop: 'Dodirni mapu da postaviš pin',
       expires45: 'Zelena mesta ističu za 45 min',
       liveUpdates: 'Ažuriranja vozača uživo',
@@ -834,7 +834,7 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
     },
     pwa: {
       installApp: 'Instaliraj',
-      iosTitle: 'Instaliraj Parkingsabac na iOS',
+      iosTitle: 'Instaliraj Saobraćaj Šabac Uživo na iOS',
       closeAria: 'Zatvori uputstvo za instalaciju',
       iosStep1Pre: 'Dodirnite',
       iosShare: 'Podeli (Share)',
@@ -842,7 +842,7 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
       iosStep2Pre: 'Skrolujte nadole i izaberite',
       iosAddHome: 'Dodaj na početni ekran',
       gotIt: 'Razumem',
-      bannerTitle: 'Instaliraj Parkingsabac',
+      bannerTitle: 'Instaliraj Saobraćaj Šabac Uživo',
       bannerSubtitle: 'Brži pristup mapi i SOS pozivima direktno sa ekrana telefona.',
       installAppFull: 'Instaliraj aplikaciju',
       addToScreenBtn: 'Dodaj na ekran',
@@ -1339,8 +1339,8 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
     },
     howItWorks: {
       triggerBtn: 'Kako radi',
-      triggerAria: 'Otvori uputstvo Kako radi Parkingsabac',
-      modalTitle: 'Kako radi Parkingsabac',
+      triggerAria: 'Otvori uputstvo Kako radi Saobraćaj Šabac Uživo',
+      modalTitle: 'Kako radi Saobraćaj Šabac Uživo',
       modalSubtitle: 'Brzi vodič za vozače, lokale i vlasnike privatnih mesta',
       closeAria: 'Zatvori uputstvo',
       gotItBtn: 'Razumem',
@@ -1483,7 +1483,7 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
       includeSpotsLabel: 'Obaveštavaj i o novim parking mestima',
       iosHintTitle: 'Obaveštenja na iPhone-u',
       iosHintBody:
-        'Na iPhone uređajima je potrebno da prvo dodate Parkingsabac na početni ekran (Deli → Dodaj na početni ekran) da bi obaveštenja radila.',
+        'Na iPhone uređajima je potrebno da prvo dodate Saobraćaj Šabac Uživo na početni ekran (Deli → Dodaj na početni ekran) da bi obaveštenja radila.',
       sosTitleMatched: 'SOS: Tvoje vozilo blokira izlaz!',
       sosTitlePublic: 'Novi SOS poziv u Šapcu',
       sosPlateMatched: (plate) => `Tablica ${plate}`,
@@ -1491,7 +1491,7 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
       spotTitle: (statusLabel) => `Novi pin: ${statusLabel}`,
       spotBodyFallback: 'Dodato je novo parking mesto na mapi u Šapcu.',
       testBtn: 'Pošalji test obaveštenje',
-      testTitle: 'Parkingsabac · Test SOS obaveštenja',
+      testTitle: 'Saobraćaj Šabac Uživo · Test SOS obaveštenja',
       testBody: 'Obaveštenja rade ispravno na ovom uređaju!',
       testSentSw: 'Test obaveštenje poslato (PWA / Service Worker).',
       testSentBrowser: 'Test obaveštenje poslato (Browser Notification).',
@@ -1656,7 +1656,7 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
       },
     },
     adminPage: {
-      brandTitle: 'Parkingsabac · Admin',
+      brandTitle: 'Saobraćaj Šabac Uživo · Admin',
       backToMap: 'Nazad na mapu',
       logoutBtn: 'Odjavi se',
       supabaseMissing: 'Supabase nije podešen u ovom okruženju.',
@@ -1757,12 +1757,12 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
   },
   en: {
     meta: {
-      title: 'Parkingsabac — Live Free Parking Map in Šabac',
+      title: 'Saobraćaj Šabac Uživo',
       description:
-        'Real-time crowdsourced map of free street parking, venue parking, private spaces, and driver alerts in Šabac.',
+        'Independent map of parking, zones, accessible spaces, buses, taxis, and SOS alerts in Šabac.',
     },
     header: {
-      brand: 'Parkingsabac',
+      brand: 'Saobraćaj Šabac Uživo',
       tapToDrop: 'Tap map to drop pin',
       expires45: 'Green spots expire in 45 min',
       liveUpdates: 'Live driver updates',
@@ -1776,7 +1776,7 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
     },
     pwa: {
       installApp: 'Install App',
-      iosTitle: 'Install Parkingsabac on iOS',
+      iosTitle: 'Install Saobraćaj Šabac Uživo on iOS',
       closeAria: 'Close install instructions',
       iosStep1Pre: 'Tap the',
       iosShare: 'Share',
@@ -1784,7 +1784,7 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
       iosStep2Pre: 'Scroll down and select',
       iosAddHome: 'Add to Home Screen',
       gotIt: 'Got it',
-      bannerTitle: 'Install Parkingsabac',
+      bannerTitle: 'Install Saobraćaj Šabac Uživo',
       bannerSubtitle: 'Instant access to the live map and SOS alerts from your home screen.',
       installAppFull: 'Install App',
       addToScreenBtn: 'Add to Home Screen',
@@ -2283,8 +2283,8 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
     },
     howItWorks: {
       triggerBtn: 'How it works',
-      triggerAria: 'Open How Parkingsabac works guide',
-      modalTitle: 'How Parkingsabac Works',
+      triggerAria: 'Open How Saobraćaj Šabac Uživo works guide',
+      modalTitle: 'How Saobraćaj Šabac Uživo Works',
       modalSubtitle: 'Quick guide for drivers, venues, and private hosts',
       closeAria: 'Close guide',
       gotItBtn: 'Got it',
@@ -2427,7 +2427,7 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
       includeSpotsLabel: 'Also notify about new parking spots',
       iosHintTitle: 'Notifications on iPhone',
       iosHintBody:
-        'To receive notifications on iPhone, first add Parkingsabac to your Home Screen (Share → Add to Home Screen).',
+        'To receive notifications on iPhone, first add Saobraćaj Šabac Uživo to your Home Screen (Share → Add to Home Screen).',
       sosTitleMatched: 'SOS: Your vehicle is blocking someone!',
       sosTitlePublic: 'New SOS alert in Šabac',
       sosPlateMatched: (plate) => `Plate ${plate}`,
@@ -2435,7 +2435,7 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
       spotTitle: (statusLabel) => `New pin: ${statusLabel}`,
       spotBodyFallback: 'A new parking spot was added to the Šabac map.',
       testBtn: 'Send test notification',
-      testTitle: 'Parkingsabac · Test SOS Notification',
+      testTitle: 'Saobraćaj Šabac Uživo · Test SOS Notification',
       testBody: 'Notifications are working properly on this device!',
       testSentSw: 'Test notification sent (PWA / Service Worker).',
       testSentBrowser: 'Test notification sent (Browser Notification).',
@@ -2600,7 +2600,7 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
       },
     },
     adminPage: {
-      brandTitle: 'Parkingsabac · Admin',
+      brandTitle: 'Saobraćaj Šabac Uživo · Admin',
       backToMap: 'Back to map',
       logoutBtn: 'Sign out',
       supabaseMissing: 'Supabase is not configured in this environment.',

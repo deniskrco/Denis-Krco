@@ -1,8 +1,8 @@
 {
   "id": "/",
-  "name": "Parkingsabac - Parking u Šapcu",
-  "short_name": "Parkingsabac",
-  "description": "Mapa slobodnih parking mesta, parkinga lokala, privatnih parkinga i SOS upozorenja u Šapcu u realnom vremenu.",
+  "name": "Saobraćaj Šabac Uživo",
+  "short_name": "Saobraćaj Šabac",
+  "description": "Nezavisna mapa parkinga, zona, OSI mesta, busa, taksija i SOS prijava",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",

@@ -99,15 +99,17 @@ export default function App() {
       <SosAlertListener />
 
       {/* Three-Zone Top Bar */}
-      <header className="flex h-14 shrink-0 items-center justify-between gap-4 border-b border-slate-200 bg-white px-4 lg:px-6 z-[1150]">
-        <a
-          href="/"
-          className="text-lg font-extrabold tracking-tight text-slate-900 whitespace-nowrap shrink-0"
-        >
-          {t.header.brand}
+      <header className="flex min-h-14 shrink-0 items-center justify-between gap-3 border-b border-slate-200 bg-white px-3 py-1.5 sm:px-4 lg:px-6 z-[1150]">
+        <a href="/" className="flex min-w-0 flex-col leading-tight shrink">
+          <span className="truncate text-sm font-extrabold tracking-tight text-slate-900 sm:text-base lg:text-lg">
+            {t.header.brand}
+          </span>
+          <span className="hidden truncate text-[11px] font-medium text-slate-500 xl:block">
+            {t.meta.description}
+          </span>
         </a>
 
-        <nav className="hidden md:flex items-center gap-6 text-xs font-medium text-slate-600">
+        <nav className="hidden md:flex xl:hidden items-center gap-4 text-xs font-medium text-slate-600">
           <span className="whitespace-nowrap shrink-0">{t.header.tapToDrop}</span>
           <span aria-hidden="true" className="text-slate-300">
             ·
@@ -241,11 +243,18 @@ export default function App() {
         onAdminDeleteSpot={adminDeleteSpot}
       />
 
-      <footer className="relative z-[990] flex shrink-0 items-center justify-center gap-2 border-t border-white/15 bg-slate-950/90 px-3 py-1.5 pb-[max(0.375rem,env(safe-area-inset-bottom))] text-xs text-slate-300 backdrop-blur-md lg:justify-between lg:gap-3 lg:px-6 lg:py-2">
-        <span className="hidden font-medium tracking-tight text-slate-300 lg:inline">
-          © Saobraćaj Šabac Uživo · @saobracajsabacuzivo
-        </span>
-        <div className="flex w-full max-w-md items-center justify-center gap-2 lg:w-auto lg:max-w-none">
+      <footer className="relative z-[990] flex shrink-0 flex-col items-center justify-center gap-1.5 border-t border-white/15 bg-slate-950/90 px-3 py-1.5 pb-[max(0.375rem,env(safe-area-inset-bottom))] text-xs text-slate-300 backdrop-blur-md lg:flex-row lg:justify-between lg:gap-3 lg:px-6 lg:py-2">
+        <div className="text-center lg:text-left">
+          <p className="hidden font-semibold tracking-tight text-slate-200 lg:block">
+            © Saobraćaj Šabac Uživo · @saobracajsabacuzivo
+          </p>
+          <p className="text-[10px] leading-snug text-slate-300/90 lg:text-[11px]">
+            {lang === 'en'
+              ? 'Unofficial community service — not an official page of JKP Parking Šabac or the City of Šabac.'
+              : 'Nezvanični servis zajednice — nije zvanična stranica JKP Parking Šabac ni Grada Šapca.'}
+          </p>
+        </div>
+        <div className="flex w-full max-w-md items-center justify-center gap-2 lg:w-auto lg:max-w-none shrink-0">
           <button
             type="button"
             onClick={() => setIsFaqOpen(true)}

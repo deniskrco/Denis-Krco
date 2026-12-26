@@ -197,7 +197,7 @@ self.addEventListener('push', (event) => {
   const title =
     typeof payload.title === 'string' && payload.title.trim()
       ? payload.title.trim()
-      : 'SOS upozorenje — Parkingsabac';
+      : 'SOS upozorenje — Saobraćaj Šabac Uživo';
   const rawBody =
     typeof payload.body === 'string' && payload.body.trim()
       ? payload.body.trim()

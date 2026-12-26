@@ -37,7 +37,7 @@ export const InstallAppPrompt: React.FC = () => {
         <div className="flex items-center gap-3 p-3">
           <img
             src="/icons/icon-192.png"
-            alt="Parkingsabac"
+            alt="Saobraćaj Šabac Uživo"
             width={40}
             height={40}
             className="h-10 w-10 shrink-0 rounded-xl shadow-xs"
