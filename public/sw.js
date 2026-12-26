@@ -2,9 +2,7 @@ const CACHE_NAME = 'parkingsabac-shell-v1';
 const APP_SHELL_URLS = [
   '/',
   '/manifest.webmanifest',
-  '/icons/icon-192.png',
-  '/icons/icon-512.png',
-  '/icons/icon.svg',
+  '/icon.svg',
 ];
 
 self.addEventListener('install', (event) => {
@@ -249,8 +247,8 @@ self.addEventListener('push', (event) => {
     self.registration
       .showNotification(title, {
         body,
-        icon: '/icons/icon-192.png',
-        badge: '/icons/icon-192.png',
+        icon: '/icon.svg',
+        badge: '/icon.svg',
         tag,
         requireInteraction: true,
         data: {

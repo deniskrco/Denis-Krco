@@ -21,6 +21,7 @@ import { InstallAppPrompt } from './components/InstallAppPrompt';
 import { AdminPage } from './components/AdminPage';
 import { InstagramContactButton } from './components/InstagramContactButton';
 import { QuickFaqModal } from './components/QuickFaqModal';
+import { AppLogo } from './components/AppLogo';
 
 function isCurrentPathAdmin(): boolean {
   if (typeof window === 'undefined') return false;
@@ -100,12 +101,15 @@ export default function App() {
 
       {/* Three-Zone Top Bar */}
       <header className="flex min-h-14 shrink-0 items-center justify-between gap-3 border-b border-slate-200 bg-white px-3 py-1.5 sm:px-4 lg:px-6 z-[1150]">
-        <a href="/" className="flex min-w-0 flex-col leading-tight shrink">
-          <span className="truncate text-sm font-extrabold tracking-tight text-slate-900 sm:text-base lg:text-lg">
-            {t.header.brand}
-          </span>
-          <span className="hidden truncate text-[11px] font-medium text-slate-500 xl:block">
-            {t.meta.description}
+        <a href="/" className="flex min-w-0 items-center gap-2.5 shrink">
+          <AppLogo className="h-8 w-8 shrink-0 sm:h-9 sm:w-9" />
+          <span className="flex min-w-0 flex-col leading-tight">
+            <span className="truncate text-sm font-extrabold tracking-tight text-slate-900 sm:text-base lg:text-lg">
+              {t.header.brand}
+            </span>
+            <span className="hidden truncate text-[11px] font-medium text-slate-500 xl:block">
+              {t.meta.description}
+            </span>
           </span>
         </a>
 
@@ -250,8 +254,8 @@ export default function App() {
           </p>
           <p className="text-[10px] leading-snug text-slate-300/90 lg:text-[11px]">
             {lang === 'en'
-              ? 'Unofficial community service — not an official page of JKP Parking Šabac or the City of Šabac.'
-              : 'Nezvanični servis zajednice — nije zvanična stranica JKP Parking Šabac ni Grada Šapca.'}
+              ? 'Unofficial community service — not an official page of JKP Parking Šabac or the City of Šabac. Information is indicative; check on-street signage before parking or sending SMS. SOS is not a replacement for emergency services.'
+              : 'Nezvanični servis zajednice — nije zvanična stranica JKP Parking Šabac ni Grada Šapca. Podaci su informativnog karaktera; pre parkiranja ili slanja SMS-a proveri signalizaciju na terenu. SOS nije zamena za hitne službe.'}
           </p>
         </div>
         <div className="flex w-full max-w-md items-center justify-center gap-2 lg:w-auto lg:max-w-none shrink-0">

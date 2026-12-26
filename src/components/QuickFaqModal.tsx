@@ -1,7 +1,9 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { ChevronDown, ExternalLink, HelpCircle, Search, X } from 'lucide-react';
+import { ChevronDown, ExternalLink, Search, X } from 'lucide-react';
 import { useLanguage } from '../i18n/LanguageContext';
 import { INSTAGRAM_DM_URL } from './InstagramContactButton';
+import { AppLogo } from './AppLogo';
+import { EmergencyContactsCard } from './EmergencyContactsCard';
 
 interface QuickFaqModalProps {
   isOpen: boolean;
@@ -242,9 +244,7 @@ export const QuickFaqModal: React.FC<QuickFaqModalProps> = ({ isOpen, onClose })
         {/* Header */}
         <div className="flex items-start justify-between gap-3 border-b border-white/15 px-5 py-4">
           <div className="flex items-center gap-2.5 min-w-0">
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-white/20 bg-white/10">
-              <HelpCircle className="h-4.5 w-4.5 text-white" aria-hidden="true" />
-            </div>
+            <AppLogo className="h-9 w-9 shrink-0" />
             <div className="min-w-0">
               <h2 id="quick-faq-title" className="text-base font-bold tracking-tight text-white">
                 {title}
@@ -367,6 +367,10 @@ export const QuickFaqModal: React.FC<QuickFaqModalProps> = ({ isOpen, onClose })
               );
             })
           )}
+
+          <div className="pt-2">
+            <EmergencyContactsCard tone="dark" />
+          </div>
         </div>
 
         {/* Footer */}

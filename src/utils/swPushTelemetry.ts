@@ -1,3 +1,5 @@
+import { APP_LOGO_SVG_DATA_URI } from '../components/AppLogo';
+
 export const SW_TELEMETRY_DB_NAME = 'parkingsabac_sw_telemetry';
 export const SW_TELEMETRY_DB_VERSION = 1;
 export const SW_TELEMETRY_STORE_NAME = 'push_stats';
@@ -150,8 +152,8 @@ export async function sendLocalSwTestNotification(params: {
   try {
     await registration.showNotification(params.title, {
       body: params.body,
-      icon: '/icons/icon-192.png',
-      badge: '/icons/icon-192.png',
+      icon: APP_LOGO_SVG_DATA_URI,
+      badge: APP_LOGO_SVG_DATA_URI,
       tag,
       requireInteraction: true,
       data: { url: '/' },

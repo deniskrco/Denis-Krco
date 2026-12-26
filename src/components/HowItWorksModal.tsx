@@ -3,7 +3,6 @@ import {
   AlertCircle,
   Car,
   CheckCircle2,
-  HelpCircle,
   Home,
   KeyRound,
   Lock,
@@ -23,6 +22,8 @@ import { useAdmin } from '../context/AdminContext';
 import { useLanguage } from '../i18n/LanguageContext';
 import { InstagramContactButton } from './InstagramContactButton';
 import { NotificationToggle } from './NotificationToggle';
+import { AppLogo } from './AppLogo';
+import { EmergencyContactsCard } from './EmergencyContactsCard';
 
 interface HowItWorksModalProps {
   isOpen: boolean;
@@ -101,9 +102,7 @@ export const HowItWorksModal: React.FC<HowItWorksModalProps> = ({ isOpen, onClos
         {/* Header */}
         <div className="flex items-start justify-between gap-3 border-b border-slate-100 px-5 py-4">
           <div className="flex items-center gap-3 min-w-0">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-slate-900 text-white shadow-xs">
-              <HelpCircle className="h-5 w-5" aria-hidden="true" />
-            </div>
+            <AppLogo className="h-10 w-10 shrink-0" />
             <div className="min-w-0">
               <h2
                 id="how-it-works-title"
@@ -188,6 +187,7 @@ export const HowItWorksModal: React.FC<HowItWorksModalProps> = ({ isOpen, onClos
                 })}
               </ul>
               <NotificationToggle variant="panel" />
+              <EmergencyContactsCard tone="light" />
             </div>
           )}
 

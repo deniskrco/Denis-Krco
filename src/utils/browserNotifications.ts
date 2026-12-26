@@ -1,3 +1,5 @@
+import { APP_LOGO_SVG_DATA_URI } from '../components/AppLogo';
+
 export const NOTIFICATIONS_ENABLED_STORAGE_KEY = 'parkingsabac_notifications_enabled';
 export const NOTIFICATIONS_SPOTS_STORAGE_KEY = 'parkingsabac_notifications_spots_enabled';
 export const NOTIFICATIONS_CHANGED_EVENT = 'parkingsabac:notifications-changed';
@@ -151,8 +153,8 @@ export async function showBrowserNotificationDetailed(
       if (registration?.active && typeof registration.showNotification === 'function') {
         await registration.showNotification(title, {
           body,
-          icon: '/icons/icon-192.png',
-          badge: '/icons/icon-192.png',
+          icon: APP_LOGO_SVG_DATA_URI,
+          badge: APP_LOGO_SVG_DATA_URI,
           tag: payload.tag,
           requireInteraction: payload.requireInteraction ?? false,
           data: { url: payload.url ?? '/' },
@@ -167,7 +169,7 @@ export async function showBrowserNotificationDetailed(
   try {
     const notification = new window.Notification(title, {
       body,
-      icon: '/icons/icon-192.png',
+      icon: APP_LOGO_SVG_DATA_URI,
       tag: payload.tag,
       requireInteraction: payload.requireInteraction ?? false,
     });

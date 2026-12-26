@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Download, PlusSquare, Share, X } from 'lucide-react';
 import { useLanguage } from '../i18n/LanguageContext';
+import { AppLogo } from './AppLogo';
 import {
   dismissInstallPrompt,
   isInstallPromptDismissed,
@@ -35,13 +36,7 @@ export const InstallAppPrompt: React.FC = () => {
     >
       <div className="pointer-events-auto w-full max-w-md overflow-hidden rounded-2xl border border-slate-200 bg-white/95 shadow-2xl backdrop-blur-md">
         <div className="flex items-center gap-3 p-3">
-          <img
-            src="/icons/icon-192.png"
-            alt="Saobraćaj Šabac Uživo"
-            width={40}
-            height={40}
-            className="h-10 w-10 shrink-0 rounded-xl shadow-xs"
-          />
+          <AppLogo className="h-10 w-10 shrink-0" />
 
           <div className="min-w-0 flex-1">
             <p className="text-xs font-extrabold text-slate-900 truncate">
