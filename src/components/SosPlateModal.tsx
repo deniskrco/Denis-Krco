@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import {
   CheckCircle2,
+  ChevronLeft,
   Clock,
   Lock,
   MapPin,
@@ -473,15 +474,23 @@ export const SosPlateModal: React.FC<SosPlateModalProps> = ({
       aria-modal="true"
       aria-labelledby="sos-modal-title"
     >
-      <div className="flex max-h-[50dvh] w-full flex-col overflow-hidden rounded-t-3xl border border-slate-200/70 bg-white/95 shadow-2xl backdrop-blur-md sm:max-h-[86dvh] sm:max-w-lg sm:rounded-3xl">
-        <div className="mx-auto mt-2 h-1 w-9 shrink-0 rounded-full bg-slate-300 sm:hidden" aria-hidden="true" />
+      <div className="flex h-[100dvh] w-full flex-col overflow-hidden rounded-none border-0 bg-white shadow-2xl sm:h-auto sm:max-h-[86dvh] sm:max-w-lg sm:rounded-3xl sm:border sm:border-slate-200/70 sm:bg-white/95 sm:backdrop-blur-md">
         {/* Header */}
-        <div className="flex items-center justify-between border-b border-slate-100 px-3 py-2.5 sm:px-5 sm:py-4">
-          <div className="flex items-center gap-2.5">
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-rose-600 text-white shadow-xs">
+        <div className="flex shrink-0 items-center justify-between gap-2.5 border-b border-slate-100 bg-white px-4 py-3 pt-[max(0.75rem,env(safe-area-inset-top))] sm:px-5 sm:py-4 sm:pt-4">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label={t.sos.closeAria}
+              className="inline-flex h-10 shrink-0 items-center gap-1 rounded-xl border border-slate-200 bg-slate-50 px-2.5 text-sm font-bold text-slate-800 transition-colors hover:bg-slate-100 sm:hidden cursor-pointer"
+            >
+              <ChevronLeft className="h-5 w-5" aria-hidden="true" />
+              <span>{lang === 'en' ? 'Back' : 'Nazad'}</span>
+            </button>
+            <div className="hidden h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-rose-600 text-white shadow-xs sm:flex">
               <Siren className="h-5 w-5" aria-hidden="true" />
             </div>
-            <h2 id="sos-modal-title" className="text-base font-extrabold text-slate-900">
+            <h2 id="sos-modal-title" className="truncate text-lg font-extrabold text-slate-900 sm:text-base">
               {t.sos.modalTitle}
             </h2>
           </div>
@@ -489,21 +498,21 @@ export const SosPlateModal: React.FC<SosPlateModalProps> = ({
             type="button"
             onClick={onClose}
             aria-label={t.sos.closeAria}
-            className="flex h-9 w-9 items-center justify-center rounded-full text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-900 cursor-pointer"
+            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-slate-100 text-slate-600 transition-colors hover:bg-slate-200 hover:text-slate-900 sm:h-9 sm:w-9 sm:bg-transparent sm:text-slate-500 cursor-pointer"
           >
             <X className="h-5 w-5" />
           </button>
         </div>
 
         {/* Tabs */}
-        <div className="border-b border-slate-200/70 bg-slate-50/80 px-3 py-2 backdrop-blur-sm sm:px-5 sm:py-3">
+        <div className="shrink-0 border-b border-slate-200/70 bg-slate-50/80 px-4 py-2.5 backdrop-blur-sm sm:px-5 sm:py-3">
           <div className="grid grid-cols-2 gap-1.5 rounded-full border border-slate-200/70 bg-slate-200/60 p-1" role="tablist">
             <button
               type="button"
               role="tab"
               aria-selected={activeTab === 'send'}
               onClick={() => setActiveTab('send')}
-              className={`min-h-[38px] rounded-full px-3 py-1.5 text-xs font-bold transition-all duration-200 active:scale-[0.98] cursor-pointer ${
+              className={`min-h-[42px] rounded-full px-3 py-2 text-[15px] font-bold transition-all duration-200 active:scale-[0.98] sm:min-h-[38px] sm:py-1.5 sm:text-xs cursor-pointer ${
                 activeTab === 'send'
                   ? 'bg-white text-rose-700 shadow-xs'
                   : 'text-slate-600 hover:text-slate-900'
@@ -516,7 +525,7 @@ export const SosPlateModal: React.FC<SosPlateModalProps> = ({
               role="tab"
               aria-selected={activeTab === 'myPlates'}
               onClick={() => setActiveTab('myPlates')}
-              className={`min-h-[38px] rounded-full px-3 py-1.5 text-xs font-bold transition-all duration-200 active:scale-[0.98] cursor-pointer ${
+              className={`min-h-[42px] rounded-full px-3 py-2 text-[15px] font-bold transition-all duration-200 active:scale-[0.98] sm:min-h-[38px] sm:py-1.5 sm:text-xs cursor-pointer ${
                 activeTab === 'myPlates'
                   ? 'bg-white text-slate-900 shadow-xs'
                   : 'text-slate-600 hover:text-slate-900'
@@ -528,18 +537,18 @@ export const SosPlateModal: React.FC<SosPlateModalProps> = ({
         </div>
 
         {/* Body */}
-        <div className="flex-1 space-y-3 overflow-y-auto p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:space-y-4 sm:p-5">
+        <div className="flex-1 space-y-4 overflow-y-auto p-4 pb-[max(1rem,env(safe-area-inset-bottom))] sm:p-5">
           {activeTab === 'send' ? (
             <>
               {/* Privacy reassurance */}
-              <div className="flex items-start gap-2.5 rounded-xl border border-emerald-200 bg-emerald-50/80 p-3 text-xs text-emerald-900">
-                <Lock className="mt-0.5 h-4 w-4 shrink-0 text-emerald-700" aria-hidden="true" />
+              <div className="flex items-start gap-2.5 rounded-2xl border border-emerald-200 bg-emerald-50/80 p-3.5 text-[15px] text-emerald-900 sm:rounded-xl sm:p-3 sm:text-xs">
+                <Lock className="mt-0.5 h-5 w-5 shrink-0 text-emerald-700 sm:h-4 sm:w-4" aria-hidden="true" />
                 <p className="leading-relaxed font-medium">{t.sos.sendTab.privacyNote}</p>
               </div>
 
               {/* GPS proximity verification notice */}
-              <div className="flex items-start gap-2.5 rounded-xl border border-sky-200 bg-sky-50/80 p-3 text-xs text-sky-950">
-                <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-sky-700" aria-hidden="true" />
+              <div className="flex items-start gap-2.5 rounded-2xl border border-sky-200 bg-sky-50/80 p-3.5 text-[15px] text-sky-950 sm:rounded-xl sm:p-3 sm:text-xs">
+                <MapPin className="mt-0.5 h-5 w-5 shrink-0 text-sky-700 sm:h-4 sm:w-4" aria-hidden="true" />
                 <p className="leading-relaxed font-medium">
                   {targetCoords
                     ? t.sos.sendTab.gpsNoticeWithTarget(

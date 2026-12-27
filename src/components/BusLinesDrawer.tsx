@@ -3,6 +3,7 @@ import {
   ArrowLeftRight,
   Bus,
   Check,
+  ChevronLeft,
   Copy,
   Eye,
   EyeOff,
@@ -131,7 +132,7 @@ export const BusLinesDrawer: React.FC<BusLinesDrawerProps> = ({
   onClose,
   onToast,
 }) => {
-  const { t } = useLanguage();
+  const { t, lang } = useLanguage();
   const [activeTab, setActiveTab] = useState<BusDrawerTab>('lines');
   const [operatorFilter, setOperatorFilter] = useState<'all' | BusOperator>('all');
   const [categoryFilter, setCategoryFilter] = useState<'all' | BusRouteCategory>('all');
@@ -390,16 +391,25 @@ export const BusLinesDrawer: React.FC<BusLinesDrawerProps> = ({
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="flex max-h-[50dvh] w-full flex-col overflow-hidden rounded-t-3xl border border-slate-200/70 bg-white/95 shadow-2xl backdrop-blur-md sm:max-h-[86dvh] sm:max-w-lg sm:rounded-3xl">
+      <div className="flex h-[100dvh] w-full flex-col overflow-hidden rounded-none border-0 bg-white shadow-2xl sm:h-auto sm:max-h-[86dvh] sm:max-w-lg sm:rounded-3xl sm:border sm:border-slate-200/70 sm:bg-white/95 sm:backdrop-blur-md">
         {/* Header */}
-        <div className="flex items-start justify-between gap-2.5 border-b border-slate-100 bg-slate-900 px-3 py-2.5 text-white sm:px-5 sm:py-4">
-          <div className="flex min-w-0 items-center gap-3">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-sky-500 text-white shadow-xs">
+        <div className="flex shrink-0 items-center justify-between gap-2.5 border-b border-slate-100 bg-slate-900 px-4 py-3 pt-[max(0.75rem,env(safe-area-inset-top))] text-white sm:px-5 sm:py-4 sm:pt-4">
+          <div className="flex min-w-0 items-center gap-2.5">
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label={t.buses.closeAria}
+              className="inline-flex h-10 shrink-0 items-center gap-1 rounded-xl border border-white/20 bg-white/10 px-2.5 text-sm font-bold text-white transition-colors hover:bg-white/20 sm:hidden cursor-pointer"
+            >
+              <ChevronLeft className="h-5 w-5" aria-hidden="true" />
+              <span>{lang === 'en' ? 'Back' : 'Nazad'}</span>
+            </button>
+            <div className="hidden h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-sky-500 text-white shadow-xs sm:flex">
               <Bus className="h-5 w-5" aria-hidden="true" />
             </div>
             <div className="min-w-0">
               <div className="flex items-center gap-2">
-                <h2 id="bus-lines-title" className="text-base font-extrabold tracking-tight">
+                <h2 id="bus-lines-title" className="truncate text-lg font-extrabold tracking-tight sm:text-base">
                   {t.buses.drawerTitle}
                 </h2>
                 {isBroadcasting && (
@@ -417,7 +427,7 @@ export const BusLinesDrawer: React.FC<BusLinesDrawerProps> = ({
             type="button"
             onClick={onClose}
             aria-label={t.buses.closeAria}
-            className="flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-full text-slate-300 transition-colors hover:bg-white/10 hover:text-white"
+            className="flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-full bg-white/10 text-slate-200 transition-colors hover:bg-white/20 hover:text-white sm:h-9 sm:w-9 sm:bg-transparent sm:text-slate-300"
           >
             <X className="h-5 w-5" />
           </button>
@@ -475,7 +485,7 @@ export const BusLinesDrawer: React.FC<BusLinesDrawerProps> = ({
         </div>
 
         {/* Scrollable Content */}
-        <div className="flex-1 space-y-4 overflow-y-auto p-5">
+        <div className="flex-1 space-y-4 overflow-y-auto p-4 pb-[max(1rem,env(safe-area-inset-bottom))] text-[15px] sm:p-5 sm:text-xs">
           <FreshnessBanner metaKey="bus_schedule" />
 
           {!isRealtimeReady && (

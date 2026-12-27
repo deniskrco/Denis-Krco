@@ -596,7 +596,7 @@ export const ParkingPin: React.FC<ParkingPinProps> = ({
         closeButton={true}
       >
         <div
-          className="max-h-[40dvh] overflow-y-auto pr-0.5 text-slate-900 select-text sm:max-h-[68vh]"
+          className="max-h-[80dvh] overflow-y-auto pr-0.5 text-[15px] leading-relaxed text-slate-900 select-text sm:max-h-[68vh] sm:text-xs sm:leading-normal"
           onClick={(e) => e.stopPropagation()}
           onMouseDown={(e) => e.stopPropagation()}
           onTouchStart={(e) => e.stopPropagation()}

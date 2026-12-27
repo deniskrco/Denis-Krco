@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import {
   Ban,
   CheckCircle2,
+  ChevronLeft,
   Clock,
   Construction,
   Eye,
@@ -294,28 +295,69 @@ export const CreateSpotSheet: React.FC<CreateSpotSheetProps> = ({
   const displayedError = localError || errorMessage;
 
   return (
-    <div className="fixed inset-x-0 bottom-0 z-[1100] sm:inset-auto sm:right-6 sm:bottom-6 sm:w-[430px]">
-      <div className="max-h-[50dvh] overflow-y-auto rounded-t-3xl border border-slate-200/70 bg-white/95 p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-2xl backdrop-blur-md sm:max-h-[86dvh] sm:rounded-3xl sm:p-5">
-        <div className="mx-auto mb-2 h-1 w-9 rounded-full bg-slate-300 sm:hidden" />
+    <div className="fixed inset-0 z-[1260] flex flex-col bg-white sm:inset-auto sm:right-6 sm:bottom-6 sm:z-[1100] sm:block sm:w-[430px] sm:bg-transparent">
+      <div className="flex h-[100dvh] flex-col overflow-hidden bg-white sm:block sm:h-auto sm:max-h-[86dvh] sm:overflow-y-auto sm:rounded-3xl sm:border sm:border-slate-200/70 sm:bg-white/95 sm:p-5 sm:shadow-2xl sm:backdrop-blur-md">
+        <div className="flex shrink-0 items-center justify-between gap-2.5 border-b border-slate-100 bg-white px-4 py-3 pt-[max(0.75rem,env(safe-area-inset-top))] sm:border-0 sm:bg-transparent sm:p-0">
+          <div className="flex min-w-0 items-center gap-2.5">
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label={t.createSheet.closeAria}
+              className="inline-flex h-10 shrink-0 items-center gap-1 rounded-xl border border-slate-200 bg-slate-50 px-2.5 text-sm font-bold text-slate-800 transition-colors hover:bg-slate-100 sm:hidden cursor-pointer"
+            >
+              <ChevronLeft className="h-5 w-5" aria-hidden="true" />
+              <span>{lang === 'en' ? 'Back' : 'Nazad'}</span>
+            </button>
+            <div className="min-w-0">
+              <h2 className="truncate text-lg font-bold tracking-tight text-slate-900">
+                {alertSelected
+                  ? t.createSheet.titleAlert
+                  : isVenueSelected
+                    ? t.createSheet.titleVenue
+                    : isPrivateSelected
+                      ? t.createSheet.titlePrivate
+                      : isTakenSelected
+                        ? t.createSheet.titleTaken
+                        : t.createSheet.titleFree}
+              </h2>
+              <p className="mt-0.5 hidden items-center gap-1.5 text-xs text-slate-500 sm:flex">
+                <MapPin className="h-3.5 w-3.5 text-slate-400 shrink-0" aria-hidden="true" />
+                <span>{sourceLabel}</span>
+                <span aria-hidden="true">·</span>
+                <span className="font-mono tabular-nums">
+                  {coordinates.lat.toFixed(5)}, {coordinates.lng.toFixed(5)}
+                </span>
+              </p>
+              <a
+                href={buildStreetViewUrl(coordinates.lat, coordinates.lng)}
+                target="_blank"
+                rel="noopener noreferrer"
+                title={getStreetViewLabels(lang).tooltip}
+                aria-label={getStreetViewLabels(lang).tooltip}
+                className="mt-1.5 hidden items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-[11px] font-semibold text-slate-700 transition-colors hover:border-slate-300 hover:bg-slate-100 hover:text-slate-950 sm:inline-flex"
+              >
+                <Eye className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                {getStreetViewLabels(lang).label}
+              </a>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label={t.createSheet.closeAria}
+            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-slate-100 text-slate-600 transition-colors hover:bg-slate-200 sm:bg-transparent sm:text-slate-500 sm:hover:bg-slate-100 cursor-pointer"
+          >
+            <X className="h-5 w-5" />
+          </button>
+        </div>
 
-        <div className="flex items-start justify-between gap-3">
-          <div>
-            <h2 className="text-lg font-bold tracking-tight text-slate-900">
-              {alertSelected
-                ? t.createSheet.titleAlert
-                : isVenueSelected
-                  ? t.createSheet.titleVenue
-                  : isPrivateSelected
-                    ? t.createSheet.titlePrivate
-                    : isTakenSelected
-                      ? t.createSheet.titleTaken
-                      : t.createSheet.titleFree}
-            </h2>
-            <p className="mt-0.5 flex items-center gap-1.5 text-xs text-slate-500">
-              <MapPin className="h-3.5 w-3.5 text-slate-400 shrink-0" aria-hidden="true" />
+        <div className="flex-1 overflow-y-auto px-4 py-4 pb-[max(1.25rem,env(safe-area-inset-bottom))] sm:overflow-visible sm:p-0">
+          <div className="mb-3 space-y-2 rounded-2xl border border-slate-200 bg-slate-50 p-3 sm:hidden">
+            <p className="flex items-center gap-1.5 text-sm font-medium text-slate-700">
+              <MapPin className="h-4 w-4 text-slate-500 shrink-0" aria-hidden="true" />
               <span>{sourceLabel}</span>
               <span aria-hidden="true">·</span>
-              <span className="font-mono tabular-nums">
+              <span className="font-mono text-xs tabular-nums">
                 {coordinates.lat.toFixed(5)}, {coordinates.lng.toFixed(5)}
               </span>
             </p>
@@ -325,23 +367,14 @@ export const CreateSpotSheet: React.FC<CreateSpotSheetProps> = ({
               rel="noopener noreferrer"
               title={getStreetViewLabels(lang).tooltip}
               aria-label={getStreetViewLabels(lang).tooltip}
-              className="mt-1.5 inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-[11px] font-semibold text-slate-700 transition-colors hover:border-slate-300 hover:bg-slate-100 hover:text-slate-950"
+              className="inline-flex min-h-[40px] items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-sm font-semibold text-slate-800 transition-colors hover:bg-slate-100"
             >
-              <Eye className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              <Eye className="h-4 w-4 shrink-0" aria-hidden="true" />
               {getStreetViewLabels(lang).label}
             </a>
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label={t.createSheet.closeAria}
-            className="flex h-10 w-10 items-center justify-center rounded-full text-slate-500 transition-colors hover:bg-slate-100 cursor-pointer shrink-0"
-          >
-            <X className="h-5 w-5" />
-          </button>
-        </div>
 
-        <form onSubmit={handleSubmit} className="mt-4 space-y-4">
+          <form onSubmit={handleSubmit} className="space-y-4 sm:mt-4">
           <VoiceReportButton onVoiceParsed={handleVoiceParsed} />
 
           {isTakenSelected && (
@@ -1050,6 +1083,7 @@ export const CreateSpotSheet: React.FC<CreateSpotSheetProps> = ({
                           : t.createSheet.submit.free}
           </button>
         </form>
+        </div>
       </div>
     </div>
   );

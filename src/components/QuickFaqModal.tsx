@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { ChevronDown, ExternalLink, Search, X } from 'lucide-react';
+import { ChevronDown, ChevronLeft, ExternalLink, Search, X } from 'lucide-react';
 import { useLanguage } from '../i18n/LanguageContext';
 import { INSTAGRAM_DM_URL } from './InstagramContactButton';
 import { AppLogo } from './AppLogo';
@@ -252,33 +252,41 @@ export const QuickFaqModal: React.FC<QuickFaqModalProps> = ({ isOpen, onClose })
       onClick={onClose}
     >
       <div
-        className="flex max-h-[50dvh] w-full flex-col overflow-hidden rounded-t-3xl border border-white/20 bg-slate-950/92 text-white shadow-2xl shadow-slate-950/60 backdrop-blur-xl sm:max-h-[84dvh] sm:max-w-lg sm:rounded-2xl"
+        className="flex h-[100dvh] w-full flex-col overflow-hidden rounded-none border-0 bg-slate-950 text-white shadow-2xl shadow-slate-950/60 sm:h-auto sm:max-h-[84dvh] sm:max-w-lg sm:rounded-2xl sm:border sm:border-white/20 sm:bg-slate-950/92 sm:backdrop-blur-xl"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="mx-auto mt-2 h-1 w-9 shrink-0 rounded-full bg-white/30 sm:hidden" aria-hidden="true" />
         {/* Header */}
-        <div className="flex items-start justify-between gap-2.5 border-b border-white/15 px-3 py-2.5 sm:px-5 sm:py-4">
+        <div className="flex shrink-0 items-center justify-between gap-2.5 border-b border-white/15 bg-slate-950 px-4 py-3 pt-[max(0.75rem,env(safe-area-inset-top))] sm:px-5 sm:py-4 sm:pt-4">
           <div className="flex items-center gap-2.5 min-w-0">
-            <AppLogo className="h-9 w-9 shrink-0" />
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label={closeLabel}
+              className="inline-flex h-10 shrink-0 items-center gap-1 rounded-xl border border-white/20 bg-white/10 px-2.5 text-sm font-bold text-white transition-colors hover:bg-white/20 sm:hidden cursor-pointer"
+            >
+              <ChevronLeft className="h-5 w-5" aria-hidden="true" />
+              <span>{lang === 'en' ? 'Back' : 'Nazad'}</span>
+            </button>
+            <AppLogo className="hidden h-9 w-9 shrink-0 sm:block" />
             <div className="min-w-0">
-              <h2 id="quick-faq-title" className="text-base font-bold tracking-tight text-white">
+              <h2 id="quick-faq-title" className="text-lg font-bold tracking-tight text-white sm:text-base">
                 {title}
               </h2>
-              <p className="text-[11px] text-slate-300">{subtitle}</p>
+              <p className="text-xs text-slate-300 truncate sm:text-[11px]">{subtitle}</p>
             </div>
           </div>
           <button
             type="button"
             onClick={onClose}
             aria-label={closeLabel}
-            className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-white/15 bg-white/5 text-slate-300 transition-colors hover:border-white/30 hover:bg-white/15 hover:text-white cursor-pointer"
+            className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-white/15 bg-white/10 text-slate-200 transition-colors hover:border-white/30 hover:bg-white/20 hover:text-white sm:h-8 sm:w-8 sm:rounded-lg sm:bg-white/5 sm:text-slate-300 cursor-pointer"
           >
-            <X className="h-4 w-4" aria-hidden="true" />
+            <X className="h-5 w-5 sm:h-4 sm:w-4" aria-hidden="true" />
           </button>
         </div>
 
         {/* Local Keyword Search */}
-        <div className="space-y-2 border-b border-white/10 px-3 py-2.5 sm:px-5 sm:py-3">
+        <div className="shrink-0 space-y-2.5 border-b border-white/10 px-4 py-3 sm:px-5">
           <div className="relative">
             <Search
               className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"
@@ -290,7 +298,7 @@ export const QuickFaqModal: React.FC<QuickFaqModalProps> = ({ isOpen, onClose })
               onChange={(e) => setQuery(e.target.value)}
               placeholder={searchPlaceholder}
               aria-label={searchPlaceholder}
-              className="w-full rounded-xl border border-white/20 bg-white/10 py-2 pl-9 pr-8 text-xs text-white placeholder:text-slate-400 focus:border-white/45 focus:bg-white/15 focus:outline-none"
+              className="w-full rounded-xl border border-white/20 bg-white/10 py-2.5 pl-9 pr-9 text-[15px] text-white placeholder:text-slate-400 focus:border-white/45 focus:bg-white/15 focus:outline-none sm:py-2 sm:text-xs"
             />
             {query && (
               <button
@@ -312,7 +320,7 @@ export const QuickFaqModal: React.FC<QuickFaqModalProps> = ({ isOpen, onClose })
                   key={kw}
                   type="button"
                   onClick={() => setQuery(isActive ? '' : kw)}
-                  className={`rounded-lg border px-2 py-1 text-[10px] font-semibold uppercase tracking-wide transition-colors cursor-pointer ${
+                  className={`rounded-lg border px-2.5 py-1.5 text-xs font-semibold uppercase tracking-wide transition-colors sm:px-2 sm:py-1 sm:text-[10px] cursor-pointer ${
                     isActive
                       ? 'border-white/50 bg-white text-slate-950'
                       : 'border-white/15 bg-white/5 text-slate-200 hover:border-white/30 hover:bg-white/15'
@@ -326,9 +334,9 @@ export const QuickFaqModal: React.FC<QuickFaqModalProps> = ({ isOpen, onClose })
         </div>
 
         {/* FAQ List */}
-        <div className="flex-1 space-y-2 overflow-y-auto px-3 py-2.5 sm:px-5 sm:py-3">
+        <div className="flex-1 space-y-2.5 overflow-y-auto px-4 py-3.5 sm:space-y-2 sm:px-5 sm:py-3">
           {filteredItems.length === 0 ? (
-            <p className="rounded-xl border border-white/10 bg-white/5 px-4 py-6 text-center text-xs text-slate-300">
+            <p className="rounded-xl border border-white/10 bg-white/5 px-4 py-6 text-center text-[15px] text-slate-300 sm:text-xs">
               {emptyText}
             </p>
           ) : (
@@ -337,24 +345,24 @@ export const QuickFaqModal: React.FC<QuickFaqModalProps> = ({ isOpen, onClose })
               return (
                 <div
                   key={item.id}
-                  className="overflow-hidden rounded-xl border border-white/15 bg-white/[0.06] transition-colors hover:border-white/25"
+                  className="overflow-hidden rounded-2xl border border-white/15 bg-white/[0.06] transition-colors hover:border-white/25 sm:rounded-xl"
                 >
                   <button
                     type="button"
                     aria-expanded={isExpanded}
                     onClick={() => setOpenId(isExpanded && !isSearching ? null : item.id)}
-                    className="flex w-full items-center justify-between gap-3 px-3.5 py-2.5 text-left cursor-pointer"
+                    className="flex w-full items-center justify-between gap-3 px-4 py-3.5 text-left sm:px-3.5 sm:py-2.5 cursor-pointer"
                   >
                     <span className="flex items-start gap-2.5 min-w-0">
-                      <span className="mt-0.5 inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-md border border-white/15 bg-white/10 font-mono text-[10px] font-bold text-slate-200 tabular-nums">
+                      <span className="mt-0.5 inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md border border-white/15 bg-white/10 font-mono text-xs font-bold text-slate-200 tabular-nums sm:h-5 sm:w-5 sm:text-[10px]">
                         {item.id}
                       </span>
-                      <span className="text-xs font-semibold leading-snug text-white">
+                      <span className="text-[15px] font-semibold leading-snug text-white sm:text-xs">
                         {item.question}
                       </span>
                     </span>
                     <ChevronDown
-                      className={`h-4 w-4 shrink-0 text-slate-300 transition-transform duration-150 ${
+                      className={`h-5 w-5 shrink-0 text-slate-300 transition-transform duration-150 sm:h-4 sm:w-4 ${
                         isExpanded ? 'rotate-180' : ''
                       }`}
                       aria-hidden="true"
@@ -362,7 +370,7 @@ export const QuickFaqModal: React.FC<QuickFaqModalProps> = ({ isOpen, onClose })
                   </button>
 
                   {isExpanded && (
-                    <div className="border-t border-white/10 px-3.5 py-2.5 text-xs leading-relaxed text-slate-200 space-y-2.5">
+                    <div className="border-t border-white/10 px-4 py-3.5 text-[15px] leading-relaxed text-slate-100 space-y-3 sm:px-3.5 sm:py-2.5 sm:text-xs sm:text-slate-200 sm:space-y-2.5">
                       <p>{item.answer}</p>
                       {item.hasInstagramLink && (
                         <a
@@ -370,9 +378,9 @@ export const QuickFaqModal: React.FC<QuickFaqModalProps> = ({ isOpen, onClose })
                           target="_blank"
                           rel="noopener noreferrer"
                           aria-label="Pošalji poruku na Instagram DM"
-                          className="inline-flex min-h-[34px] items-center gap-1.5 rounded-lg border border-white/25 bg-white/10 px-3 py-1.5 text-[11px] font-semibold text-white backdrop-blur-md transition-colors hover:border-white/45 hover:bg-white/20"
+                          className="inline-flex min-h-[42px] items-center gap-2 rounded-xl border border-white/25 bg-white/10 px-3.5 py-2 text-sm font-semibold text-white backdrop-blur-md transition-colors hover:border-white/45 hover:bg-white/20 sm:min-h-[34px] sm:gap-1.5 sm:rounded-lg sm:px-3 sm:py-1.5 sm:text-[11px]"
                         >
-                          <ExternalLink className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                          <ExternalLink className="h-4 w-4 shrink-0 sm:h-3.5 sm:w-3.5" aria-hidden="true" />
                           <span>{dmButtonLabel}</span>
                         </a>
                       )}
@@ -389,14 +397,14 @@ export const QuickFaqModal: React.FC<QuickFaqModalProps> = ({ isOpen, onClose })
         </div>
 
         {/* Footer */}
-        <div className="flex items-center justify-between gap-2 border-t border-white/15 bg-slate-950/60 px-3 py-2 pb-[max(0.625rem,env(safe-area-inset-bottom))] sm:px-5 sm:py-3">
-          <span className="text-[11px] text-slate-400">
+        <div className="flex shrink-0 items-center justify-between gap-2 border-t border-white/15 bg-slate-950/90 px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-5 sm:py-3">
+          <span className="text-sm text-slate-400 sm:text-[11px]">
             {filteredItems.length}/{items.length}
           </span>
           <button
             type="button"
             onClick={onClose}
-            className="min-h-[36px] rounded-xl border border-white/25 bg-white/10 px-4 py-1.5 text-xs font-semibold text-white transition-colors hover:border-white/40 hover:bg-white/20 cursor-pointer"
+            className="min-h-[44px] rounded-xl border border-white/25 bg-white/10 px-5 py-2 text-[15px] font-semibold text-white transition-colors hover:border-white/40 hover:bg-white/20 sm:min-h-[36px] sm:px-4 sm:py-1.5 sm:text-xs cursor-pointer"
           >
             {closeLabel}
           </button>

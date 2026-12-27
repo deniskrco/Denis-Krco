@@ -211,6 +211,7 @@ export const SosAlertListener: React.FC = () => {
             tag: `sos-${incoming.id}`,
             requireInteraction: true,
             url: '/',
+            category: 'sos',
           });
           addSosDiagnosticLog(
             notifResult.ok ? 'match' : 'warn',
@@ -259,6 +260,7 @@ export const SosAlertListener: React.FC = () => {
           body: `${locationPrefix}${hashBadge} — ${incoming.message_text}`,
           tag: `sos-${incoming.id}`,
           url: '/',
+          category: 'sos',
         });
         addSosDiagnosticLog(
           notifResult.ok ? 'info' : 'warn',
@@ -326,6 +328,7 @@ export const SosAlertListener: React.FC = () => {
               tag: `sos-${alert.id}`,
               requireInteraction: true,
               url: '/',
+              category: 'sos',
             });
             addSosDiagnosticLog(
               notifResult.ok ? 'match' : 'warn',

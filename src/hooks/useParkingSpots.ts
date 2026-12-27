@@ -14,7 +14,7 @@ import {
   recordActionCooldown,
 } from '../utils/antiAbuse';
 import {
-  getSpotNotificationsEnabledPreference,
+  getNotificationCategoryPreference,
   showBrowserNotification,
 } from '../utils/browserNotifications';
 import { getFriendlyErrorMessage, toFriendlyError } from '../utils/networkError';
@@ -389,7 +389,9 @@ export function useParkingSpots() {
     if (spot.status === 'taken') return;
     if (ownCreatedSpotIdsRef.current.has(spot.id)) return;
     if (notifiedSpotIdsRef.current.has(spot.id)) return;
-    if (!getSpotNotificationsEnabledPreference()) return;
+
+    const category = isAlertStatus(spot.status) ? 'traffic' : 'osi';
+    if (!getNotificationCategoryPreference(category)) return;
 
     notifiedSpotIdsRef.current.add(spot.id);
     const dict = tRef.current;
@@ -405,6 +407,7 @@ export function useParkingSpots() {
       body,
       tag: `spot-${spot.id}`,
       url: '/',
+      category,
     });
   }, []);
 

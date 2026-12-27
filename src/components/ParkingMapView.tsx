@@ -2014,7 +2014,7 @@ export const ParkingMapView: React.FC<ParkingMapViewProps> = ({
                   </button>
                 </div>
 
-                {/* Quick feature triggers */}
+                {/* Quick feature triggers (SOS is now a dedicated floating button on the right edge) */}
                 <div className="grid grid-cols-2 gap-1.5">
                   {!isBusTrackingDisabled && (
                     <button
@@ -2023,7 +2023,7 @@ export const ParkingMapView: React.FC<ParkingMapViewProps> = ({
                         setIsMobileMoreOpen(false);
                         setIsBusDrawerOpen(true);
                       }}
-                      className="flex min-h-[36px] cursor-pointer items-center gap-1.5 rounded-xl bg-sky-600 px-2.5 py-1.5 text-[11px] font-bold text-white shadow-xs active:scale-[0.98]"
+                      className="flex min-h-[38px] cursor-pointer items-center gap-1.5 rounded-xl bg-sky-600 px-2.5 py-1.5 text-xs font-bold text-white shadow-xs active:scale-[0.98]"
                     >
                       <Bus className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                       <span className="min-w-0 truncate">
@@ -2039,7 +2039,7 @@ export const ParkingMapView: React.FC<ParkingMapViewProps> = ({
                       setIsMobileMoreOpen(false);
                       setIsTaxiDrawerOpen(true);
                     }}
-                    className="flex min-h-[36px] cursor-pointer items-center gap-1.5 rounded-xl border border-slate-900 bg-yellow-400 px-2.5 py-1.5 text-[11px] font-black text-slate-950 shadow-xs active:scale-[0.98]"
+                    className="flex min-h-[38px] cursor-pointer items-center gap-1.5 rounded-xl border border-slate-900 bg-yellow-400 px-2.5 py-1.5 text-xs font-black text-slate-950 shadow-xs active:scale-[0.98]"
                   >
                     <CarTaxiFront className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                     <span className="min-w-0 truncate">
@@ -2050,24 +2050,12 @@ export const ParkingMapView: React.FC<ParkingMapViewProps> = ({
 
                   <button
                     type="button"
-                    onClick={() => {
-                      setIsMobileMoreOpen(false);
-                      setIsSosModalOpen(true);
-                    }}
-                    className="flex min-h-[36px] cursor-pointer items-center gap-1.5 rounded-xl bg-rose-600 px-2.5 py-1.5 text-[11px] font-bold text-white shadow-xs active:scale-[0.98]"
-                  >
-                    <Siren className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                    <span className="min-w-0 truncate">{t.sos.triggerBtn}</span>
-                  </button>
-
-                  <button
-                    type="button"
                     disabled={isSavingCar}
                     onClick={() => {
                       setIsMobileMoreOpen(false);
                       handleSaveCarOrOpen();
                     }}
-                    className={`flex min-h-[36px] cursor-pointer items-center gap-1.5 rounded-xl border px-2.5 py-1.5 text-[11px] font-bold shadow-xs active:scale-[0.98] disabled:opacity-60 ${
+                    className={`col-span-2 flex min-h-[38px] cursor-pointer items-center justify-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-bold shadow-xs active:scale-[0.98] disabled:opacity-60 ${
                       savedCar
                         ? 'border-amber-300 bg-slate-900 text-white'
                         : 'border-slate-200 bg-slate-50 text-slate-900'
@@ -2240,6 +2228,23 @@ export const ParkingMapView: React.FC<ParkingMapViewProps> = ({
               </button>
             </nav>
           </div>
+        )}
+
+        {/* Standalone Floating SOS Button on Right Edge (mobile, clear of zoom controls and bottom bar) */}
+        {!draftPin && (
+          <button
+            type="button"
+            onClick={() => {
+              setIsMobileMoreOpen(false);
+              setIsSosModalOpen(true);
+            }}
+            aria-label={t.sos.triggerAria}
+            title={t.sos.triggerBtn}
+            className="fixed right-[max(0.75rem,env(safe-area-inset-right))] bottom-[calc(76px+env(safe-area-inset-bottom))] z-[1005] flex h-12 min-w-[48px] cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-white bg-rose-600 px-2.5 text-white shadow-xl shadow-rose-950/30 transition-transform hover:bg-rose-700 active:scale-95 lg:hidden"
+          >
+            <Siren className="h-4 w-4 shrink-0" aria-hidden="true" />
+            <span className="mt-0.5 text-[9px] font-black leading-none tracking-wider">SOS</span>
+          </button>
         )}
 
         {/* Toast / Geo Warning */}
