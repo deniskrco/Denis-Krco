@@ -15,16 +15,16 @@ export class GeoProximityError extends Error {
 
 export type GpsAccuracyMode = 'high' | 'low';
 
-export const GPS_HIGH_ACCURACY_OPTIONS: PositionOptions = {
-  enableHighAccuracy: true,
-  timeout: 10000,
-  maximumAge: 5000,
+export const GPS_FAST_OPTIONS: PositionOptions = {
+  enableHighAccuracy: false,
+  timeout: 4000,
+  maximumAge: 30000,
 };
 
-export const GPS_LOW_ACCURACY_FALLBACK_OPTIONS: PositionOptions = {
-  enableHighAccuracy: false,
-  timeout: 15000,
-  maximumAge: 60000,
+export const GPS_HIGH_ACCURACY_OPTIONS: PositionOptions = {
+  enableHighAccuracy: true,
+  timeout: 7000,
+  maximumAge: 10000,
 };
 
 export interface FreshGpsReading {
@@ -42,12 +42,44 @@ export interface ProximityCheckResult {
 }
 
 /**
- * Calls navigator.geolocation.getCurrentPosition with a two-stage fallback:
- * 1. High accuracy ({ enableHighAccuracy: true, timeout: 10000, maximumAge: 5000 })
- * 2. If TIMEOUT (3) or POSITION_UNAVAILABLE (2), automatically retries once with
- *    low accuracy ({ enableHighAccuracy: false, timeout: 15000, maximumAge: 60000 }).
+ * Calls navigator.geolocation.getCurrentPosition with a fast-first strategy:
+ * 1. Fast fix ({ enableHighAccuracy: false, timeout: 4000, maximumAge: 30000 })
+ *    so the map finds the user in 1-2 seconds and immediately clears loading UI.
+ * 2. If TIMEOUT (3) or POSITION_UNAVAILABLE (2), falls back once to high accuracy
+ *    ({ enableHighAccuracy: true, timeout: 7000, maximumAge: 10000 }).
  */
 export function getCurrentPositionWithFallback(
+  onSuccess: (position: GeolocationPosition, accuracyMode: GpsAccuracyMode) => void,
+  onError: (error: GeolocationPositionError) => void
+): void {
+  if (typeof navigator === 'undefined' || !navigator.geolocation) {
+    return;
+  }
+
+  navigator.geolocation.getCurrentPosition(
+    (position) => onSuccess(position, 'low'),
+    (error) => {
+      if (error.code === 2 || error.code === 3) {
+        navigator.geolocation.getCurrentPosition(
+          (fallbackPos) => onSuccess(fallbackPos, 'high'),
+          (fallbackErr) => onError(fallbackErr),
+          GPS_HIGH_ACCURACY_OPTIONS
+        );
+        return;
+      }
+      onError(error);
+    },
+    GPS_FAST_OPTIONS
+  );
+}
+
+/**
+ * High-accuracy-first geolocation request used strictly for radius checks (100m / 20m):
+ * 1. High accuracy ({ enableHighAccuracy: true, timeout: 7000, maximumAge: 10000 })
+ * 2. If TIMEOUT (3) or POSITION_UNAVAILABLE (2), falls back to fast fix
+ *    ({ enableHighAccuracy: false, timeout: 4000, maximumAge: 30000 }).
+ */
+export function getHighAccuracyPositionWithFallback(
   onSuccess: (position: GeolocationPosition, accuracyMode: GpsAccuracyMode) => void,
   onError: (error: GeolocationPositionError) => void
 ): void {
@@ -62,7 +94,7 @@ export function getCurrentPositionWithFallback(
         navigator.geolocation.getCurrentPosition(
           (fallbackPos) => onSuccess(fallbackPos, 'low'),
           (fallbackErr) => onError(fallbackErr),
-          GPS_LOW_ACCURACY_FALLBACK_OPTIONS
+          GPS_FAST_OPTIONS
         );
         return;
       }
@@ -110,10 +142,12 @@ export function computeAllowedProximityMeters(accuracy?: number | null): number 
 }
 
 /**
- * Requests a fresh GPS fix using the two-stage high -> low accuracy fallback.
- * Never allows bypassing when permission is denied or geolocation fails.
+ * Requests a GPS fix (high accuracy first when checking reporting radii,
+ * fast fix first otherwise). Never bypasses when permission is denied.
  */
-export function requestFreshGpsPosition(): Promise<FreshGpsReading> {
+export function requestFreshGpsPosition(options?: {
+  preferHighAccuracy?: boolean;
+}): Promise<FreshGpsReading> {
   if (typeof navigator === 'undefined' || !navigator.geolocation) {
     return Promise.reject(
       new GeoProximityError(
@@ -123,8 +157,12 @@ export function requestFreshGpsPosition(): Promise<FreshGpsReading> {
     );
   }
 
+  const requestFn = options?.preferHighAccuracy
+    ? getHighAccuracyPositionWithFallback
+    : getCurrentPositionWithFallback;
+
   return new Promise<FreshGpsReading>((resolve, reject) => {
-    getCurrentPositionWithFallback(
+    requestFn(
       (position, accuracyMode) => {
         const { latitude, longitude, accuracy } = position.coords;
         if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) {
@@ -157,13 +195,13 @@ export function requestFreshGpsPosition(): Promise<FreshGpsReading> {
 }
 
 /**
- * Always requests a fresh GPS position and, if a target location is supplied,
+ * Requests a GPS position prioritizing high accuracy and, if a target location is supplied,
  * enforces the 20m proximity threshold (with accuracy buffer capped at 35m).
  */
 export async function verifyGpsProximityToTarget(
   target?: { lat: number; lng: number } | null
 ): Promise<ProximityCheckResult> {
-  const reading = await requestFreshGpsPosition();
+  const reading = await requestFreshGpsPosition({ preferHighAccuracy: true });
   const allowedMeters = computeAllowedProximityMeters(reading.accuracy);
 
   if (
@@ -201,15 +239,15 @@ export async function verifyGpsProximityToTarget(
 export const MAX_PARKING_REPORT_DISTANCE_METERS = 100;
 
 /**
- * Requests a fresh high-accuracy GPS fix and verifies the user is within
- * MAX_PARKING_REPORT_DISTANCE_METERS (Haversine distance) of the target point.
- * Used exclusively for free/venue/private parking reports — alerts bypass this.
+ * Requests a high-accuracy GPS fix (7s timeout, fast 4s fallback) and verifies
+ * the user is within MAX_PARKING_REPORT_DISTANCE_METERS (Haversine distance) of
+ * the target point. Used exclusively for free/venue/private parking reports.
  */
 export async function verifyParkingReportProximity(
   target: { lat: number; lng: number },
   maxDistanceMeters: number = MAX_PARKING_REPORT_DISTANCE_METERS
 ): Promise<ProximityCheckResult> {
-  const reading = await requestFreshGpsPosition();
+  const reading = await requestFreshGpsPosition({ preferHighAccuracy: true });
   const distanceMeters = getDistanceMeters(
     reading.lat,
     reading.lng,

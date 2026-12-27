@@ -334,7 +334,7 @@ export const DiagnosticsPanel: React.FC<DiagnosticsPanelProps> = ({ tone = 'dark
             <div>accuracy: {gpsState.accuracy} m</div>
             <div>
               tačnost:{' '}
-              {gpsState.mode === 'high' ? 'visoka tačnost' : 'niska tačnost (fallback)'}
+              {gpsState.mode === 'high' ? 'visoka tačnost (GPS)' : 'brza lokacija (mreža/Wi-Fi)'}
             </div>
           </div>
         </div>
