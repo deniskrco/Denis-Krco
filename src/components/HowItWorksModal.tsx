@@ -24,7 +24,6 @@ import { InstagramContactButton } from './InstagramContactButton';
 import { NotificationToggle } from './NotificationToggle';
 import { AppLogo } from './AppLogo';
 import { EmergencyContactsCard } from './EmergencyContactsCard';
-import { DiagnosticsPanel } from './DiagnosticsPanel';
 
 interface HowItWorksModalProps {
   isOpen: boolean;
@@ -37,7 +36,6 @@ export const HowItWorksModal: React.FC<HowItWorksModalProps> = ({ isOpen, onClos
   const { t } = useLanguage();
   const { isAdmin, logoutAdmin } = useAdmin();
   const [activeTab, setActiveTab] = useState<GuideTab>('main');
-  const [showDiagnostics, setShowDiagnostics] = useState(false);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -190,15 +188,6 @@ export const HowItWorksModal: React.FC<HowItWorksModalProps> = ({ isOpen, onClos
               </ul>
               <NotificationToggle variant="panel" />
               <EmergencyContactsCard tone="light" />
-              <button
-                type="button"
-                onClick={() => setShowDiagnostics((prev) => !prev)}
-                aria-expanded={showDiagnostics}
-                className="flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-xs font-bold text-amber-900 transition-colors hover:bg-amber-100"
-              >
-                <span>{showDiagnostics ? 'Sakrij dijagnostiku' : 'Dijagnostika'}</span>
-              </button>
-              {showDiagnostics && <DiagnosticsPanel tone="light" />}
             </div>
           )}
 
