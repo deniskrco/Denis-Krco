@@ -2,10 +2,14 @@ import { isSupabaseConfigured, supabase, supabaseHost } from '../lib/supabase';
 import type { SosAlert, SosAlertStatus } from '../types/parking';
 import { checkActionCooldown, recordActionCooldown } from './antiAbuse';
 import { extractErrorMessage } from './networkError';
+import { normalizePlate } from './plateHash';
 import { addSosDiagnosticLog } from './sosDiagnostics';
 import { triggerSosPushEdgeFunction } from './webPush';
 
 export const SENT_SOS_STORAGE_KEY = 'parkingsabac_sent_sos';
+export const SOS_PLATE_COOLDOWNS_STORAGE_KEY = 'parkingsabac_sos_plate_cooldowns_v1';
+export const SOS_PLATE_COOLDOWN_MINUTES = 30;
+export const SOS_PLATE_COOLDOWN_MS = SOS_PLATE_COOLDOWN_MINUTES * 60 * 1000;
 const LOCAL_SOS_ALERTS_KEY = 'parkingsabac_local_sos_alerts_v1';
 export const SOS_LOCAL_CHANNEL_NAME = 'parkingsabac_sos_local_channel';
 export const SOS_REALTIME_BROADCAST_CHANNEL = 'sos_alerts_live_broadcast';
@@ -239,6 +243,115 @@ export function removeSentSosRecord(alertId: string): SentSosRecord[] {
   return next;
 }
 
+export class SosCooldownError extends Error {
+  readonly remainingMinutes: number;
+
+  constructor(remainingMinutes: number, message?: string) {
+    const safeMinutes = Math.max(1, Math.ceil(remainingMinutes));
+    super(message || formatSosPlateCooldownMessage(safeMinutes, 'sr'));
+    this.name = 'SosCooldownError';
+    this.remainingMinutes = safeMinutes;
+  }
+}
+
+export function formatSosPlateCooldownMessage(
+  remainingMinutes: number,
+  lang: 'sr' | 'en' = 'sr'
+): string {
+  const safeMinutes = Math.max(1, Math.ceil(remainingMinutes));
+  if (lang === 'en') {
+    return `An SOS alert has already been sent for this plate. Please try again in ${safeMinutes} min.`;
+  }
+  return `Za ovu tablicu je već poslato SOS obaveštenje. Pokušajte ponovo za ${safeMinutes} min.`;
+}
+
+function readPlateCooldownMap(): Record<string, number> {
+  if (typeof window === 'undefined') return {};
+  try {
+    const raw = window.localStorage.getItem(SOS_PLATE_COOLDOWNS_STORAGE_KEY);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw) as unknown;
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return {};
+    const result: Record<string, number> = {};
+    for (const [key, value] of Object.entries(parsed as Record<string, unknown>)) {
+      const normalizedKey = normalizePlate(key);
+      if (normalizedKey && typeof value === 'number' && Number.isFinite(value)) {
+        result[normalizedKey] = value;
+      }
+    }
+    return result;
+  } catch {
+    return {};
+  }
+}
+
+function writePlateCooldownMap(map: Record<string, number>): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.setItem(SOS_PLATE_COOLDOWNS_STORAGE_KEY, JSON.stringify(map));
+  } catch {
+    // Ignore storage quota / private browsing errors
+  }
+}
+
+export function getSosPlateCooldownRemainingMinutes(
+  plate: string,
+  nowMs: number = Date.now()
+): number {
+  const normalized = normalizePlate(plate);
+  if (!normalized) return 0;
+  const map = readPlateCooldownMap();
+  const lastAt = map[normalized];
+  if (typeof lastAt !== 'number' || !Number.isFinite(lastAt)) return 0;
+  const elapsed = nowMs - lastAt;
+  if (elapsed < 0) return SOS_PLATE_COOLDOWN_MINUTES;
+  if (elapsed >= SOS_PLATE_COOLDOWN_MS) return 0;
+  return Math.max(1, Math.ceil((SOS_PLATE_COOLDOWN_MS - elapsed) / 60_000));
+}
+
+export function recordSosPlateCooldown(
+  plate: string,
+  timestampMs: number = Date.now()
+): void {
+  const normalized = normalizePlate(plate);
+  if (!normalized) return;
+  const nowMs = Date.now();
+  const existing = readPlateCooldownMap();
+  const pruned: Record<string, number> = {};
+  for (const [key, ts] of Object.entries(existing)) {
+    if (typeof ts === 'number' && Number.isFinite(ts) && nowMs - ts < SOS_PLATE_COOLDOWN_MS) {
+      pruned[key] = ts;
+    }
+  }
+  pruned[normalized] = timestampMs;
+  writePlateCooldownMap(pruned);
+}
+
+function computeRemainingCooldownMinutesFromIso(
+  createdAtIso: string,
+  nowMs: number = Date.now()
+): number {
+  const createdMs = new Date(createdAtIso).getTime();
+  if (!Number.isFinite(createdMs)) return SOS_PLATE_COOLDOWN_MINUTES;
+  const elapsed = nowMs - createdMs;
+  if (elapsed >= SOS_PLATE_COOLDOWN_MS) return 0;
+  return Math.max(1, Math.ceil((SOS_PLATE_COOLDOWN_MS - Math.max(0, elapsed)) / 60_000));
+}
+
+function parseDbCooldownError(err: { code?: string; message?: string } | null | undefined): number | null {
+  if (!err || !err.message) return null;
+  const match = err.message.match(/SOS_PLATE_COOLDOWN:(\d+)/i);
+  if (match) {
+    return Math.max(1, Math.min(SOS_PLATE_COOLDOWN_MINUTES, Number(match[1])));
+  }
+  const lower = err.message.toLowerCase();
+  if (err.code === 'P0001' && lower.includes('već poslato sos')) {
+    const minsMatch = lower.match(/(\d+)\s*min/);
+    return minsMatch ? Math.max(1, Number(minsMatch[1])) : SOS_PLATE_COOLDOWN_MINUTES;
+  }
+  return null;
+}
+
 function isMissingOptionalSenderColumn(
   err: { code?: string; message?: string } | null | undefined
 ): boolean {
@@ -255,6 +368,7 @@ export async function createSosAlert(params: {
   plateHash: string;
   ownerProofHash: string;
   messageText: string;
+  normalizedPlate?: string;
   locationHint?: string;
   senderLat?: number;
   senderLng?: number;
@@ -262,8 +376,17 @@ export async function createSosAlert(params: {
 }): Promise<SosAlert> {
   const plate_hash = params.plateHash.trim().toLowerCase();
   const owner_proof_hash = params.ownerProofHash.trim().toLowerCase();
+  const normalizedPlate = normalizePlate(params.normalizedPlate ?? '');
   if (!/^[a-f0-9]{64}$/.test(plate_hash) || !/^[a-f0-9]{64}$/.test(owner_proof_hash)) {
     throw new Error('Invalid plate or owner proof hash.');
+  }
+
+  // Layer 1: Client-side 30-minute cooldown per normalized license plate
+  if (normalizedPlate) {
+    const clientRemainingMins = getSosPlateCooldownRemainingMinutes(normalizedPlate);
+    if (clientRemainingMins > 0) {
+      throw new SosCooldownError(clientRemainingMins);
+    }
   }
 
   checkActionCooldown('sos_alert');
@@ -277,6 +400,31 @@ export async function createSosAlert(params: {
   const client = supabase;
   if (isSupabaseConfigured && client) {
     try {
+      // Layer 2: Server-side check against existing sos_alerts (last 30 minutes)
+      const cooldownCutoffIso = new Date(Date.now() - SOS_PLATE_COOLDOWN_MS).toISOString();
+      const { data: recentRows, error: recentError } = await client
+        .from('sos_alerts')
+        .select('id, created_at')
+        .eq('plate_hash', plate_hash)
+        .gte('created_at', cooldownCutoffIso)
+        .order('created_at', { ascending: false })
+        .limit(1);
+
+      if (!recentError && Array.isArray(recentRows) && recentRows.length > 0) {
+        const lastCreatedAt = String((recentRows[0] as { created_at?: string }).created_at ?? '');
+        const remainingMins = computeRemainingCooldownMinutesFromIso(lastCreatedAt);
+        if (remainingMins > 0) {
+          if (normalizedPlate) {
+            const createdMs = new Date(lastCreatedAt).getTime();
+            recordSosPlateCooldown(
+              normalizedPlate,
+              Number.isFinite(createdMs) ? createdMs : Date.now()
+            );
+          }
+          throw new SosCooldownError(remainingMins);
+        }
+      }
+
       const baseInsertPayload: Record<string, unknown> = {
         plate_hash,
         owner_proof_hash,
@@ -323,6 +471,9 @@ export async function createSosAlert(params: {
       const shortHash = plate_hash.slice(0, 8);
       if (!error && data) {
         recordActionCooldown('sos_alert');
+        if (normalizedPlate) {
+          recordSosPlateCooldown(normalizedPlate, now.getTime());
+        }
         const mapped = mapSosRow(data as SupabaseSosPublicRow);
         saveSentSosRecord(mapped);
         addSosDiagnosticLog(
@@ -339,6 +490,17 @@ export async function createSosAlert(params: {
       }
 
       if (error) {
+        const triggerCooldownMins = parseDbCooldownError(error);
+        if (triggerCooldownMins !== null) {
+          if (normalizedPlate) {
+            recordSosPlateCooldown(
+              normalizedPlate,
+              Date.now() - (SOS_PLATE_COOLDOWN_MS - triggerCooldownMins * 60_000)
+            );
+          }
+          throw new SosCooldownError(triggerCooldownMins);
+        }
+
         addSosDiagnosticLog(
           'warn',
           `[send] #${shortHash} host=${supabaseHost || 'unknown'} HTTP ${status ?? '?'} code=${error.code || 'none'} msg=${error.message}${error.details ? ` details=${error.details}` : ''}`
@@ -355,6 +517,22 @@ export async function createSosAlert(params: {
   }
 
   // Graceful local fallback when sos_alerts migration is not yet applied
+  const existingLocal = readLocalSosAlerts();
+  const recentLocal = existingLocal.find(
+    (item) =>
+      item.plate_hash === plate_hash &&
+      now.getTime() - new Date(item.created_at).getTime() < SOS_PLATE_COOLDOWN_MS
+  );
+  if (recentLocal) {
+    const remainingMins = computeRemainingCooldownMinutesFromIso(recentLocal.created_at, now.getTime());
+    if (remainingMins > 0) {
+      if (normalizedPlate) {
+        recordSosPlateCooldown(normalizedPlate, new Date(recentLocal.created_at).getTime());
+      }
+      throw new SosCooldownError(remainingMins);
+    }
+  }
+
   const localAlert: LocalSosAlertRecord = {
     id: generateLocalId(),
     plate_hash,
@@ -365,8 +543,11 @@ export async function createSosAlert(params: {
     created_at,
     expires_at,
   };
-  writeLocalSosAlerts([localAlert, ...readLocalSosAlerts()]);
+  writeLocalSosAlerts([localAlert, ...existingLocal]);
   recordActionCooldown('sos_alert');
+  if (normalizedPlate) {
+    recordSosPlateCooldown(normalizedPlate, now.getTime());
+  }
   const publicAlert = toPublicSosAlert(localAlert);
   saveSentSosRecord(publicAlert);
   broadcastLocalSos(publicAlert);

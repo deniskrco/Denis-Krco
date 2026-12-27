@@ -29,9 +29,12 @@ import {
   createSosAlert,
   fetchActiveSosAlerts,
   fetchSosAlertsByIds,
+  formatSosPlateCooldownMessage,
   getSentSosRecords,
+  getSosPlateCooldownRemainingMinutes,
   mapSosRow,
   removeSentSosRecord,
+  SosCooldownError,
   SOS_DELETED_EVENT,
   SOS_LOCAL_CHANNEL_NAME,
   SOS_LOCAL_EVENT,
@@ -67,7 +70,7 @@ export const SosPlateModal: React.FC<SosPlateModalProps> = ({
   onToast,
   targetCoords,
 }) => {
-  const { t } = useLanguage();
+  const { lang, t } = useLanguage();
   const { isAdmin, deleteRecordAsAdmin } = useAdmin();
   const [activeTab, setActiveTab] = useState<SosTab>('send');
 
@@ -96,6 +99,10 @@ export const SosPlateModal: React.FC<SosPlateModalProps> = ({
 
   const normalizedTargetPlate = normalizePlate(plateInput);
   const normalizedMyPlate = normalizePlate(myPlateInput);
+  const plateCooldownMinutes =
+    normalizedTargetPlate.length >= 3
+      ? getSosPlateCooldownRemainingMinutes(normalizedTargetPlate, nowMs)
+      : 0;
 
   // Sync saved plates & hashes locally
   useEffect(() => {
@@ -321,6 +328,13 @@ export const SosPlateModal: React.FC<SosPlateModalProps> = ({
       return;
     }
 
+    const activeCooldownMins = getSosPlateCooldownRemainingMinutes(normalizedTargetPlate);
+    if (activeCooldownMins > 0) {
+      setNowMs(Date.now());
+      setSendError(formatSosPlateCooldownMessage(activeCooldownMins, lang));
+      return;
+    }
+
     const cleanMessage = messageText.trim().slice(0, 160);
     if (!cleanMessage) {
       setSendError(t.sos.sendTab.validationMessage);
@@ -364,6 +378,7 @@ export const SosPlateModal: React.FC<SosPlateModalProps> = ({
       await createSosAlert({
         plateHash,
         ownerProofHash,
+        normalizedPlate: normalizedTargetPlate,
         messageText: cleanMessage,
         locationHint: locationHint.trim() || undefined,
         senderLat: gpsReading.lat,
@@ -371,6 +386,7 @@ export const SosPlateModal: React.FC<SosPlateModalProps> = ({
         accuracy: gpsReading.accuracy,
       });
 
+      setNowMs(Date.now());
       setSentAlerts(getSentSosRecords());
       if (isAdmin) {
         void loadAdminAlerts();
@@ -380,6 +396,11 @@ export const SosPlateModal: React.FC<SosPlateModalProps> = ({
       setMessageText('');
       onToast?.(t.sos.sendTab.sentSuccessToast);
     } catch (err: unknown) {
+      if (err instanceof SosCooldownError) {
+        setNowMs(Date.now());
+        setSendError(formatSosPlateCooldownMessage(err.remainingMinutes, lang));
+        return;
+      }
       setSendError(
         getFriendlyErrorMessage(err, t.hooks.networkError, t.sos.sendTab.sendFailed)
       );
@@ -631,6 +652,16 @@ export const SosPlateModal: React.FC<SosPlateModalProps> = ({
                   />
                 </div>
 
+                {plateCooldownMinutes > 0 && (
+                  <div
+                    role="status"
+                    className="flex items-start gap-2 rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-950"
+                  >
+                    <Clock className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-700" aria-hidden="true" />
+                    <span>{formatSosPlateCooldownMessage(plateCooldownMinutes, lang)}</span>
+                  </div>
+                )}
+
                 {sendError && (
                   <div className="rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2 text-xs font-semibold text-rose-800">
                     {sendError}
@@ -639,15 +670,17 @@ export const SosPlateModal: React.FC<SosPlateModalProps> = ({
 
                 <button
                   type="submit"
-                  disabled={isCheckingGps || isSending}
-                  className="flex w-full min-h-[46px] items-center justify-center gap-2 rounded-xl bg-rose-600 px-4 py-2.5 text-sm font-bold text-white shadow-sm transition-colors hover:bg-rose-700 disabled:opacity-60 cursor-pointer"
+                  disabled={isCheckingGps || isSending || plateCooldownMinutes > 0}
+                  className="flex w-full min-h-[46px] items-center justify-center gap-2 rounded-xl bg-rose-600 px-4 py-2.5 text-sm font-bold text-white shadow-sm transition-colors hover:bg-rose-700 disabled:cursor-not-allowed disabled:opacity-60 cursor-pointer"
                 >
                   <Send className="h-4 w-4" aria-hidden="true" />
                   {isCheckingGps
                     ? t.sos.sendTab.gpsCheckingBtn
                     : isSending
                       ? t.sos.sendTab.submittingBtn
-                      : t.sos.sendTab.submitBtn}
+                      : plateCooldownMinutes > 0
+                        ? formatSosPlateCooldownMessage(plateCooldownMinutes, lang)
+                        : t.sos.sendTab.submitBtn}
                 </button>
               </form>
 
