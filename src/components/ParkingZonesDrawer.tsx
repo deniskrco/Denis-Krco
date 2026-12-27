@@ -59,11 +59,12 @@ export const ParkingZonesDrawer: React.FC<ParkingZonesDrawerProps> = ({
       onClick={onClose}
     >
       <div
-        className="flex max-h-[86vh] w-full flex-col overflow-hidden rounded-t-3xl border border-slate-200 bg-white shadow-2xl sm:max-w-md sm:rounded-2xl"
+        className="flex max-h-[50dvh] w-full flex-col overflow-hidden rounded-t-3xl border border-slate-200 bg-white shadow-2xl sm:max-h-[82dvh] sm:max-w-md sm:rounded-2xl"
         onClick={(e) => e.stopPropagation()}
       >
+        <div className="mx-auto mt-2 h-1 w-9 shrink-0 rounded-full bg-slate-300 sm:hidden" aria-hidden="true" />
         {/* Header */}
-        <div className="flex items-center justify-between gap-3 border-b border-slate-100 px-4 py-3.5">
+        <div className="flex items-center justify-between gap-2.5 border-b border-slate-100 px-3 py-2.5 sm:px-4 sm:py-3.5">
           <div className="min-w-0">
             <h2 className="text-sm font-extrabold tracking-tight text-slate-900">
               {lang === 'en' ? 'Parking Zones & SMS · Šabac' : 'Parking zone i SMS · Šabac'}
@@ -85,7 +86,7 @@ export const ParkingZonesDrawer: React.FC<ParkingZonesDrawerProps> = ({
         </div>
 
         {/* Quick SMS Numbers */}
-        <div className="grid grid-cols-3 gap-2 border-b border-slate-100 bg-slate-50/70 p-3">
+        <div className="grid grid-cols-3 gap-1.5 border-b border-slate-100 bg-slate-50/70 p-2.5 sm:gap-2 sm:p-3">
           <a
             href={`sms:${PARKING_ZONES_INFO.zone1.smsNumber}`}
             className="flex flex-col items-center justify-center rounded-xl border border-red-200 bg-red-600 px-2 py-2 text-center text-white no-underline transition-colors hover:bg-red-700"
@@ -257,7 +258,7 @@ export const ParkingZonesDrawer: React.FC<ParkingZonesDrawerProps> = ({
         </div>
 
         {/* Info Center Footer */}
-        <div className="border-t border-slate-200 bg-slate-50 px-4 py-3 text-[11px] text-slate-700">
+        <div className="border-t border-slate-200 bg-slate-50 px-3 py-2.5 pb-[max(0.625rem,env(safe-area-inset-bottom))] text-[11px] text-slate-700 sm:px-4 sm:py-3">
           <div className="flex items-start justify-between gap-2">
             <div>
               <p className="font-extrabold text-slate-900">{info.name}</p>

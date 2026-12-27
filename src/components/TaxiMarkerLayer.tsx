@@ -3,6 +3,7 @@ import L from 'leaflet';
 import { Marker, Popup } from 'react-leaflet';
 import { Navigation, Phone } from 'lucide-react';
 import { useLanguage } from '../i18n/LanguageContext';
+import { useIsMobile } from '../hooks/useIsMobile';
 import type { TaxiDriverLocation } from '../types/parking';
 import { calculateDistanceMeters, formatDistance } from '../utils/session';
 import {
@@ -27,6 +28,7 @@ const TaxiSingleMarker: React.FC<TaxiSingleMarkerProps> = ({
   onSelect,
 }) => {
   const { t } = useLanguage();
+  const isMobile = useIsMobile();
   const ageMinutes = getTaxiAgeMinutes(taxi.updated_at, nowMs);
   const freshnessLabel =
     ageMinutes < 1 ? t.taxi.nearest.freshNow : t.taxi.nearest.freshMinsAgo(ageMinutes);
@@ -41,26 +43,34 @@ const TaxiSingleMarker: React.FC<TaxiSingleMarkerProps> = ({
   const icon = useMemo(() => {
     const scale = isSelected ? 'transform:scale(1.12);' : '';
     const strokeWidth = isSelected ? '2.5' : '2';
+    const boxW = isMobile ? 28 : 54;
+    const boxH = isMobile ? 30 : 52;
+    const svgW = isMobile ? 19 : 26;
+    const svgH = isMobile ? 24 : 33;
 
     return L.divIcon({
       className: 'curbfree-div-icon',
       html: `
-        <div style="position:relative;width:54px;height:52px;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;pointer-events:none;font-family:'Plus Jakarta Sans',system-ui,-apple-system,sans-serif;">
+        <div style="position:relative;width:${boxW}px;height:${boxH}px;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;pointer-events:none;font-family:'Plus Jakarta Sans',system-ui,-apple-system,sans-serif;">
           <div style="display:flex;flex-direction:column;align-items:center;pointer-events:auto;cursor:pointer;user-select:none;transform-origin:center bottom;${scale}filter:drop-shadow(0 2px 3px rgba(15,23,42,0.28));">
-            <span style="
-              margin-bottom:2px;
-              padding:1px 5px;
-              border-radius:4px;
-              background:#facc15;
-              border:1.5px solid #111827;
-              color:#111827;
-              font-size:8px;
-              font-weight:900;
-              line-height:1.15;
-              letter-spacing:0.04em;
-              white-space:nowrap;
-            ">TAXI</span>
-            <svg width="26" height="33" viewBox="0 0 30 38" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+            ${
+              isMobile
+                ? ''
+                : `<span style="
+                    margin-bottom:2px;
+                    padding:1px 5px;
+                    border-radius:4px;
+                    background:#facc15;
+                    border:1.5px solid #111827;
+                    color:#111827;
+                    font-size:8px;
+                    font-weight:900;
+                    line-height:1.15;
+                    letter-spacing:0.04em;
+                    white-space:nowrap;
+                  ">TAXI</span>`
+            }
+            <svg width="${svgW}" height="${svgH}" viewBox="0 0 30 38" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
               <path d="M15 36.5C15 36.5 28 24.4 28 14.5C28 7.3203 22.1797 1.5 15 1.5C7.8203 1.5 2 7.3203 2 14.5C2 24.4 15 36.5 15 36.5Z" fill="#facc15" stroke="#111827" stroke-width="${strokeWidth}" stroke-linejoin="round"/>
               <g transform="translate(8,7.5)" stroke="#111827" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" fill="none">
                 <path d="M5 1.5h4"/>
@@ -75,11 +85,11 @@ const TaxiSingleMarker: React.FC<TaxiSingleMarkerProps> = ({
           </div>
         </div>
       `,
-      iconSize: [54, 52],
-      iconAnchor: [27, 50],
-      popupAnchor: [0, -48],
+      iconSize: [boxW, boxH],
+      iconAnchor: [boxW / 2, boxH - 1],
+      popupAnchor: [0, -(boxH - 2)],
     });
-  }, [isSelected]);
+  }, [isMobile, isSelected]);
 
   return (
     <Marker

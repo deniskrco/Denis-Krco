@@ -8,6 +8,7 @@ import {
   type ParkingZoneStreet,
 } from '../data/parkingZonesSabac';
 import { useLanguage } from '../i18n/LanguageContext';
+import { useIsMobile } from '../hooks/useIsMobile';
 
 interface ParkingZonesLayerProps {
   selectedZoneStreetId: string | null;
@@ -26,7 +27,8 @@ function escapeHtml(value: string): string {
 
 function createZoneMarkerIcon(
   street: ParkingZoneStreet,
-  isSelected: boolean
+  isSelected: boolean,
+  isMobile: boolean
 ): L.DivIcon {
   const isZone1 = street.zone === 1;
   const bg = isZone1 ? PARKING_ZONES_INFO.zone1.colorHex : PARKING_ZONES_INFO.zone2.colorHex;
@@ -34,17 +36,20 @@ function createZoneMarkerIcon(
   const borderColor = isSelected ? '#0f172a' : '#ffffff';
   const scale = isSelected ? 'transform:scale(1.18);' : '';
   const safeTitle = escapeHtml(`${street.name} · ${isZone1 ? 'I zona' : 'II zona'} (${street.smsNumber})`);
+  const outer = isMobile ? 22 : 28;
+  const inner = isMobile ? 20 : 24;
+  const fontSize = isMobile ? '9px' : '10px';
 
   const html = `
-    <div title="${safeTitle}" style="width:28px;height:28px;display:flex;align-items:center;justify-content:center;pointer-events:none;font-family:'Plus Jakarta Sans',system-ui,-apple-system,sans-serif;">
+    <div title="${safeTitle}" style="width:${outer}px;height:${outer}px;display:flex;align-items:center;justify-content:center;pointer-events:none;font-family:'Plus Jakarta Sans',system-ui,-apple-system,sans-serif;">
       <div style="
-        width:24px;
-        height:24px;
+        width:${inner}px;
+        height:${inner}px;
         border-radius:9999px;
         background:${bg};
         border:2px solid ${borderColor};
         color:#ffffff;
-        font-size:10px;
+        font-size:${fontSize};
         font-weight:900;
         line-height:1;
         display:flex;
@@ -63,18 +68,19 @@ function createZoneMarkerIcon(
   return L.divIcon({
     html,
     className: 'parkingsabac-zone-marker',
-    iconSize: [28, 28],
-    iconAnchor: [14, 14],
-    popupAnchor: [0, -14],
+    iconSize: [outer, outer],
+    iconAnchor: [outer / 2, outer / 2],
+    popupAnchor: [0, -(outer / 2)],
   });
 }
 
 const ZoneSingleMarker: React.FC<{
   street: ParkingZoneStreet;
   isSelected: boolean;
+  isMobile: boolean;
   registerMarkerRef?: (id: string, marker: L.Marker | null) => void;
   onSelect?: (street: ParkingZoneStreet) => void;
-}> = ({ street, isSelected, registerMarkerRef, onSelect }) => {
+}> = ({ street, isSelected, isMobile, registerMarkerRef, onSelect }) => {
   const { lang } = useLanguage();
   const isZone1 = street.zone === 1;
   const zoneLabel = isZone1
@@ -86,8 +92,8 @@ const ZoneSingleMarker: React.FC<{
       : PARKING_ZONES_INFO.zone2.labelSr;
 
   const icon = useMemo(
-    () => createZoneMarkerIcon(street, isSelected),
-    [isSelected, street]
+    () => createZoneMarkerIcon(street, isSelected, isMobile),
+    [isMobile, isSelected, street]
   );
 
   return (
@@ -148,6 +154,8 @@ export const ParkingZonesLayer: React.FC<ParkingZonesLayerProps> = ({
   registerMarkerRef,
   onSelectStreet,
 }) => {
+  const isMobile = useIsMobile();
+
   return (
     <>
       {parkingZonesSabac.map((street) => (
@@ -155,6 +163,7 @@ export const ParkingZonesLayer: React.FC<ParkingZonesLayerProps> = ({
           key={street.id}
           street={street}
           isSelected={selectedZoneStreetId === street.id}
+          isMobile={isMobile}
           registerMarkerRef={registerMarkerRef}
           onSelect={onSelectStreet}
         />

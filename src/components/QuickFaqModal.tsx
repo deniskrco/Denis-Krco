@@ -252,11 +252,12 @@ export const QuickFaqModal: React.FC<QuickFaqModalProps> = ({ isOpen, onClose })
       onClick={onClose}
     >
       <div
-        className="flex max-h-[88dvh] w-full flex-col overflow-hidden rounded-t-3xl border border-white/20 bg-slate-950/90 text-white shadow-2xl shadow-slate-950/60 backdrop-blur-xl sm:max-w-lg sm:rounded-2xl"
+        className="flex max-h-[50dvh] w-full flex-col overflow-hidden rounded-t-3xl border border-white/20 bg-slate-950/92 text-white shadow-2xl shadow-slate-950/60 backdrop-blur-xl sm:max-h-[84dvh] sm:max-w-lg sm:rounded-2xl"
         onClick={(e) => e.stopPropagation()}
       >
+        <div className="mx-auto mt-2 h-1 w-9 shrink-0 rounded-full bg-white/30 sm:hidden" aria-hidden="true" />
         {/* Header */}
-        <div className="flex items-start justify-between gap-3 border-b border-white/15 px-5 py-4">
+        <div className="flex items-start justify-between gap-2.5 border-b border-white/15 px-3 py-2.5 sm:px-5 sm:py-4">
           <div className="flex items-center gap-2.5 min-w-0">
             <AppLogo className="h-9 w-9 shrink-0" />
             <div className="min-w-0">
@@ -277,7 +278,7 @@ export const QuickFaqModal: React.FC<QuickFaqModalProps> = ({ isOpen, onClose })
         </div>
 
         {/* Local Keyword Search */}
-        <div className="border-b border-white/10 px-5 py-3 space-y-2.5">
+        <div className="space-y-2 border-b border-white/10 px-3 py-2.5 sm:px-5 sm:py-3">
           <div className="relative">
             <Search
               className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"
@@ -325,7 +326,7 @@ export const QuickFaqModal: React.FC<QuickFaqModalProps> = ({ isOpen, onClose })
         </div>
 
         {/* FAQ List */}
-        <div className="flex-1 overflow-y-auto px-5 py-3 space-y-2">
+        <div className="flex-1 space-y-2 overflow-y-auto px-3 py-2.5 sm:px-5 sm:py-3">
           {filteredItems.length === 0 ? (
             <p className="rounded-xl border border-white/10 bg-white/5 px-4 py-6 text-center text-xs text-slate-300">
               {emptyText}
@@ -388,7 +389,7 @@ export const QuickFaqModal: React.FC<QuickFaqModalProps> = ({ isOpen, onClose })
         </div>
 
         {/* Footer */}
-        <div className="flex items-center justify-between gap-2 border-t border-white/15 bg-slate-950/60 px-5 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+        <div className="flex items-center justify-between gap-2 border-t border-white/15 bg-slate-950/60 px-3 py-2 pb-[max(0.625rem,env(safe-area-inset-bottom))] sm:px-5 sm:py-3">
           <span className="text-[11px] text-slate-400">
             {filteredItems.length}/{items.length}
           </span>

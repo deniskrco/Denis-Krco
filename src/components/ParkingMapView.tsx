@@ -17,7 +17,9 @@ import {
   CarTaxiFront,
   Crosshair,
   Home,
+  Layers,
   MapPinPlus,
+  MessageSquare,
   Clock,
   Construction,
   Infinity as InfinityIcon,
@@ -279,6 +281,7 @@ export const ParkingMapView: React.FC<ParkingMapViewProps> = ({
   const [showTaxiLayer, setShowTaxiLayer] = useState(true);
   const [showPoliceLayer, setShowPoliceLayer] = useState(true);
   const [isLegendOpen, setIsLegendOpen] = useState(true);
+  const [isMobileMoreOpen, setIsMobileMoreOpen] = useState(false);
   const [selectedTaxiCode, setSelectedTaxiCode] = useState<string | null>(null);
 
   const {
@@ -1542,10 +1545,10 @@ export const ParkingMapView: React.FC<ParkingMapViewProps> = ({
           )}
         </MapContainer>
 
-        {/* Mobile Floating Filter Strip (top overlay, compact) */}
-        <div className="pointer-events-none absolute inset-x-3 top-3 z-[1001] flex items-center justify-between gap-2 lg:hidden">
+        {/* Mobile Floating Filter Strip (ultra-slim single-row top overlay) */}
+        <div className="pointer-events-none absolute inset-x-2.5 top-2 z-[1001] flex items-center justify-center lg:hidden">
           <div
-            className="pointer-events-auto flex max-w-full items-center gap-1 overflow-x-auto rounded-full border border-slate-200/70 bg-white/90 p-1 shadow-lg backdrop-blur-md"
+            className="pointer-events-auto flex max-w-full items-center gap-1 overflow-x-auto rounded-full border border-slate-200/80 bg-white/92 p-0.5 shadow-md backdrop-blur-md [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
             role="tablist"
             aria-label={t.map.filtersMobileAria}
           >
@@ -1554,7 +1557,7 @@ export const ParkingMapView: React.FC<ParkingMapViewProps> = ({
               role="tab"
               aria-selected={filterMode === 'all'}
               onClick={() => setFilterMode('all')}
-              className={`min-h-[36px] rounded-full px-3 py-1 text-xs font-semibold whitespace-nowrap cursor-pointer transition-all duration-200 active:scale-[0.98] ${
+              className={`min-h-[28px] rounded-full px-2.5 py-0.5 text-[11px] font-semibold whitespace-nowrap cursor-pointer transition-all active:scale-[0.98] ${
                 filterMode === 'all' ? 'bg-slate-900 text-white shadow-xs' : 'text-slate-700 hover:bg-slate-100/80'
               }`}
             >
@@ -1565,7 +1568,7 @@ export const ParkingMapView: React.FC<ParkingMapViewProps> = ({
               role="tab"
               aria-selected={filterMode === 'free_now'}
               onClick={() => setFilterMode('free_now')}
-              className={`min-h-[36px] rounded-full px-3 py-1 text-xs font-semibold whitespace-nowrap cursor-pointer transition-all duration-200 active:scale-[0.98] ${
+              className={`min-h-[28px] rounded-full px-2.5 py-0.5 text-[11px] font-semibold whitespace-nowrap cursor-pointer transition-all active:scale-[0.98] ${
                 filterMode === 'free_now' ? 'bg-emerald-600 text-white shadow-xs' : 'text-slate-700 hover:bg-slate-100/80'
               }`}
             >
@@ -1576,7 +1579,7 @@ export const ParkingMapView: React.FC<ParkingMapViewProps> = ({
               role="tab"
               aria-selected={filterMode === 'always_free'}
               onClick={() => setFilterMode('always_free')}
-              className={`min-h-[36px] rounded-full px-3 py-1 text-xs font-semibold whitespace-nowrap cursor-pointer transition-all duration-200 active:scale-[0.98] ${
+              className={`min-h-[28px] rounded-full px-2.5 py-0.5 text-[11px] font-semibold whitespace-nowrap cursor-pointer transition-all active:scale-[0.98] ${
                 filterMode === 'always_free' ? 'bg-blue-600 text-white shadow-xs' : 'text-slate-700 hover:bg-slate-100/80'
               }`}
             >
@@ -1587,7 +1590,7 @@ export const ParkingMapView: React.FC<ParkingMapViewProps> = ({
               role="tab"
               aria-selected={filterMode === 'venues'}
               onClick={() => setFilterMode('venues')}
-              className={`min-h-[36px] rounded-full px-3 py-1 text-xs font-semibold whitespace-nowrap cursor-pointer transition-all duration-200 active:scale-[0.98] ${
+              className={`min-h-[28px] rounded-full px-2.5 py-0.5 text-[11px] font-semibold whitespace-nowrap cursor-pointer transition-all active:scale-[0.98] ${
                 filterMode === 'venues' ? 'bg-teal-600 text-white shadow-xs' : 'text-slate-700 hover:bg-slate-100/80'
               }`}
             >
@@ -1598,7 +1601,7 @@ export const ParkingMapView: React.FC<ParkingMapViewProps> = ({
               role="tab"
               aria-selected={filterMode === 'private'}
               onClick={() => setFilterMode('private')}
-              className={`min-h-[36px] rounded-full px-3 py-1 text-xs font-semibold whitespace-nowrap cursor-pointer transition-all duration-200 active:scale-[0.98] ${
+              className={`min-h-[28px] rounded-full px-2.5 py-0.5 text-[11px] font-semibold whitespace-nowrap cursor-pointer transition-all active:scale-[0.98] ${
                 filterMode === 'private' ? 'bg-violet-600 text-white shadow-xs' : 'text-slate-700 hover:bg-slate-100/80'
               }`}
             >
@@ -1609,7 +1612,7 @@ export const ParkingMapView: React.FC<ParkingMapViewProps> = ({
               role="tab"
               aria-selected={filterMode === 'alerts'}
               onClick={() => setFilterMode('alerts')}
-              className={`min-h-[36px] rounded-full px-3 py-1 text-xs font-semibold whitespace-nowrap cursor-pointer transition-all duration-200 active:scale-[0.98] ${
+              className={`min-h-[28px] rounded-full px-2.5 py-0.5 text-[11px] font-semibold whitespace-nowrap cursor-pointer transition-all active:scale-[0.98] ${
                 filterMode === 'alerts' ? 'bg-red-600 text-white shadow-xs' : 'text-slate-700 hover:bg-slate-100/80'
               }`}
             >
@@ -1620,16 +1623,16 @@ export const ParkingMapView: React.FC<ParkingMapViewProps> = ({
 
         {/* Mobile Supabase / Query Error Notice */}
         {serverError && (
-          <div className="pointer-events-none absolute inset-x-3 top-28 z-[1001] lg:hidden">
-            <div className="pointer-events-auto rounded-2xl border border-rose-200/80 bg-rose-50/95 px-4 py-2.5 text-xs font-medium text-rose-800 shadow-lg backdrop-blur-md">
+          <div className="pointer-events-none absolute inset-x-3 top-12 z-[1001] lg:hidden">
+            <div className="pointer-events-auto rounded-xl border border-rose-200/80 bg-rose-50/95 px-3 py-2 text-[11px] font-medium text-rose-800 shadow-md backdrop-blur-md">
               {serverError}
             </div>
           </div>
         )}
 
         {/* Non-overlapping top overlay container for desktop hint, slow-tile notice, and quick actions */}
-        <div className="pointer-events-none absolute inset-x-3 top-16 z-[1001] flex flex-col gap-2 lg:inset-x-4 lg:top-4">
-          <div className="flex flex-col-reverse gap-2 xl:flex-row xl:items-start xl:justify-between xl:gap-3">
+        <div className="pointer-events-none absolute inset-x-3 top-12 z-[1001] flex flex-col gap-2 lg:inset-x-4 lg:top-4">
+          <div className="hidden flex-col-reverse gap-2 lg:flex xl:flex-row xl:items-start xl:justify-between xl:gap-3">
             {/* Map Hint Pill (Desktop only — never overlaps quick action buttons) */}
             <div className="hidden self-start lg:block">
               <div className="rounded-full border border-slate-300 bg-white/95 px-4 py-2 text-xs font-medium text-slate-700 shadow-sm">
@@ -1637,7 +1640,7 @@ export const ParkingMapView: React.FC<ParkingMapViewProps> = ({
               </div>
             </div>
 
-            {/* Floating Quick Actions: Gradske linije + Taksi + SOS + Gde sam parkirao */}
+            {/* Floating Quick Actions (Desktop only — mobile uses thumb-zone bottom bar) */}
             <div className="flex flex-wrap items-center justify-end gap-2">
               {!isBusTrackingDisabled && (
                 <button
@@ -1737,15 +1740,9 @@ export const ParkingMapView: React.FC<ParkingMapViewProps> = ({
           </div>
         )}
 
-        {/* Non-overlapping Bottom Row: Collapsible Layer Legend + Recenter GPS Button */}
+        {/* Desktop Bottom Row: Collapsible Layer Legend + Recenter GPS Button */}
         {!draftPin && (
-          <div
-            className={`pointer-events-none absolute left-[52px] right-3 z-[1001] flex items-end justify-between gap-2.5 lg:bottom-5 lg:left-[60px] lg:right-4 ${
-              savedCar && isCarCardOpen
-                ? 'bottom-[348px] sm:bottom-24 lg:bottom-5'
-                : 'bottom-[84px] lg:bottom-5'
-            }`}
-          >
+          <div className="pointer-events-none absolute bottom-5 left-[60px] right-4 z-[1001] hidden items-end justify-between gap-2.5 lg:flex">
             <div className="flex min-w-0 flex-1 items-center justify-start">
               <MapLayerLegend
                 isOpen={isLegendOpen}
@@ -1780,7 +1777,7 @@ export const ParkingMapView: React.FC<ParkingMapViewProps> = ({
               type="button"
               onClick={() => requestUserLocation(true)}
               aria-label={t.map.recenterAria}
-              className="pointer-events-auto flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-slate-200 bg-white text-slate-800 shadow-lg transition-transform hover:bg-slate-50 active:scale-95 cursor-pointer lg:h-12 lg:w-12"
+              className="pointer-events-auto flex h-12 w-12 shrink-0 cursor-pointer items-center justify-center rounded-2xl border border-slate-200 bg-white text-slate-800 shadow-lg transition-transform hover:bg-slate-50 active:scale-95"
             >
               {isLocating ? (
                 <Navigation className="h-5 w-5 animate-pulse text-blue-600" aria-hidden="true" />
@@ -1821,8 +1818,8 @@ export const ParkingMapView: React.FC<ParkingMapViewProps> = ({
 
         {/* Feature A: Saved Car Bottom Card */}
         {savedCar && isCarCardOpen && !draftPin && (
-          <div className="absolute inset-x-4 bottom-20 z-[1003] sm:inset-x-auto sm:left-1/2 sm:-translate-x-1/2 sm:w-[370px] lg:left-auto lg:right-20 lg:bottom-8 lg:translate-x-0">
-            <div className="rounded-2xl border border-slate-200 bg-white p-3.5 shadow-xl">
+          <div className="absolute inset-x-3 bottom-[calc(72px+env(safe-area-inset-bottom))] z-[1003] sm:inset-x-auto sm:left-1/2 sm:w-[360px] sm:-translate-x-1/2 lg:left-auto lg:right-20 lg:bottom-8 lg:translate-x-0">
+            <div className="max-h-[48dvh] overflow-y-auto rounded-2xl border border-slate-200 bg-white p-3 shadow-xl">
               <div className="flex items-start justify-between gap-2">
                 <div className="flex items-center gap-2.5 min-w-0">
                   <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-slate-900 text-amber-400">
@@ -1997,17 +1994,251 @@ export const ParkingMapView: React.FC<ParkingMapViewProps> = ({
           </button>
         )}
 
-        {/* Mobile Bottom Thumb-Zone Primary CTA */}
+        {/* Mobile Thumb-Zone Floating Action Bar + Collapsible More/Layers Tray */}
         {!draftPin && (
-          <div className="absolute inset-x-4 bottom-4 z-[1002] lg:hidden">
-            <button
-              type="button"
-              onClick={handleMarkHereClick}
-              className="flex w-full min-h-[52px] items-center justify-center gap-2 rounded-2xl bg-emerald-600 px-5 py-3.5 text-sm font-bold text-white shadow-xl shadow-emerald-950/25 transition-transform active:scale-[0.98] cursor-pointer"
+          <div className="pointer-events-none fixed inset-x-0 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-[1004] flex flex-col items-center gap-2 px-3 lg:hidden">
+            {/* Compact Popover Tray for Buses, Taxi, SOS, My Car & Layer toggles */}
+            {isMobileMoreOpen && (
+              <div className="pointer-events-auto w-full max-w-[348px] rounded-2xl border border-slate-200/90 bg-white/95 p-2.5 shadow-2xl backdrop-blur-md">
+                <div className="mb-2 flex items-center justify-between gap-2 px-0.5">
+                  <span className="text-[11px] font-extrabold text-slate-800">
+                    {lang === 'en' ? 'Quick actions & layers' : 'Brze akcije i slojevi'}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setIsMobileMoreOpen(false)}
+                    aria-label={lang === 'en' ? 'Close panel' : 'Zatvori panel'}
+                    className="flex h-6 w-6 cursor-pointer items-center justify-center rounded-full bg-slate-100 text-slate-500 hover:bg-slate-200 hover:text-slate-900"
+                  >
+                    <X className="h-3.5 w-3.5" aria-hidden="true" />
+                  </button>
+                </div>
+
+                {/* Quick feature triggers */}
+                <div className="grid grid-cols-2 gap-1.5">
+                  {!isBusTrackingDisabled && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setIsMobileMoreOpen(false);
+                        setIsBusDrawerOpen(true);
+                      }}
+                      className="flex min-h-[36px] cursor-pointer items-center gap-1.5 rounded-xl bg-sky-600 px-2.5 py-1.5 text-[11px] font-bold text-white shadow-xs active:scale-[0.98]"
+                    >
+                      <Bus className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                      <span className="min-w-0 truncate">
+                        {t.buses.triggerBtn}
+                        {buses.length > 0 ? ` (${buses.length})` : ''}
+                      </span>
+                    </button>
+                  )}
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsMobileMoreOpen(false);
+                      setIsTaxiDrawerOpen(true);
+                    }}
+                    className="flex min-h-[36px] cursor-pointer items-center gap-1.5 rounded-xl border border-slate-900 bg-yellow-400 px-2.5 py-1.5 text-[11px] font-black text-slate-950 shadow-xs active:scale-[0.98]"
+                  >
+                    <CarTaxiFront className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                    <span className="min-w-0 truncate">
+                      {t.taxi.triggerBtn}
+                      {taxis.length > 0 ? ` (${taxis.length})` : ''}
+                    </span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsMobileMoreOpen(false);
+                      setIsSosModalOpen(true);
+                    }}
+                    className="flex min-h-[36px] cursor-pointer items-center gap-1.5 rounded-xl bg-rose-600 px-2.5 py-1.5 text-[11px] font-bold text-white shadow-xs active:scale-[0.98]"
+                  >
+                    <Siren className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                    <span className="min-w-0 truncate">{t.sos.triggerBtn}</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    disabled={isSavingCar}
+                    onClick={() => {
+                      setIsMobileMoreOpen(false);
+                      handleSaveCarOrOpen();
+                    }}
+                    className={`flex min-h-[36px] cursor-pointer items-center gap-1.5 rounded-xl border px-2.5 py-1.5 text-[11px] font-bold shadow-xs active:scale-[0.98] disabled:opacity-60 ${
+                      savedCar
+                        ? 'border-amber-300 bg-slate-900 text-white'
+                        : 'border-slate-200 bg-slate-50 text-slate-900'
+                    }`}
+                  >
+                    <Car
+                      className={`h-3.5 w-3.5 shrink-0 ${savedCar ? 'text-amber-400' : 'text-slate-700'}`}
+                      aria-hidden="true"
+                    />
+                    <span className="min-w-0 truncate">
+                      {isSavingCar
+                        ? t.map.car.saving
+                        : savedCar
+                          ? t.map.car.myCarBtn
+                          : t.map.car.saveBtn}
+                    </span>
+                  </button>
+                </div>
+
+                {/* Compact Layer toggles */}
+                <div className="mt-2 flex flex-wrap items-center gap-1 border-t border-slate-100 pt-2">
+                  <button
+                    type="button"
+                    onClick={() => setShowParkingLayer((prev) => !prev)}
+                    aria-pressed={showParkingLayer}
+                    className={`inline-flex h-7 cursor-pointer items-center gap-1 rounded-full px-2 text-[10px] font-bold transition-colors ${
+                      showParkingLayer
+                        ? 'bg-emerald-600 text-white'
+                        : 'bg-slate-100 text-slate-500'
+                    }`}
+                  >
+                    <Car className="h-3 w-3 shrink-0" aria-hidden="true" />
+                    <span>Parking</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setShowPoliceLayer((prev) => !prev)}
+                    aria-pressed={showPoliceLayer}
+                    className={`inline-flex h-7 cursor-pointer items-center gap-1 rounded-full px-2 text-[10px] font-bold transition-colors ${
+                      showPoliceLayer ? 'bg-blue-900 text-white' : 'bg-slate-100 text-slate-500'
+                    }`}
+                  >
+                    <PoliceIcon className="h-3 w-3.5 shrink-0" />
+                    <span>{lang === 'en' ? 'Police' : 'Policija'}</span>
+                  </button>
+
+                  {!isBusTrackingDisabled && (
+                    <button
+                      type="button"
+                      onClick={() => setShowBusLayer((prev) => !prev)}
+                      aria-pressed={showBusLayer}
+                      className={`inline-flex h-7 cursor-pointer items-center gap-1 rounded-full px-2 text-[10px] font-bold transition-colors ${
+                        showBusLayer ? 'bg-sky-600 text-white' : 'bg-slate-100 text-slate-500'
+                      }`}
+                    >
+                      <Bus className="h-3 w-3 shrink-0" aria-hidden="true" />
+                      <span>{lang === 'en' ? 'Bus' : 'Bus'}</span>
+                    </button>
+                  )}
+
+                  <button
+                    type="button"
+                    onClick={() => setShowTaxiLayer((prev) => !prev)}
+                    aria-pressed={showTaxiLayer}
+                    className={`inline-flex h-7 cursor-pointer items-center gap-1 rounded-full px-2 text-[10px] font-bold transition-colors ${
+                      showTaxiLayer
+                        ? 'bg-yellow-400 text-slate-950'
+                        : 'bg-slate-100 text-slate-500'
+                    }`}
+                  >
+                    <CarTaxiFront className="h-3 w-3 shrink-0" aria-hidden="true" />
+                    <span>{lang === 'en' ? 'Taxi' : 'Taksi'}</span>
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {/* Rounded Floating Bottom Thumb Bar */}
+            <nav
+              aria-label={lang === 'en' ? 'Quick map actions' : 'Brze akcije mape'}
+              className="pointer-events-auto flex items-center gap-1.5 rounded-full border border-slate-200/90 bg-white/95 p-1.5 shadow-xl shadow-slate-950/15 backdrop-blur-md"
             >
-              <MapPinPlus className="h-5 w-5" aria-hidden="true" />
-              {t.map.markHereBtn}
-            </button>
+              {/* Moja lokacija / GPS */}
+              <button
+                type="button"
+                onClick={() => requestUserLocation(true)}
+                aria-label={t.map.recenterAria}
+                title={lang === 'en' ? 'My location (GPS)' : 'Moja lokacija (GPS)'}
+                className="flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-full border border-slate-200 bg-slate-50 text-slate-800 transition-transform hover:bg-slate-100 active:scale-95"
+              >
+                {isLocating ? (
+                  <Navigation className="h-4 w-4 animate-pulse text-blue-600" aria-hidden="true" />
+                ) : (
+                  <Crosshair className="h-4 w-4" aria-hidden="true" />
+                )}
+              </button>
+
+              {/* OSI parking toggle */}
+              <button
+                type="button"
+                onClick={() => setShowOsiLayer((prev) => !prev)}
+                aria-pressed={showOsiLayer}
+                aria-label={
+                  lang === 'en'
+                    ? `Toggle accessible parking (${osiParkingSpots.length})`
+                    : `OSI parking (${osiParkingSpots.length})`
+                }
+                title={lang === 'en' ? 'Accessible parking (OSI)' : 'OSI parking'}
+                className={`flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-full transition-transform active:scale-95 ${
+                  showOsiLayer
+                    ? 'bg-blue-600 text-white shadow-xs'
+                    : 'border border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100'
+                }`}
+              >
+                <Accessibility className="h-4 w-4" aria-hidden="true" />
+              </button>
+
+              {/* Zone / SMS */}
+              <button
+                type="button"
+                onClick={() => {
+                  setIsMobileMoreOpen(false);
+                  setShowZonesLayer(true);
+                  setIsZonesDrawerOpen(true);
+                }}
+                aria-label={lang === 'en' ? 'Parking zones and SMS' : 'Parking zone i SMS'}
+                title={lang === 'en' ? 'Zones / SMS' : 'Zone / SMS'}
+                className={`flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-full transition-transform active:scale-95 ${
+                  showZonesLayer
+                    ? 'bg-red-600 text-white shadow-xs'
+                    : 'border border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100'
+                }`}
+              >
+                <MessageSquare className="h-4 w-4" aria-hidden="true" />
+              </button>
+
+              {/* Primary Mark Here CTA */}
+              <button
+                type="button"
+                onClick={() => {
+                  setIsMobileMoreOpen(false);
+                  handleMarkHereClick();
+                }}
+                aria-label={t.map.markHereBtn}
+                className="flex h-10 shrink-0 cursor-pointer items-center gap-1.5 rounded-full bg-emerald-600 px-3.5 text-xs font-bold whitespace-nowrap text-white shadow-md shadow-emerald-950/20 transition-transform hover:bg-emerald-700 active:scale-95"
+              >
+                <MapPinPlus className="h-4 w-4 shrink-0" aria-hidden="true" />
+                <span>{lang === 'en' ? 'Mark' : 'Označi'}</span>
+              </button>
+
+              {/* More / Layers Tray */}
+              <button
+                type="button"
+                onClick={() => setIsMobileMoreOpen((prev) => !prev)}
+                aria-expanded={isMobileMoreOpen}
+                aria-label={lang === 'en' ? 'More actions and layers' : 'Više akcija i slojevi'}
+                title={lang === 'en' ? 'More / Layers' : 'Više / Slojevi'}
+                className={`flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-full transition-transform active:scale-95 ${
+                  isMobileMoreOpen
+                    ? 'bg-slate-900 text-white shadow-xs'
+                    : 'border border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100'
+                }`}
+              >
+                {isMobileMoreOpen ? (
+                  <X className="h-4 w-4" aria-hidden="true" />
+                ) : (
+                  <Layers className="h-4 w-4" aria-hidden="true" />
+                )}
+              </button>
+            </nav>
           </div>
         )}
 

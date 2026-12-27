@@ -98,9 +98,10 @@ export const HowItWorksModal: React.FC<HowItWorksModalProps> = ({ isOpen, onClos
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="flex max-h-[90dvh] w-full flex-col overflow-hidden rounded-t-3xl border border-slate-200/70 bg-white/95 shadow-2xl backdrop-blur-md sm:max-w-2xl sm:rounded-3xl">
+      <div className="flex max-h-[50dvh] w-full flex-col overflow-hidden rounded-t-3xl border border-slate-200/70 bg-white/95 shadow-2xl backdrop-blur-md sm:max-h-[86dvh] sm:max-w-2xl sm:rounded-3xl">
+        <div className="mx-auto mt-2 h-1 w-9 shrink-0 rounded-full bg-slate-300 sm:hidden" aria-hidden="true" />
         {/* Header */}
-        <div className="flex items-start justify-between gap-3 border-b border-slate-100 px-5 py-4">
+        <div className="flex items-start justify-between gap-2.5 border-b border-slate-100 px-3 py-2.5 sm:px-5 sm:py-4">
           <div className="flex items-center gap-3 min-w-0">
             <AppLogo className="h-10 w-10 shrink-0" />
             <div className="min-w-0">
@@ -127,7 +128,7 @@ export const HowItWorksModal: React.FC<HowItWorksModalProps> = ({ isOpen, onClos
         </div>
 
         {/* 4 Interactive Tabs */}
-        <div className="border-b border-slate-100 bg-slate-50/80 px-4 py-2.5 sm:px-5">
+        <div className="border-b border-slate-100 bg-slate-50/80 px-3 py-2 sm:px-5 sm:py-2.5">
           <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-4" role="tablist">
             {tabItems.map(({ id, label, Icon }) => {
               const isSelected = activeTab === id;
@@ -153,7 +154,7 @@ export const HowItWorksModal: React.FC<HowItWorksModalProps> = ({ isOpen, onClos
         </div>
 
         {/* Scrollable Content */}
-        <div className="flex-1 overflow-y-auto px-5 py-4 space-y-4">
+        <div className="flex-1 space-y-3 overflow-y-auto px-3 py-3 sm:space-y-4 sm:px-5 sm:py-4">
           {activeTab === 'main' && (
             <div className="space-y-3.5">
               <div>
@@ -319,7 +320,7 @@ export const HowItWorksModal: React.FC<HowItWorksModalProps> = ({ isOpen, onClos
         </div>
 
         {/* Footer with Instagram DM contact, optional Admin trigger / lock button, and close action */}
-        <div className="border-t border-slate-100 bg-slate-50/80 px-5 py-3">
+        <div className="border-t border-slate-100 bg-slate-50/80 px-3 py-2.5 pb-[max(0.625rem,env(safe-area-inset-bottom))] sm:px-5 sm:py-3">
           <div className="flex flex-wrap items-center justify-between gap-2.5">
             <div className="flex flex-wrap items-center gap-2">
               <InstagramContactButton />

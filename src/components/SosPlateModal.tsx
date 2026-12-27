@@ -452,9 +452,10 @@ export const SosPlateModal: React.FC<SosPlateModalProps> = ({
       aria-modal="true"
       aria-labelledby="sos-modal-title"
     >
-      <div className="flex max-h-[90dvh] w-full flex-col overflow-hidden rounded-t-3xl border border-slate-200/70 bg-white/95 shadow-2xl backdrop-blur-md sm:max-w-lg sm:rounded-3xl">
+      <div className="flex max-h-[50dvh] w-full flex-col overflow-hidden rounded-t-3xl border border-slate-200/70 bg-white/95 shadow-2xl backdrop-blur-md sm:max-h-[86dvh] sm:max-w-lg sm:rounded-3xl">
+        <div className="mx-auto mt-2 h-1 w-9 shrink-0 rounded-full bg-slate-300 sm:hidden" aria-hidden="true" />
         {/* Header */}
-        <div className="flex items-center justify-between border-b border-slate-100 px-5 py-4">
+        <div className="flex items-center justify-between border-b border-slate-100 px-3 py-2.5 sm:px-5 sm:py-4">
           <div className="flex items-center gap-2.5">
             <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-rose-600 text-white shadow-xs">
               <Siren className="h-5 w-5" aria-hidden="true" />
@@ -474,7 +475,7 @@ export const SosPlateModal: React.FC<SosPlateModalProps> = ({
         </div>
 
         {/* Tabs */}
-        <div className="border-b border-slate-200/70 bg-slate-50/80 px-5 py-3 backdrop-blur-sm">
+        <div className="border-b border-slate-200/70 bg-slate-50/80 px-3 py-2 backdrop-blur-sm sm:px-5 sm:py-3">
           <div className="grid grid-cols-2 gap-1.5 rounded-full border border-slate-200/70 bg-slate-200/60 p-1" role="tablist">
             <button
               type="button"
@@ -506,7 +507,7 @@ export const SosPlateModal: React.FC<SosPlateModalProps> = ({
         </div>
 
         {/* Body */}
-        <div className="flex-1 overflow-y-auto p-5 space-y-4">
+        <div className="flex-1 space-y-3 overflow-y-auto p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:space-y-4 sm:p-5">
           {activeTab === 'send' ? (
             <>
               {/* Privacy reassurance */}

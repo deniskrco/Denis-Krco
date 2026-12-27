@@ -11,6 +11,7 @@ import {
   type LiveBusPacket,
 } from '../data/busRoutes';
 import { useLanguage } from '../i18n/LanguageContext';
+import { useIsMobile } from '../hooks/useIsMobile';
 
 interface BusMarkerLayerProps {
   buses: LiveBusPacket[];
@@ -37,18 +38,23 @@ function formatCompactLineCode(lineCode?: string): string {
 function createBusMarkerIcon(
   lineCode: string,
   titleHint: string,
-  isSelected: boolean
+  isSelected: boolean,
+  isMobile: boolean
 ): L.DivIcon {
   const safeCode = escapeHtml(formatCompactLineCode(lineCode));
   const safeTitle = escapeHtml(titleHint);
   const scale = isSelected ? 'transform:scale(1.12);' : '';
   const ringStroke = isSelected ? '#0f172a' : '#ffffff';
   const strokeWidth = isSelected ? '2.4' : '1.8';
+  const boxW = isMobile ? 26 : 44;
+  const boxH = isMobile ? 28 : 44;
+  const svgW = isMobile ? 21 : 30;
+  const svgH = isMobile ? 26 : 38;
 
   const html = `
-    <div title="${safeTitle}" style="position:relative;width:44px;height:44px;display:flex;align-items:flex-end;justify-content:center;pointer-events:none;font-family:'Plus Jakarta Sans',system-ui,-apple-system,sans-serif;">
-      <div style="position:relative;width:30px;height:38px;pointer-events:auto;cursor:pointer;user-select:none;transform-origin:center bottom;${scale}filter:drop-shadow(0 2px 3px rgba(15,23,42,0.28));">
-        <svg width="30" height="38" viewBox="0 0 30 38" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <div title="${safeTitle}" style="position:relative;width:${boxW}px;height:${boxH}px;display:flex;align-items:flex-end;justify-content:center;pointer-events:none;font-family:'Plus Jakarta Sans',system-ui,-apple-system,sans-serif;">
+      <div style="position:relative;width:${svgW}px;height:${svgH}px;pointer-events:auto;cursor:pointer;user-select:none;transform-origin:center bottom;${scale}filter:drop-shadow(0 2px 3px rgba(15,23,42,0.28));">
+        <svg width="${svgW}" height="${svgH}" viewBox="0 0 30 38" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
           <path d="M15 36.5C15 36.5 28 24.4 28 14.5C28 7.3203 22.1797 1.5 15 1.5C7.8203 1.5 2 7.3203 2 14.5C2 24.4 15 36.5 15 36.5Z" fill="#0284c7" stroke="${ringStroke}" stroke-width="${strokeWidth}" stroke-linejoin="round"/>
           <g transform="translate(8,7.5)" stroke="#ffffff" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" fill="none">
             <path d="M2.5 3.5v4.5"/>
@@ -61,16 +67,16 @@ function createBusMarkerIcon(
         </svg>
         <span style="
           position:absolute;
-          top:-5px;
-          right:-9px;
-          min-width:19px;
-          height:19px;
-          padding:0 3px;
+          top:${isMobile ? '-4px' : '-5px'};
+          right:${isMobile ? '-7px' : '-9px'};
+          min-width:${isMobile ? '14px' : '19px'};
+          height:${isMobile ? '14px' : '19px'};
+          padding:0 ${isMobile ? '2px' : '3px'};
           border-radius:9999px;
           background:#ffffff;
           border:1.5px solid #0284c7;
           color:#0284c7;
-          font-size:8.5px;
+          font-size:${isMobile ? '7px' : '8.5px'};
           font-weight:800;
           line-height:1;
           display:flex;
@@ -86,9 +92,9 @@ function createBusMarkerIcon(
   return L.divIcon({
     html,
     className: 'parkingsabac-bus-marker',
-    iconSize: [44, 44],
-    iconAnchor: [22, 42],
-    popupAnchor: [0, -38],
+    iconSize: [boxW, boxH],
+    iconAnchor: [boxW / 2, boxH - 1],
+    popupAnchor: [0, -(boxH - 2)],
   });
 }
 
@@ -100,6 +106,7 @@ export const BusMarkerLayer: React.FC<BusMarkerLayerProps> = ({
   onSelectBus,
 }) => {
   const { t } = useLanguage();
+  const isMobile = useIsMobile();
 
   const selectedBus = useMemo(
     () => (selectedBusId ? buses.find((b) => b.busId === selectedBusId) ?? null : null),
@@ -148,7 +155,7 @@ export const BusMarkerLayer: React.FC<BusMarkerLayerProps> = ({
         const ageMins = Math.floor(Math.max(0, nowMs - tsMs) / 60_000);
         const isLive = ageMins < 1;
         const titleHint = `${lineCode} · ${bus.lineName ?? route?.name ?? ''}`;
-        const icon = createBusMarkerIcon(lineCode, titleHint, isSelected);
+        const icon = createBusMarkerIcon(lineCode, titleHint, isSelected, isMobile);
         const normalizedDir: BusDirection = bus.direction === 'return' ? 'return' : 'departure';
         const upcomingStop = route
           ? findNearestUpcomingStop(route, bus.lat, bus.lng, normalizedDir)

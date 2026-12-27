@@ -390,9 +390,9 @@ export const BusLinesDrawer: React.FC<BusLinesDrawerProps> = ({
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="flex max-h-[90dvh] w-full flex-col overflow-hidden rounded-t-3xl border border-slate-200/70 bg-white/95 shadow-2xl backdrop-blur-md sm:max-w-lg sm:rounded-3xl">
+      <div className="flex max-h-[50dvh] w-full flex-col overflow-hidden rounded-t-3xl border border-slate-200/70 bg-white/95 shadow-2xl backdrop-blur-md sm:max-h-[86dvh] sm:max-w-lg sm:rounded-3xl">
         {/* Header */}
-        <div className="flex items-start justify-between gap-3 border-b border-slate-100 bg-slate-900 px-5 py-4 text-white">
+        <div className="flex items-start justify-between gap-2.5 border-b border-slate-100 bg-slate-900 px-3 py-2.5 text-white sm:px-5 sm:py-4">
           <div className="flex min-w-0 items-center gap-3">
             <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-sky-500 text-white shadow-xs">
               <Bus className="h-5 w-5" aria-hidden="true" />

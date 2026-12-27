@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { onAuthStateChanged, type User } from 'firebase/auth';
-import { HelpCircle, LogOut, Shield, User as UserIcon } from 'lucide-react';
+import { HelpCircle, LogOut, Menu, Shield, User as UserIcon, X } from 'lucide-react';
 import { useAdmin } from './context/AdminContext';
 import { useLanguage } from './i18n/LanguageContext';
 import { getFriendlyErrorMessage } from './utils/networkError';
@@ -35,6 +35,7 @@ export default function App() {
   const [authError, setAuthError] = useState<string | null>(null);
   const [isGuideOpen, setIsGuideOpen] = useState(false);
   const [isFaqOpen, setIsFaqOpen] = useState(false);
+  const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [isAdminRoute, setIsAdminRoute] = useState<boolean>(() => isCurrentPathAdmin());
 
   useEffect(() => {
@@ -42,6 +43,15 @@ export default function App() {
     window.addEventListener('popstate', onPopState);
     return () => window.removeEventListener('popstate', onPopState);
   }, []);
+
+  useEffect(() => {
+    if (!isMenuOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setIsMenuOpen(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [isMenuOpen]);
 
   const navigateHome = () => {
     if (typeof window !== 'undefined' && window.location.pathname !== '/') {
@@ -95,16 +105,16 @@ export default function App() {
   }
 
   return (
-    <div className="flex h-dvh w-full flex-col overflow-hidden bg-slate-50 text-slate-900">
+    <div className="relative flex h-[100dvh] w-full flex-col overflow-hidden bg-slate-50 text-slate-900">
       <OfflineIndicator />
       <SosAlertListener />
 
-      {/* Three-Zone Top Bar */}
-      <header className="flex min-h-14 shrink-0 items-center justify-between gap-3 border-b border-slate-200 bg-white px-3 py-1.5 sm:px-4 lg:px-6 z-[1150]">
-        <a href="/" className="flex min-w-0 items-center gap-2.5 shrink">
-          <AppLogo className="h-8 w-8 shrink-0 sm:h-9 sm:w-9" />
+      {/* Slim Single-Row Header: h-12 on mobile with logo + title + menu button; full bar on md+ */}
+      <header className="z-[1150] flex h-12 shrink-0 items-center justify-between gap-2.5 border-b border-slate-200 bg-white/95 px-3 backdrop-blur-md md:h-14 md:gap-3 md:px-4 lg:px-6">
+        <a href="/" className="flex min-w-0 shrink items-center gap-2">
+          <AppLogo className="h-7 w-7 shrink-0 md:h-8 md:w-8 lg:h-9 lg:w-9" />
           <span className="flex min-w-0 flex-col leading-tight">
-            <span className="truncate text-sm font-extrabold tracking-tight text-slate-900 sm:text-base lg:text-lg">
+            <span className="truncate text-sm font-extrabold tracking-tight text-slate-900 md:text-base lg:text-lg">
               {t.header.brand}
             </span>
             <span className="hidden truncate text-[11px] font-medium text-slate-500 xl:block">
@@ -113,28 +123,40 @@ export default function App() {
           </span>
         </a>
 
-        <nav className="hidden md:flex xl:hidden items-center gap-4 text-xs font-medium text-slate-600">
-          <span className="whitespace-nowrap shrink-0">{t.header.tapToDrop}</span>
+        <nav className="hidden items-center gap-4 text-xs font-medium text-slate-600 md:flex xl:hidden">
+          <span className="shrink-0 whitespace-nowrap">{t.header.tapToDrop}</span>
           <span aria-hidden="true" className="text-slate-300">
             ·
           </span>
-          <span className="whitespace-nowrap shrink-0">{t.header.expires45}</span>
+          <span className="shrink-0 whitespace-nowrap">{t.header.expires45}</span>
           <span aria-hidden="true" className="text-slate-300">
             ·
           </span>
-          <span className="whitespace-nowrap shrink-0">{t.header.liveUpdates}</span>
+          <span className="shrink-0 whitespace-nowrap">{t.header.liveUpdates}</span>
         </nav>
 
-        <div className="flex items-center gap-2 shrink-0">
+        {/* Mobile single menu trigger */}
+        <button
+          type="button"
+          onClick={() => setIsMenuOpen(true)}
+          aria-label={lang === 'en' ? 'Open menu and info' : 'Otvori meni i informacije'}
+          aria-expanded={isMenuOpen}
+          className="inline-flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-800 shadow-2xs transition-colors hover:bg-slate-50 active:scale-95 md:hidden"
+        >
+          <Menu className="h-4 w-4 shrink-0" aria-hidden="true" />
+        </button>
+
+        {/* Desktop header controls */}
+        <div className="hidden shrink-0 items-center gap-2 md:flex">
           {isAdmin && (
-            <div className="flex items-center gap-1.5 shrink-0">
+            <div className="flex shrink-0 items-center gap-1.5">
               <button
                 type="button"
                 onClick={navigateAdmin}
                 title={t.admin.activeBadge}
-                className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border border-amber-300 bg-amber-50 px-2.5 py-1.5 text-xs font-bold text-amber-900 transition-colors hover:bg-amber-100 whitespace-nowrap shrink-0 cursor-pointer"
+                className="inline-flex min-h-[36px] shrink-0 cursor-pointer items-center gap-1.5 rounded-lg border border-amber-300 bg-amber-50 px-2.5 py-1.5 text-xs font-bold whitespace-nowrap text-amber-900 transition-colors hover:bg-amber-100"
               >
-                <Shield className="h-3.5 w-3.5 text-amber-700 shrink-0" aria-hidden="true" />
+                <Shield className="h-3.5 w-3.5 shrink-0 text-amber-700" aria-hidden="true" />
                 <span className="hidden sm:inline">{t.admin.triggerBtn}</span>
               </button>
               <button
@@ -142,7 +164,7 @@ export default function App() {
                 onClick={() => void logoutAdmin()}
                 title={t.admin.logoutBtn}
                 aria-label={t.admin.logoutBtn}
-                className="inline-flex min-h-[36px] items-center justify-center rounded-lg border border-rose-200 bg-rose-50 px-2 py-1.5 text-xs font-bold text-rose-700 transition-colors hover:bg-rose-100 shrink-0 cursor-pointer"
+                className="inline-flex min-h-[36px] shrink-0 cursor-pointer items-center justify-center rounded-lg border border-rose-200 bg-rose-50 px-2 py-1.5 text-xs font-bold text-rose-700 transition-colors hover:bg-rose-100"
               >
                 <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
               </button>
@@ -155,22 +177,22 @@ export default function App() {
             type="button"
             onClick={() => setIsGuideOpen(true)}
             aria-label={t.howItWorks.triggerAria}
-            className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-bold text-slate-700 transition-colors hover:bg-slate-50 hover:text-slate-900 whitespace-nowrap shrink-0 cursor-pointer"
+            className="inline-flex min-h-[36px] shrink-0 cursor-pointer items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-bold whitespace-nowrap text-slate-700 transition-colors hover:bg-slate-50 hover:text-slate-900"
           >
-            <HelpCircle className="h-3.5 w-3.5 text-emerald-600 shrink-0" aria-hidden="true" />
+            <HelpCircle className="h-3.5 w-3.5 shrink-0 text-emerald-600" aria-hidden="true" />
             <span>{t.howItWorks.triggerBtn}</span>
           </button>
 
           <div
             role="group"
             aria-label={t.header.langToggleAria}
-            className="inline-flex items-center rounded-lg border border-slate-200 bg-slate-100 p-0.5 shrink-0"
+            className="inline-flex shrink-0 items-center rounded-lg border border-slate-200 bg-slate-100 p-0.5"
           >
             <button
               type="button"
               onClick={() => setLang('sr')}
               aria-pressed={lang === 'sr'}
-              className={`min-h-[34px] min-w-[36px] rounded-md px-2 py-1 text-xs font-bold transition-colors cursor-pointer ${
+              className={`min-h-[34px] min-w-[36px] cursor-pointer rounded-md px-2 py-1 text-xs font-bold transition-colors ${
                 lang === 'sr'
                   ? 'bg-slate-900 text-white shadow-xs'
                   : 'text-slate-600 hover:text-slate-900'
@@ -182,7 +204,7 @@ export default function App() {
               type="button"
               onClick={() => setLang('en')}
               aria-pressed={lang === 'en'}
-              className={`min-h-[34px] min-w-[36px] rounded-md px-2 py-1 text-xs font-bold transition-colors cursor-pointer ${
+              className={`min-h-[34px] min-w-[36px] cursor-pointer rounded-md px-2 py-1 text-xs font-bold transition-colors ${
                 lang === 'en'
                   ? 'bg-slate-900 text-white shadow-xs'
                   : 'text-slate-600 hover:text-slate-900'
@@ -197,7 +219,7 @@ export default function App() {
           {isFirebaseConfigured &&
             (user ? (
               <div className="flex items-center gap-2">
-                <span className="hidden sm:inline text-xs font-medium text-slate-600 whitespace-nowrap">
+                <span className="hidden text-xs font-medium whitespace-nowrap text-slate-600 sm:inline">
                   {user.displayName || user.email}
                 </span>
                 <button
@@ -206,7 +228,7 @@ export default function App() {
                     void logOut().catch(() => {});
                   }}
                   aria-label={t.header.signOut}
-                  className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 whitespace-nowrap shrink-0 cursor-pointer"
+                  className="inline-flex min-h-[38px] shrink-0 cursor-pointer items-center gap-1.5 rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold whitespace-nowrap text-slate-700 hover:bg-slate-50"
                 >
                   <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
                   <span className="hidden sm:inline">{t.header.signOut}</span>
@@ -216,7 +238,7 @@ export default function App() {
               <button
                 type="button"
                 onClick={() => void handleSignIn()}
-                className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50 whitespace-nowrap shrink-0 cursor-pointer"
+                className="inline-flex min-h-[38px] shrink-0 cursor-pointer items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold whitespace-nowrap text-slate-700 transition-colors hover:bg-slate-50"
               >
                 <UserIcon className="h-3.5 w-3.5" aria-hidden="true" />
                 {t.header.signIn}
@@ -226,7 +248,7 @@ export default function App() {
       </header>
 
       {authError && (
-        <div className="bg-rose-50 border-b border-rose-200 px-4 py-2 text-xs text-rose-800 text-center z-[1150]">
+        <div className="z-[1150] border-b border-rose-200 bg-rose-50 px-4 py-1.5 text-center text-xs text-rose-800">
           {authError}
         </div>
       )}
@@ -247,30 +269,195 @@ export default function App() {
         onAdminDeleteSpot={adminDeleteSpot}
       />
 
-      <footer className="relative z-[990] flex shrink-0 flex-col items-center justify-center gap-1.5 border-t border-white/15 bg-slate-950/90 px-3 py-1.5 pb-[max(0.375rem,env(safe-area-inset-bottom))] text-xs text-slate-300 backdrop-blur-md lg:flex-row lg:justify-between lg:gap-3 lg:px-6 lg:py-2">
-        <div className="text-center lg:text-left">
+      {/* Desktop Footer (hidden on mobile so the map uses full 100dvh) */}
+      <footer className="relative z-[990] hidden shrink-0 items-center justify-between gap-3 border-t border-white/15 bg-slate-950/90 px-6 py-2 text-xs text-slate-300 backdrop-blur-md md:flex">
+        <div className="text-left">
           <p className="hidden font-semibold tracking-tight text-slate-200 lg:block">
             © Saobraćaj Šabac Uživo · @saobracajsabacuzivo
           </p>
-          <p className="text-[10px] leading-snug text-slate-300/90 lg:text-[11px]">
+          <p className="text-[11px] leading-snug text-slate-300/90">
             {lang === 'en'
               ? 'Unofficial community service — not an official page of JKP Parking Šabac or the City of Šabac. Information is indicative; check on-street signage before parking or sending SMS. SOS is not a replacement for emergency services.'
               : 'Nezvanični servis zajednice — nije zvanična stranica JKP Parking Šabac ni Grada Šapca. Podaci su informativnog karaktera; pre parkiranja ili slanja SMS-a proveri signalizaciju na terenu. SOS nije zamena za hitne službe.'}
           </p>
         </div>
-        <div className="flex w-full max-w-md items-center justify-center gap-2 lg:w-auto lg:max-w-none shrink-0">
+        <div className="flex shrink-0 items-center gap-2">
           <button
             type="button"
             onClick={() => setIsFaqOpen(true)}
             aria-label={lang === 'en' ? 'Quick FAQ / Help' : 'Brza pitanja / Pomoć'}
-            className="inline-flex min-h-[34px] shrink-0 items-center justify-center gap-1.5 rounded-xl border border-white/25 bg-slate-900/75 px-3 py-1.5 text-[11px] font-semibold text-white shadow-lg shadow-slate-950/25 backdrop-blur-md transition-all hover:border-white/40 hover:bg-slate-900/90 active:scale-[0.98] whitespace-nowrap cursor-pointer lg:min-h-[36px] lg:px-3.5 lg:py-2 lg:text-xs"
+            className="inline-flex min-h-[36px] shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-white/25 bg-slate-900/75 px-3.5 py-2 text-xs font-semibold whitespace-nowrap text-white shadow-lg shadow-slate-950/25 backdrop-blur-md transition-all hover:border-white/40 hover:bg-slate-900/90 active:scale-[0.98]"
           >
             <HelpCircle className="h-3.5 w-3.5 shrink-0 text-cyan-300" aria-hidden="true" />
             <span>{lang === 'en' ? 'Help / FAQ' : 'Pomoć / FAQ'}</span>
           </button>
-          <InstagramContactButton className="flex-1 min-h-[34px] py-1.5 px-2.5 text-[11px] lg:flex-none lg:min-h-[36px] lg:px-3.5 lg:py-2 lg:text-xs" />
+          <InstagramContactButton className="min-h-[36px] px-3.5 py-2 text-xs" />
         </div>
       </footer>
+
+      {/* Mobile Menu Bottom Sheet */}
+      {isMenuOpen && (
+        <div
+          className="fixed inset-0 z-[1280] flex items-end justify-center bg-slate-950/45 backdrop-blur-[2px] md:hidden"
+          role="dialog"
+          aria-modal="true"
+          aria-label={lang === 'en' ? 'Menu and information' : 'Meni i informacije'}
+          onClick={() => setIsMenuOpen(false)}
+        >
+          <div
+            className="flex max-h-[55dvh] w-full flex-col overflow-hidden rounded-t-3xl border-t border-slate-200 bg-white shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="mx-auto mt-2 mb-1 h-1 w-9 rounded-full bg-slate-300" aria-hidden="true" />
+
+            <div className="flex items-center justify-between gap-2.5 border-b border-slate-100 px-3 py-2">
+              <div className="flex min-w-0 items-center gap-2">
+                <AppLogo className="h-7 w-7 shrink-0" />
+                <div className="min-w-0">
+                  <p className="truncate text-xs font-extrabold text-slate-900">{t.header.brand}</p>
+                  <p className="truncate text-[10px] text-slate-500">
+                    {lang === 'en' ? 'Menu, settings & help' : 'Meni, podešavanja i pomoć'}
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsMenuOpen(false)}
+                aria-label={lang === 'en' ? 'Close menu' : 'Zatvori meni'}
+                className="flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-full bg-slate-100 text-slate-600 hover:bg-slate-200 hover:text-slate-900"
+              >
+                <X className="h-4 w-4" aria-hidden="true" />
+              </button>
+            </div>
+
+            <div className="flex-1 space-y-2.5 overflow-y-auto p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsMenuOpen(false);
+                    setIsGuideOpen(true);
+                  }}
+                  className="flex min-h-[38px] cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-2 text-xs font-bold text-slate-900 transition-colors hover:bg-slate-100"
+                >
+                  <HelpCircle className="h-3.5 w-3.5 shrink-0 text-emerald-600" aria-hidden="true" />
+                  <span className="truncate">{t.howItWorks.triggerBtn}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsMenuOpen(false);
+                    setIsFaqOpen(true);
+                  }}
+                  className="flex min-h-[38px] cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-slate-900 px-2.5 py-2 text-xs font-bold text-white transition-colors hover:bg-slate-800"
+                >
+                  <HelpCircle className="h-3.5 w-3.5 shrink-0 text-cyan-300" aria-hidden="true" />
+                  <span className="truncate">{lang === 'en' ? 'Help / FAQ' : 'Pomoć / FAQ'}</span>
+                </button>
+              </div>
+
+              <NotificationToggle variant="panel" />
+
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50 p-2">
+                <div
+                  role="group"
+                  aria-label={t.header.langToggleAria}
+                  className="inline-flex shrink-0 items-center rounded-lg border border-slate-200 bg-white p-0.5"
+                >
+                  <button
+                    type="button"
+                    onClick={() => setLang('sr')}
+                    aria-pressed={lang === 'sr'}
+                    className={`min-h-[30px] min-w-[36px] cursor-pointer rounded-md px-2 py-1 text-[11px] font-bold transition-colors ${
+                      lang === 'sr'
+                        ? 'bg-slate-900 text-white'
+                        : 'text-slate-600 hover:text-slate-900'
+                    }`}
+                  >
+                    SR
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setLang('en')}
+                    aria-pressed={lang === 'en'}
+                    className={`min-h-[30px] min-w-[36px] cursor-pointer rounded-md px-2 py-1 text-[11px] font-bold transition-colors ${
+                      lang === 'en'
+                        ? 'bg-slate-900 text-white'
+                        : 'text-slate-600 hover:text-slate-900'
+                    }`}
+                  >
+                    EN
+                  </button>
+                </div>
+
+                <PWAInstallButton />
+              </div>
+
+              {isAdmin && (
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsMenuOpen(false);
+                      navigateAdmin();
+                    }}
+                    className="flex flex-1 min-h-[36px] cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-amber-300 bg-amber-50 px-3 py-1.5 text-xs font-bold text-amber-900"
+                  >
+                    <Shield className="h-3.5 w-3.5 shrink-0 text-amber-700" aria-hidden="true" />
+                    <span>{t.admin.triggerBtn}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsMenuOpen(false);
+                      void logoutAdmin();
+                    }}
+                    className="inline-flex min-h-[36px] cursor-pointer items-center justify-center gap-1 rounded-xl border border-rose-200 bg-rose-50 px-3 py-1.5 text-xs font-bold text-rose-700"
+                  >
+                    <LogOut className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                    <span>{t.admin.logoutBtn}</span>
+                  </button>
+                </div>
+              )}
+
+              {isFirebaseConfigured &&
+                (user ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsMenuOpen(false);
+                      void logOut().catch(() => {});
+                    }}
+                    className="flex w-full min-h-[36px] cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700"
+                  >
+                    <LogOut className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                    <span>{t.header.signOut}</span>
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsMenuOpen(false);
+                      void handleSignIn();
+                    }}
+                    className="flex w-full min-h-[36px] cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700"
+                  >
+                    <UserIcon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                    <span>{t.header.signIn}</span>
+                  </button>
+                ))}
+
+              <InstagramContactButton className="w-full min-h-[36px] justify-center px-3 py-1.5 text-xs" />
+
+              <p className="rounded-xl bg-slate-50 px-2.5 py-2 text-[10px] leading-snug text-slate-500">
+                {lang === 'en'
+                  ? 'Unofficial community service — not an official page of JKP Parking Šabac or the City of Šabac. Information is indicative; check on-street signage before parking or sending SMS. SOS is not a replacement for emergency services.'
+                  : 'Nezvanični servis zajednice — nije zvanična stranica JKP Parking Šabac ni Grada Šapca. Podaci su informativnog karaktera; pre parkiranja ili slanja SMS-a proveri signalizaciju na terenu. SOS nije zamena za hitne službe.'}
+              </p>
+            </div>
+          </div>
+        </div>
+      )}
 
       <HowItWorksModal isOpen={isGuideOpen} onClose={() => setIsGuideOpen(false)} />
       <QuickFaqModal isOpen={isFaqOpen} onClose={() => setIsFaqOpen(false)} />

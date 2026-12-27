@@ -33,6 +33,7 @@ import {
 } from '../hooks/useParkingSpots';
 import { useSpotMessages } from '../hooks/useSpotMessages';
 import { useLanguage } from '../i18n/LanguageContext';
+import { useIsMobile } from '../hooks/useIsMobile';
 import { isAlertStatus, SPOT_STATUS_LABELS, type ParkingSpot } from '../types/parking';
 import { buildStreetViewUrl, getStreetViewLabels } from '../utils/streetView';
 import {
@@ -132,6 +133,7 @@ export const ParkingPin: React.FC<ParkingPinProps> = ({
 }) => {
   const { lang, t } = useLanguage();
   const { isAdmin } = useAdmin();
+  const isMobile = useIsMobile();
   const [pinInput, setPinInput] = useState('');
   const [pinError, setPinError] = useState<string | null>(null);
   const [isPinUnlocked, setIsPinUnlocked] = useState<boolean>(() => isVenuePinUnlocked(spot.id));
@@ -284,13 +286,13 @@ export const ParkingPin: React.FC<ParkingPinProps> = ({
               letter-spacing:0.05em;
               white-space:nowrap;
             ">SOS</span>
-            <svg width="28" height="25" viewBox="0 0 28 25" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-              <path d="M12.3 2.1C13.06 0.8 14.94 0.8 15.7 2.1L26.5 20.6C27.27 21.92 26.32 23.6 24.8 23.6H3.2C1.68 23.6 0.73 21.92 1.5 20.6L12.3 2.1Z" fill="#dc2626" stroke="${selectedBorder}" stroke-width="2" stroke-linejoin="round"/>
-              <path d="M14 8.2V14.6" stroke="#ffffff" stroke-width="2.6" stroke-linecap="round"/>
-              <circle cx="14" cy="18.6" r="1.5" fill="#ffffff"/>
-            </svg>
+              <svg width="${isMobile ? 22 : 28}" height="${isMobile ? 20 : 25}" viewBox="0 0 28 25" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+                <path d="M12.3 2.1C13.06 0.8 14.94 0.8 15.7 2.1L26.5 20.6C27.27 21.92 26.32 23.6 24.8 23.6H3.2C1.68 23.6 0.73 21.92 1.5 20.6L12.3 2.1Z" fill="#dc2626" stroke="${selectedBorder}" stroke-width="2" stroke-linejoin="round"/>
+                <path d="M14 8.2V14.6" stroke="#ffffff" stroke-width="2.6" stroke-linecap="round"/>
+                <circle cx="14" cy="18.6" r="1.5" fill="#ffffff"/>
+              </svg>
+            </div>
           </div>
-        </div>
       `;
 
       return L.divIcon({
@@ -298,7 +300,7 @@ export const ParkingPin: React.FC<ParkingPinProps> = ({
         html: sosHtml,
         iconSize: [0, 0],
         iconAnchor: [0, 0],
-        popupAnchor: [0, -34],
+        popupAnchor: [0, isMobile ? -26 : -34],
       });
     }
 
@@ -348,8 +350,8 @@ export const ParkingPin: React.FC<ParkingPinProps> = ({
         <div style="position:relative;transform:translate(-50%,-50%);width:max-content;font-family:'Plus Jakarta Sans',system-ui,sans-serif;">
           <div style="opacity:${opacity};display:inline-flex;align-items:center;cursor:pointer;user-select:none;${selectedScale}${dropShadow}">
             <div style="
-              width:23px;
-              height:23px;
+              width:${isMobile ? 20 : 23}px;
+              height:${isMobile ? 20 : 23}px;
               border-radius:9999px;
               background:${bgHex};
               border:2px solid ${selectedBorder};
@@ -357,7 +359,7 @@ export const ParkingPin: React.FC<ParkingPinProps> = ({
               align-items:center;
               justify-content:center;
               color:#ffffff;
-              font-size:11px;
+              font-size:${isMobile ? '9.5px' : '11px'};
               font-weight:900;
               line-height:1;
               flex-shrink:0;
@@ -401,7 +403,7 @@ export const ParkingPin: React.FC<ParkingPinProps> = ({
 
     const otherHtml = `
       <div style="position:relative;transform:translate(-50%,-50%);width:max-content;font-family:'Plus Jakarta Sans',system-ui,sans-serif;">
-        <div title="${escapePinHtml(labelText)}" style="opacity:${opacity};position:relative;overflow:hidden;width:24px;height:24px;border-radius:9999px;background:${pinBg};border:2px solid ${selectedBorder};display:flex;align-items:center;justify-content:center;color:#ffffff;cursor:pointer;user-select:none;${selectedScale}${dropShadow}">
+        <div title="${escapePinHtml(labelText)}" style="opacity:${opacity};position:relative;overflow:hidden;width:${isMobile ? 21 : 24}px;height:${isMobile ? 21 : 24}px;border-radius:9999px;background:${pinBg};border:2px solid ${selectedBorder};display:flex;align-items:center;justify-content:center;color:#ffffff;cursor:pointer;user-select:none;${selectedScale}${dropShadow}">
           ${topStripeHtml}
           ${iconSvg}
         </div>
@@ -413,7 +415,7 @@ export const ParkingPin: React.FC<ParkingPinProps> = ({
       html: otherHtml,
       iconSize: [0, 0],
       iconAnchor: [0, 0],
-      popupAnchor: [0, -16],
+      popupAnchor: [0, isMobile ? -13 : -16],
     });
   }, [
     hasDailyOffer,
@@ -421,6 +423,7 @@ export const ParkingPin: React.FC<ParkingPinProps> = ({
     isDisabledSpot,
     isDoNotPark,
     isFreeNow,
+    isMobile,
     isNoParking,
     isPolice,
     isPrivate,
@@ -593,7 +596,7 @@ export const ParkingPin: React.FC<ParkingPinProps> = ({
         closeButton={true}
       >
         <div
-          className="max-h-[68vh] overflow-y-auto pr-0.5 text-slate-900 select-text"
+          className="max-h-[40dvh] overflow-y-auto pr-0.5 text-slate-900 select-text sm:max-h-[68vh]"
           onClick={(e) => e.stopPropagation()}
           onMouseDown={(e) => e.stopPropagation()}
           onTouchStart={(e) => e.stopPropagation()}
