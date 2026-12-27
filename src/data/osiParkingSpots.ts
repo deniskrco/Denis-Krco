@@ -38,7 +38,7 @@ export const osiParkingSpots: readonly OsiParkingSpot[] = [
   { id: 'osi-milosa-obilica', address: 'Miloša Obilića', spots: 2, lat: 44.7556, lng: 19.6898 },
   { id: 'osi-milosa-pocerca-48', address: 'Miloša Pocerca 48', spots: 1, lat: 44.75235, lng: 19.70065 },
   { id: 'osi-nusiceva-2', address: 'Nušićeva 2', spots: 1, lat: 44.75359, lng: 19.69504 },
-  { id: 'osi-oslobodjenja-1', address: 'Oslobođenja 1', spots: 1, lat: 44.75562, lng: 19.68071 },
+  { id: 'osi-oslobodjenja-1', address: 'Oslobođenja 1 (kod Masarikove)', spots: 1, lat: 44.75187, lng: 19.68852 },
   { id: 'osi-pop-lukina-2', address: 'Pop Lukina 2', spots: 1, lat: 44.75295, lng: 19.7005 },
   { id: 'osi-pop-lukina-58', address: 'Pop Lukina 58', spots: 1, lat: 44.7525, lng: 19.7023 },
   { id: 'osi-popa-karana', address: 'Popa Karana', spots: 1, lat: 44.75032, lng: 19.69482 },
